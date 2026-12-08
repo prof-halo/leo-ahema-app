@@ -3,12 +3,14 @@ import { ErrorBox, TopBar } from "../../components";
 import { useAuth } from "../../lib/auth";
 import { monthLabel, monthStart, PAY_RULES, PaySlip, type Pay } from "../../lib/payroll";
 import { supabase } from "../../lib/supabase";
+import { downloadPayslip } from "../../lib/payslipPdf";
 
 export default function MyPay() {
   const { profile } = useAuth();
   const [month, setMonth] = useState(monthStart());
   const [p, setP] = useState<Pay | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     setP(null); setErr(null);
     supabase.rpc("payroll_month", { p_month: month, p_employee: profile!.id }).then(({ data, error }) => (error ? setErr(error.message) : setP((data as Pay[])[0] ?? null)));
@@ -25,7 +27,11 @@ export default function MyPay() {
           <button className="btn small secondary" onClick={() => shift(1)} disabled={month >= monthStart()}>›</button>
         </div>
         <ErrorBox msg={err} />
-        {p ? <div className="card">{+p.salary ? <PaySlip p={p} /> : <p className="muted">Your salary has not been set in the app yet.</p>}</div> : err ? null : <p className="muted">Loading…</p>}
+        {p ? <div className="card">{+p.salary ? <>
+          <PaySlip p={p} />
+          <button className="btn block" style={{ marginTop: 12 }} disabled={busy} onClick={async () => { setBusy(true); try { await downloadPayslip(p, month); } catch (e) { setErr("Could not make the PDF: " + (e as Error).message); } setBusy(false); }}>
+            {busy ? "Preparing PDF…" : `Download payslip (PDF) for ${monthLabel(month)}`}</button>
+        </> : <p className="muted">Your salary has not been set in the app yet.</p>}</div> : err ? null : <p className="muted">Loading…</p>}
         <p className="muted">{PAY_RULES} If a day is wrong, send an explanation from My Attendance.</p>
       </div>
     </>

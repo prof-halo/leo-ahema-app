@@ -2,6 +2,7 @@ import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { TopBar } from "../../components";
 import Overview from "./Overview";
 import Payroll from "./Payroll";
+import WorkbookSync from "./WorkbookSync";
 import Transactions from "./Transactions";
 import Corrections from "./Corrections";
 import Employees from "./Employees";
@@ -30,6 +31,7 @@ export default function OwnerLayout() {
           <NavLink className={l} to="/owner/employees">Employees</NavLink>
           <NavLink className={l} to="/owner/businesses">Businesses</NavLink>
           <NavLink className={l} to="/owner/lists">Categories &amp; payment</NavLink>
+          <NavLink className={l} to="/owner/workbook">Excel workbook</NavLink>
           <NavLink className={l} to="/owner/audit">Audit trail</NavLink>
         </nav>
         <main>
@@ -41,6 +43,7 @@ export default function OwnerLayout() {
             <Route path="businesses" element={<Businesses />} />
             <Route path="lists" element={<Lists />} />
             <Route path="audit" element={<AuditLog />} />
+            <Route path="workbook" element={<WorkbookSync />} />
             <Route path="attendance" element={<AttendanceAdmin />} />
             <Route path="payroll" element={<Payroll />} />
             <Route path="notifications" element={<Notifications />} />

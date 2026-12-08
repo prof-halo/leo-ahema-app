@@ -4,6 +4,7 @@ import { cedi } from "../../lib/format";
 import { ADJ_LABEL, monthLabel, monthStart, PAY_RULES, PaySlip, type Pay, type PayAdj } from "../../lib/payroll";
 import { supabase } from "../../lib/supabase";
 import { saveSalary } from "./StaffPay";
+import { downloadAllPayslips, downloadPayslip } from "../../lib/payslipPdf";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -14,6 +15,8 @@ export default function Payroll() {
   const [open, setOpen] = useState<Pay | null>(null);
   const [editPay, setEditPay] = useState<Pay | null>(null);
   const [rules, setRules] = useState(false);
+  const [busy, setBusy] = useState(false);
+  async function pdf(fn: () => Promise<void>) { setBusy(true); setErr(null); try { await fn(); } catch (e) { setErr("Could not make the PDF: " + (e as Error).message); } setBusy(false); }
 
   async function load() {
     setErr(null);
@@ -36,6 +39,7 @@ export default function Payroll() {
           <b style={{ minWidth: 130, textAlign: "center" }}>{monthLabel(month)}</b>
           <button className="btn small secondary" onClick={() => shift(1)}>›</button>
           <button className="btn small secondary" onClick={() => setRules(true)}>Work hours and rules</button>
+          <button className="btn small" disabled={!rows?.some((r) => +r.salary) || busy} onClick={() => pdf(() => downloadAllPayslips(rows!.filter((r) => +r.salary), month))}>{busy ? "Preparing PDF…" : "Download all payslips (PDF)"}</button>
         </div>
       </div>
       <p className="muted">{PAY_RULES}</p>
@@ -54,7 +58,7 @@ export default function Payroll() {
                   <td className="num amt-out">{+r.total_deductions ? `− ${cedi(r.total_deductions)}` : cedi(0)}</td>
                   <td className="num amt-in">{+r.commission + +r.bonus ? `+ ${cedi(+r.commission + +r.bonus)}` : cedi(0)}</td>
                   <td className="num" style={{ fontWeight: 800 }}>{cedi(r.net_pay)}</td>
-                  <td><button className="btn small secondary" onClick={() => setOpen(r)}>Details</button> <button className="btn small secondary" onClick={() => setEditPay(r)}>Salary</button></td>
+                  <td><button className="btn small secondary" onClick={() => setOpen(r)}>Details</button> <button className="btn small secondary" onClick={() => setEditPay(r)}>Salary</button> <button className="btn small secondary" disabled={!+r.salary || busy} title={+r.salary ? "Download payslip" : "Set a salary first"} onClick={() => pdf(() => downloadPayslip(r, month))}>Payslip</button></td>
                 </tr>))}
               {rows.length > 1 ? <tr><td><b>Total</b></td><td className="num"><b>{cedi(total("salary"))}</b></td><td></td><td></td><td className="num"><b>− {cedi(total("total_deductions"))}</b></td><td className="num"><b>+ {cedi(total("commission") + total("bonus"))}</b></td><td className="num"><b>{cedi(total("net_pay"))}</b></td><td></td></tr> : null}
             </tbody>
