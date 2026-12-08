@@ -1,6 +1,7 @@
 import { supabase } from "./supabase";
 import { FLAG_LABELS } from "./format";
 import type { AttendanceSession, Transaction } from "./types";
+import { BLACK, COMPANY, contactLine, GOLD, logoDataUrl, pdfFooters, pdfLetterhead } from "./company";
 
 export interface Summary {
   totals: { income: number; expense: number; count: number; flagged: number };
@@ -58,14 +59,26 @@ function download(blob: Blob, name: string) {
 export async function exportExcel(r: Range, s: Summary) {
   const [{ default: ExcelJS }, txns, att] = await Promise.all([import("exceljs"), fetchTransactions(r), fetchAttendance(r)]);
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Leo-Ahema app"; wb.created = new Date();
+  wb.creator = COMPANY.name; wb.company = COMPANY.name; wb.created = new Date();
   const money = '"GH₵"#,##0.00';
-  const head = (ws: import("exceljs").Worksheet) => { const row = ws.getRow(1); row.font = { bold: true, color: { argb: "FFFFFFFF" } }; row.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1F3A5F" } }; ws.views = [{ state: "frozen", ySplit: 1 }]; };
+  const head = (ws: import("exceljs").Worksheet) => { const row = ws.getRow(1); row.font = { bold: true, color: { argb: "FFFFFFFF" } }; row.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0C0C0C" } }; row.font = { bold: true, color: { argb: "FFE3B341" } }; ws.views = [{ state: "frozen", ySplit: 1 }]; };
 
   const sum = wb.addWorksheet("Summary");
   sum.columns = [{ width: 28 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 10 }];
-  sum.addRow([`Leo-Ahema report: ${r.businessName}`]).font = { bold: true, size: 14 };
-  sum.addRow([`Period ${r.from} to ${r.to}. Voided transactions excluded. Generated ${new Date().toLocaleString("en-GB", { timeZone: "Africa/Accra" })} (Accra time).`]);
+  // Letterhead: logo in A1:A5 on black, company details beside it in gold.
+  for (let i = 1; i <= 6; i++) { sum.getRow(i).height = i <= 5 ? 18 : 6; for (let c = 1; c <= 5; c++) sum.getCell(i, c).fill = { type: "pattern", pattern: "solid", fgColor: { argb: i === 6 ? "FFE3B341" : "FF0C0C0C" } }; }
+  try {
+    const img = wb.addImage({ base64: (await logoDataUrl()).split(",")[1], extension: "png" });
+    sum.addImage(img, { tl: { col: 0.15, row: 0.1 }, ext: { width: 110, height: 110 } });
+  } catch { /* logo optional */ }
+  const gold = { argb: "FFE3B341" }, cream = { argb: "FFEBE1C8" };
+  sum.getCell("B1").value = COMPANY.name.toUpperCase(); sum.getCell("B1").font = { bold: true, size: 15, color: gold };
+  sum.getCell("B2").value = COMPANY.businesses; sum.getCell("B2").font = { size: 10, color: cream };
+  sum.getCell("B3").value = `Email: ${COMPANY.email}   Tel: ${COMPANY.phone}`; sum.getCell("B3").font = { size: 10, color: cream };
+  sum.getCell("B4").value = `CEO: ${COMPANY.ceo}`; sum.getCell("B4").font = { size: 10, color: cream };
+  sum.getCell("B5").value = `Financial report: ${r.businessName}, ${r.from} to ${r.to}`; sum.getCell("B5").font = { bold: true, size: 11, color: gold };
+  sum.addRow([]);
+  sum.addRow([`Voided transactions excluded. Generated ${new Date().toLocaleString("en-GB", { timeZone: "Africa/Accra" })} (Accra time).`]).font = { italic: true, size: 9 };
   sum.addRow([]);
   sum.addRow(["Business", "Income", "Expenses", "Net", "Count"]).font = { bold: true };
   for (const b of s.by_business) sum.addRow([b.name, +b.income, +b.expense, b.income - b.expense, b.count]);
@@ -104,6 +117,7 @@ export async function exportExcel(r: Range, s: Summary) {
     dist: a.clock_in_distance_m != null ? Math.round(a.clock_in_distance_m) : "", flags: flags(a.flags), note: a.owner_note ?? "",
   });
   head(wa);
+  for (const sh of [sum, ws, wa]) sh.headerFooter = { oddFooter: `&8${COMPANY.name}  |  ${contactLine.replace(/&/g, "&&")}  |  Page &P of &N` };
 
   const buf = await wb.xlsx.writeBuffer();
   download(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `LeoAhema_${fileTag(r)}.xlsx`);
@@ -115,23 +129,26 @@ export async function exportPdf(r: Range, s: Summary) {
   const [{ jsPDF }, { autoTable }, txns] = await Promise.all([import("jspdf"), import("jspdf-autotable"), fetchTransactions(r)]);
   const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
   const c = (n: number) => "GHS " + Number(n).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const navy: [number, number, number] = [31, 58, 95];
-  doc.setFontSize(16); doc.text(`Leo-Ahema report: ${r.businessName}`, 40, 40);
-  doc.setFontSize(10); doc.text(`Period ${r.from} to ${r.to}. Voided transactions excluded. Generated ${new Date().toLocaleString("en-GB", { timeZone: "Africa/Accra" })} (Accra time).`, 40, 58);
-  doc.setFontSize(12);
-  doc.text(`Income ${c(s.totals.income)}    Expenses ${c(s.totals.expense)}    Net ${c(s.totals.income - s.totals.expense)}    Transactions ${s.totals.count}`, 40, 80);
-  autoTable(doc, { startY: 95, head: [["Business", "Income", "Expenses", "Net", "Count"]], headStyles: { fillColor: navy },
+  const navy = BLACK;
+  const y0 = await pdfLetterhead(doc, "FINANCIAL REPORT", `${r.businessName}  |  ${r.from} to ${r.to}`);
+  doc.setFontSize(9); doc.setTextColor(90);
+  doc.text(`Voided transactions excluded. Generated ${new Date().toLocaleString("en-GB", { timeZone: "Africa/Accra" })} (Accra time).`, 40, y0);
+  doc.setFontSize(12); doc.setTextColor(30); doc.setFont("helvetica", "bold");
+  doc.text(`Income ${c(s.totals.income)}    Expenses ${c(s.totals.expense)}    Net ${c(s.totals.income - s.totals.expense)}    Transactions ${s.totals.count}`, 40, y0 + 20);
+  doc.setFont("helvetica", "normal");
+  autoTable(doc, { startY: y0 + 32, head: [["Business", "Income", "Expenses", "Net", "Count"]], headStyles: { fillColor: navy, textColor: GOLD },
     body: s.by_business.map((b) => [b.name, c(b.income), c(b.expense), c(b.income - b.expense), String(b.count)]), columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" } } });
-  autoTable(doc, { head: [["Category", "Type", "Amount", "Count"]], headStyles: { fillColor: navy },
+  autoTable(doc, { head: [["Category", "Type", "Amount", "Count"]], headStyles: { fillColor: navy, textColor: GOLD },
     body: s.by_category.map((x) => [x.category, x.type, c(x.amount), String(x.count)]), columnStyles: { 2: { halign: "right" } } });
-  if (s.attendance.length) autoTable(doc, { head: [["Employee", "Days", "Hours", "Auto clock-outs", "Unverified clock-ins"]], headStyles: { fillColor: navy },
+  if (s.attendance.length) autoTable(doc, { head: [["Employee", "Days", "Hours", "Auto clock-outs", "Unverified clock-ins"]], headStyles: { fillColor: navy, textColor: GOLD },
     body: s.attendance.map((a) => [`${a.name} (${a.code})`, String(a.days), String(a.hours), String(a.auto_closed), String(a.unverified)]) });
   doc.addPage();
-  doc.setFontSize(13); doc.text("Transactions", 40, 40);
-  autoTable(doc, { startY: 52, styles: { fontSize: 8 }, headStyles: { fillColor: navy },
+  doc.setFontSize(13); doc.setTextColor(30); doc.text("Transactions", 40, 40);
+  autoTable(doc, { startY: 52, margin: { bottom: 44 }, styles: { fontSize: 8 }, headStyles: { fillColor: navy, textColor: GOLD },
     head: [["Date", "Time", "Ref", "Business", "Type", "Category", "Description", "Payment", "Amount", "Employee", "Status"]],
     body: txns.map((t) => [d(t.txn_date + "T12:00:00Z"), t24(t.device_recorded_at ?? t.server_received_at), t.reference, t.business_name, t.type, t.category_name, t.description ?? "", t.payment_method_name ?? "", c(Number(t.amount)), t.employee_name ?? "", t.status]),
     columnStyles: { 8: { halign: "right" } } });
+  pdfFooters(doc);
   doc.save(`LeoAhema_${fileTag(r)}.pdf`);
   return { transactions: txns.length };
 }

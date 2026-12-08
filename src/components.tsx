@@ -8,7 +8,7 @@ export function TopBar({ back }: { back?: string }) {
   return (
     <div className="topbar">
       {back ? <Link to={back} style={{ color: "#fff", textDecoration: "none", fontSize: 20 }} aria-label="Back">←</Link> : null}
-      <span className="brand">Leo-Ahema</span>
+      <img src="/logo-mark.png" alt="" className="mb-logo" /><span className="brand">Leo-Ahema</span>
       <Bell to={profile?.role === "owner" ? "/owner/notifications" : "/notifications"} />
       <span className="who">{profile?.full_name}<br /><small>{profile?.employee_code}</small></span>
       <button onClick={() => { if (confirm("Sign out?")) void signOut(); }}>Sign out</button>

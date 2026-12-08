@@ -52,14 +52,14 @@ export default function OwnerLayout() {
     <div className={"shell" + (open ? " nav-open" : "")}>
       <header className="mobile-bar">
         <button className="icon-btn" aria-label="Open menu" onClick={() => setOpen(true)}><Ico d="menu" size={22} /></button>
-        <span className="brand">Leo-Ahema</span>
+        <img src="/logo-mark.png" alt="" className="mb-logo" /><span className="brand">Leo-Ahema Ventures</span>
         <Bell to="/owner/notifications" />
       </header>
       <div className="scrim" onClick={() => setOpen(false)} />
       <aside className="sidebar" aria-label="Main menu">
         <div className="sb-brand">
-          <div className="logo">LA</div>
-          <div><b>Leo-Ahema</b><small>Owner console</small></div>
+          <img className="logo" src="/logo-mark.png" alt="" />
+          <div><b>Leo-Ahema Ventures</b><small>Owner console</small></div>
           <span className="sb-bell"><Bell to="/owner/notifications" /></span>
         </div>
         <NavLink to="/owner/record" className="sb-cta"><Ico d="plus" /> Record entry</NavLink>

@@ -30,8 +30,8 @@ export default function Login({ notice, onSignOut }: { notice?: string | null; o
   return (
     <div className="page" style={{ paddingTop: 40 }}>
       <div className="center" style={{ marginBottom: 18 }}>
-        <img src="/icon-192.png" width={72} height={72} alt="" style={{ borderRadius: 16 }} />
-        <h1 style={{ marginTop: 10 }}>Leo-Ahema Ventures</h1>
+        <img src="/logo.png" width={132} height={132} alt="Leo-Ahema Ventures" style={{ borderRadius: 20, boxShadow: "0 6px 20px rgba(0,0,0,.18)" }} />
+        <h1 style={{ marginTop: 12 }}>Leo-Ahema Ventures</h1>
         <div className="muted">LeoPrints · LeoNet Wifi · Ahema Aqua</div>
       </div>
       {notice ? <div className="alert warn">{notice} {onSignOut ? <button className="btn small secondary" onClick={onSignOut}>Sign out</button> : null}</div> : null}
