@@ -2,6 +2,13 @@
   command = "npm run build"
   publish = "dist"
 
+# Public, browser-safe settings only (Supabase URL + publishable key). Netlify UI env vars override these.
+[build.environment]
+  NODE_VERSION = "22"
+  VITE_SUPABASE_URL = "https://zpkavnrffeolryyuasmd.supabase.co"
+  VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_FErYkE4DLVBWntsYkIo9uw_49v_ZbHN"
+  VITE_STAFF_LOGIN_DOMAIN = "staff.leoahema.app"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

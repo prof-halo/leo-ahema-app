@@ -17,7 +17,6 @@ export default function Attendance() {
   const [open, setOpen] = useState<AttendanceSession | null>(null);
   const [history, setHistory] = useState<AttendanceSession[]>([]);
   const [corr, setCorr] = useState<AttendanceCorrection[]>([]);
-  const [bizId, setBizId] = useState(() => localStorage.getItem("la_last_biz") || "");
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -59,18 +58,17 @@ export default function Attendance() {
   useEffect(() => { void load(); const t = setInterval(() => tick((x) => x + 1), 30000); return () => clearInterval(t); }, []);
 
   async function clockIn() {
-    if (!bizId) return setErr("Choose where you are working today.");
     setErr(null); setMsg(null); setBusy("Getting your location…");
     const fix = await getFix(15000);
     if (!fix && !confirm("Your location could not be read. Clock in anyway? It will be marked 'no location' for the owner to review.")) { setBusy(null); return; }
     setBusy("Clocking in…");
     const { data, error } = await supabase.rpc("clock_in", {
-      p_client_key: key.current, p_business_id: bizId, p_device_at: new Date().toISOString(),
+      p_client_key: key.current, p_business_id: null, p_device_at: new Date().toISOString(),
       p_lat: fix?.latitude ?? null, p_lng: fix?.longitude ?? null, p_accuracy_m: fix?.accuracy ?? null, p_device_info: deviceInfo(),
     });
     setBusy(null);
     if (error) return setErr(/fetch|network/i.test(error.message) ? "No internet connection. Clock-in needs internet so your location can be verified. Try again when connected." : error.message);
-    key.current = newKey(); localStorage.setItem("la_last_biz", bizId);
+    key.current = newKey();
     const s = data as AttendanceSession;
     const base = s.clock_in_verified ? `Clocked in at ${s.business_name}, ${timeOnly(s.clock_in_device_at)}. Location verified.` : `Clocked in at ${s.business_name}, ${timeOnly(s.clock_in_device_at)}. Not verified: ${s.flags.map((f) => FLAG_LABELS[f] ?? f).join(", ")}.`;
     setMsg(base);
@@ -125,8 +123,7 @@ export default function Attendance() {
           </div>
         ) : (
           <div className="card">
-            <label>Where are you working today?</label>
-            <div className="chips">{businesses.map((b) => <button key={b.id} type="button" className={"chip" + (b.id === bizId ? " on" : "")} onClick={() => setBizId(b.id)}>{b.name}</button>)}</div>
+            <p style={{ marginTop: 0 }}>Clock in when you arrive at work. Your workplace is identified from your location.</p>
             <p className="muted">Your phone will ask for location permission. Location is only recorded when you clock in or out. <a href="/privacy">Privacy notice</a></p>
             <button className="btn block" onClick={clockIn} disabled={!!busy}>Clock In</button>
           </div>
