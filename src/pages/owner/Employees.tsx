@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ErrorBox, Modal } from "../../components";
 import { cedi, dateOnly, randomPassword } from "../../lib/format";
 import { saveSalary } from "./StaffPay";
+import { saveWifi, type Wifi } from "../../lib/wifi";
 import { adminCall, supabase } from "../../lib/supabase";
 import type { Profile } from "../../lib/types";
 
@@ -12,10 +13,13 @@ export default function Employees() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Profile | null>(null);
   const [reset, setReset] = useState<Profile | null>(null);
+  const [wifi, setWifi] = useState<Record<string, Wifi>>({});
 
   async function load() {
     const { data, error } = await supabase.from("profiles").select("*").order("role").order("employee_code");
     if (error) setErr(error.message); else setRows(data as Profile[]);
+    const w = await supabase.from("employee_wifi").select("*");
+    if (!w.error) setWifi(Object.fromEntries((w.data as Wifi[]).map((x) => [x.employee_id, x])));
   }
   useEffect(() => { void load(); }, []);
 
@@ -31,13 +35,14 @@ export default function Employees() {
       <p className="muted">Staff sign in with their Employee ID and password. Every employee can record for all businesses.</p>
       <ErrorBox msg={err} />{msg ? <div className="alert ok">{msg}</div> : null}
       <table className="data">
-        <thead><tr><th>Employee ID</th><th>Name</th><th>Position</th><th>Phone</th><th>Date employed</th><th className="num">Monthly salary</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th>Employee ID</th><th>Name</th><th>Position</th><th>Phone</th><th>Date employed</th><th className="num">Monthly salary</th><th>WiFi login</th><th>Status</th><th></th></tr></thead>
         <tbody>
           {rows.map((p) => (
             <tr key={p.id} style={!p.active ? { opacity: 0.55 } : undefined}>
               <td>{p.employee_code}</td><td>{p.full_name}{p.role === "owner" ? <span className="badge teal" style={{ marginLeft: 6 }}>Owner</span> : null}</td>
               <td>{p.position}</td><td>{p.phone}</td><td>{dateOnly(p.date_employed)}</td>
               <td className="num">{p.role === "employee" ? (+(p.monthly_salary ?? 0) ? cedi(+(p.monthly_salary ?? 0)) : <span className="badge warn">not set</span>) : ""}</td>
+              <td>{p.role === "employee" ? (wifi[p.id]?.username ? <>{wifi[p.id].username}<div className="muted">password set</div></> : <span className="badge warn">not set</span>) : ""}</td>
               <td><span className={"badge " + (p.active ? "ok" : "bad")}>{p.active ? "Active" : "Deactivated"}</span></td>
               <td className="row" style={{ gap: 6 }}>
                 <button className="btn small secondary" onClick={() => setEditing(p)}>Edit</button>
@@ -51,7 +56,7 @@ export default function Employees() {
         </tbody>
       </table>
       {adding ? <AddEmployee existing={rows} onClose={() => setAdding(false)} onDone={(m) => { setAdding(false); setMsg(m); void load(); }} /> : null}
-      {editing ? <EditEmployee p={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); setMsg("Saved."); void load(); }} /> : null}
+      {editing ? <EditEmployee p={editing} wifi={wifi[editing.id]} onClose={() => setEditing(null)} onDone={() => { setEditing(null); setMsg("Saved."); void load(); }} /> : null}
       {reset ? <ResetPassword p={reset} onClose={() => setReset(null)} onDone={(m) => { setReset(null); setMsg(m); }} /> : null}
     </div>
   );
@@ -65,17 +70,25 @@ function suggestCode(existing: Profile[]) {
 function AddEmployee({ existing, onClose, onDone }: { existing: Profile[]; onClose: () => void; onDone: (m: string) => void }) {
   const [v, setV] = useState({ employee_code: suggestCode(existing), full_name: "", position: "", phone: "", date_employed: "", password: randomPassword() });
   const [salary, setSalary] = useState("");
+  const [wu, setWu] = useState(""); const [wp, setWp] = useState("");
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   async function save(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr(null);
     try {
       const res = await adminCall("create_employee", v) as { user_id?: string; id?: string } | undefined;
       let note = "";
-      if (+salary > 0) {
+      let id = res?.user_id ?? res?.id;
+      if (!id && (+salary > 0 || wu || wp)) {
         const { data } = await supabase.from("profiles").select("id").eq("employee_code", v.employee_code.toUpperCase()).maybeSingle();
-        const id = res?.user_id ?? res?.id ?? (data as { id: string } | null)?.id;
+        id = (data as { id: string } | null)?.id;
+      }
+      if (+salary > 0) {
         const m = id ? await saveSalary(id, +salary, 0) : "account not found";
         note = m ? ` The salary was not saved (${m}); set it on the Dashboard.` : ` Salary ${cedi(+salary)} a month.`;
+      }
+      if (wu || wp) {
+        const m = id ? await saveWifi(id, wu, wp) : "account not found";
+        note += m ? ` The WiFi login was not saved (${m}); add it with Edit.` : " WiFi login saved.";
       }
       onDone(`Account created for ${v.full_name}. Employee ID ${v.employee_code.toUpperCase()}, temporary password ${v.password}. Give these to them in person.${note}`); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
@@ -96,6 +109,10 @@ function AddEmployee({ existing, onClose, onDone }: { existing: Profile[]; onClo
           <div><label>Date employed</label><input type="date" value={v.date_employed} onChange={(e) => setV({ ...v, date_employed: e.target.value })} /></div>
           <div><label>Monthly salary (GH₵)</label><input type="number" min="0" step="0.01" value={salary} onChange={(e) => setSalary(e.target.value)} placeholder="e.g. 200" /></div>
         </div>
+        <div className="row">
+          <div><label>WiFi username</label><input value={wu} onChange={(e) => setWu(e.target.value)} autoComplete="off" /></div>
+          <div><label>WiFi password</label><input value={wp} onChange={(e) => setWp(e.target.value)} autoComplete="off" /></div>
+        </div>
         <label>Temporary password (8+ characters)</label>
         <div className="row"><input value={v.password} onChange={(e) => setV({ ...v, password: e.target.value })} required minLength={8} />
           <button type="button" className="btn secondary small" style={{ flex: "0 0 auto" }} onClick={() => setV({ ...v, password: randomPassword() })}>New</button></div>
@@ -106,16 +123,18 @@ function AddEmployee({ existing, onClose, onDone }: { existing: Profile[]; onClo
   );
 }
 
-function EditEmployee({ p, onClose, onDone }: { p: Profile; onClose: () => void; onDone: () => void }) {
+function EditEmployee({ p, wifi, onClose, onDone }: { p: Profile; wifi?: Wifi; onClose: () => void; onDone: () => void }) {
   const [v, setV] = useState({ full_name: p.full_name, position: p.position ?? "", phone: p.phone ?? "", date_employed: p.date_employed ?? "", employment_status: p.employment_status });
   const [salary, setSalary] = useState(+(p.monthly_salary ?? 0) ? String(+(p.monthly_salary ?? 0)) : "");
   const [pct, setPct] = useState(+(p.commission_percent ?? 0) ? String(+(p.commission_percent ?? 0)) : "");
+  const [wu, setWu] = useState(wifi?.username ?? ""); const [wp, setWp] = useState(wifi?.password ?? "");
   const [err, setErr] = useState<string | null>(null);
   async function save(e: React.FormEvent) {
     e.preventDefault();
     const { error } = await supabase.from("profiles").update({ ...v, position: v.position || null, phone: v.phone || null, date_employed: v.date_employed || null }).eq("id", p.id);
     if (error) return setErr(error.message);
     if (p.role === "employee") { const m = await saveSalary(p.id, +salary || 0, +pct || 0); if (m) return setErr(m); }
+    if (p.role === "employee" && (wu !== (wifi?.username ?? "") || wp !== (wifi?.password ?? ""))) { const m = await saveWifi(p.id, wu, wp); if (m) return setErr(m); }
     onDone();
   }
   return (
@@ -133,6 +152,10 @@ function EditEmployee({ p, onClose, onDone }: { p: Profile; onClose: () => void;
         {p.role === "employee" ? <div className="row">
           <div><label>Monthly salary (GH₵)</label><input type="number" min="0" step="0.01" value={salary} onChange={(e) => setSalary(e.target.value)} placeholder="e.g. 200" /></div>
           <div><label>Commission (%)</label><input type="number" min="0" max="100" step="0.1" value={pct} onChange={(e) => setPct(e.target.value)} placeholder="0" /></div>
+        </div> : null}
+        {p.role === "employee" ? <div className="row">
+          <div><label>WiFi username</label><input value={wu} onChange={(e) => setWu(e.target.value)} autoComplete="off" /></div>
+          <div><label>WiFi password</label><input value={wp} onChange={(e) => setWp(e.target.value)} autoComplete="off" /></div>
         </div> : null}
         <ErrorBox msg={err} />
         <button className="btn block">Save</button>

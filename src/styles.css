@@ -174,3 +174,6 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 
 .mb-logo { width: 30px; height: 30px; border-radius: 8px; background: #0c0c0c; }
 .sb-brand b { color: #e3b341; }
+.wifi-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.wifi-row:last-child { border-bottom: 0; }
+.wifi-row b { word-break: break-all; flex: 1 1 120px; } .wifi-row .muted { flex: 0 0 76px; }

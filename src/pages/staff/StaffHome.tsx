@@ -4,6 +4,7 @@ import { TopBar } from "../../components";
 import { useAuth } from "../../lib/auth";
 import { flush, onQueueChange, pending } from "../../lib/queue";
 import { PushToggle } from "../../lib/push";
+import { MyWifiCard } from "../../lib/wifi";
 
 export default function StaffHome() {
   const { profile } = useAuth();
@@ -32,6 +33,7 @@ export default function StaffHome() {
           <Link className="action plain" to="/my-pay" style={{ gridColumn: "1 / -1" }}><span className="ico">₵</span>My Pay This Month</Link>
           <Link className="action plain" to="/my-transactions" style={{ gridColumn: "1 / -1" }}><span className="ico">☰</span>My Submitted Transactions</Link>
         </div>
+        <div style={{ marginTop: 14 }}><MyWifiCard /></div>
         <p className="muted center" style={{ marginTop: 24 }}><Link to="/privacy">Privacy and location notice</Link></p>
       </div>
     </>
