@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { cedi, dateOnly } from "./format";
+import { supabase } from "./supabase";
 
 export interface PayDay { date: string; status: "present" | "late" | "absent" | "excused" | "not_yet"; clock_in?: string; late_minutes?: number; deduction: number }
 export interface PayAdj { id: string; kind: "bonus" | "commission" | "deduction" | "excused_day"; work_date: string | null; amount: number; note: string | null }
@@ -60,9 +62,10 @@ export const PAY_RULES = "Pay is calculated fairly and the same way for everyone
 export interface SalaryPayment { id: string; employee_id: string; month: string; amount: number; reference: string | null; payment_method: string | null; business_name: string | null; note: string | null; voided: boolean; paid_at: string }
 
 /** How much of the month's pay has been paid out (voided payments do not count). */
-export function paidStatus(p: Pay, all: SalaryPayment[]) {
+export function paidStatus(p: Pay, all: SalaryPayment[], paidThrough?: string | null) {
   const paid = all.filter((x) => x.employee_id === p.employee_id && !x.voided).reduce((a, x) => a + +x.amount, 0);
   const due = +p.net_pay;
+  if (paidThrough && p.month.slice(0, 10) <= paidThrough && !paid) return { paid: due, label: "Paid (before the app)", cls: "ok" };
   if (!paid) return { paid, label: "Not paid", cls: "" };
   if (paid + 0.005 >= due) return { paid, label: paid - due > 0.005 ? "Paid (more than due)" : "Paid", cls: "ok" };
   return { paid, label: `Part paid, ${cedi(due - paid)} left`, cls: "warn" };
@@ -80,4 +83,11 @@ export function PaidList({ items }: { items: SalaryPayment[] }) {
         </div>))}
     </div>
   );
+}
+
+/** Months up to and including this one were paid before salary payments were recorded in the app (app setting). */
+export function usePaidThrough() {
+  const [v, setV] = useState<string | null>(null);
+  useEffect(() => { void supabase.from("app_settings").select("value").eq("key", "salary_paid_through").maybeSingle().then(({ data }) => setV(data ? String((data as { value: unknown }).value) : null)); }, []);
+  return v;
 }

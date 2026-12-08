@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ErrorBox } from "../../components";
 import { cedi, newKey } from "../../lib/format";
-import { monthLabel, monthStart, type Pay } from "../../lib/payroll";
+import { monthLabel, monthStart, usePaidThrough, type Pay } from "../../lib/payroll";
 import { supabase } from "../../lib/supabase";
 import { useRefData } from "../../lib/useRef";
 import type { Transaction, TxnType } from "../../lib/types";
@@ -34,6 +34,7 @@ export default function RecordEntry() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const key = useRef(newKey());
+  const paidThrough = usePaidThrough();
 
   const cats = useMemo(() => categories.filter((c) => c.type === type), [categories, type]);
   const cat = cats.find((c) => c.id === categoryId);
@@ -50,7 +51,8 @@ export default function RecordEntry() {
     });
   }, [isSalary, month]);
   const emp = pay?.find((p) => p.employee_id === employeeId);
-  const owed = emp ? Math.max(0, Math.round((+emp.net_pay - (paid[emp.employee_id] ?? 0)) * 100) / 100) : 0;
+  const before = !!paidThrough && month <= paidThrough;
+  const owed = emp && !before ? Math.max(0, Math.round((+emp.net_pay - (paid[emp.employee_id] ?? 0)) * 100) / 100) : 0;
   useEffect(() => { if (isSalary && emp && !amount && owed > 0) setAmount(String(owed)); }, [emp?.employee_id, owed]);
 
   async function submit(e: React.FormEvent) {
@@ -110,7 +112,7 @@ export default function RecordEntry() {
               <select id="mon" value={month} onChange={(e) => { setMonth(e.target.value); setAmount(""); }}>{months().map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}</select></div>
           </div>
           {emp ? <div className="muted" style={{ marginTop: 8 }}>
-            {+emp.salary ? <>Pay {month === monthStart() ? "so far" : "for the month"}: <b>{cedi(emp.net_pay)}</b> · already paid: <b>{cedi(paid[emp.employee_id] ?? 0)}</b> · still to pay: <b>{cedi(owed)}</b></> : <>No salary is set for {emp.name} yet (Dashboard › Staff salaries).</>}
+            {before ? <>Salaries up to {monthLabel(paidThrough!)} were paid before the app. Only record this if it is an extra payment.</> : +emp.salary ? <>Pay {month === monthStart() ? "so far" : "for the month"}: <b>{cedi(emp.net_pay)}</b> · already paid: <b>{cedi(paid[emp.employee_id] ?? 0)}</b> · still to pay: <b>{cedi(owed)}</b></> : <>No salary is set for {emp.name} yet (Dashboard › Staff salaries).</>}
           </div> : null}
         </div> : null}
 

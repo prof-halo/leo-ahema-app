@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ErrorBox, Modal } from "../../components";
 import { cedi } from "../../lib/format";
-import { ADJ_LABEL, monthLabel, monthStart, PAY_RULES, PaidList, PaySlip, paidStatus, type Pay, type PayAdj, type SalaryPayment } from "../../lib/payroll";
+import { ADJ_LABEL, monthLabel, monthStart, PAY_RULES, PaidList, PaySlip, paidStatus, usePaidThrough, type Pay, type PayAdj, type SalaryPayment } from "../../lib/payroll";
 import { supabase } from "../../lib/supabase";
 import { saveSalary } from "./StaffPay";
 import { downloadAllPayslips, downloadPayslip } from "../../lib/payslipPdf";
@@ -18,6 +18,7 @@ export default function Payroll() {
   const [rules, setRules] = useState(false);
   const [busy, setBusy] = useState(false);
   const [paid, setPaid] = useState<SalaryPayment[]>([]);
+  const paidThrough = usePaidThrough();
   async function pdf(fn: () => Promise<void>) { setBusy(true); setErr(null); try { await fn(); } catch (e) { setErr("Could not make the PDF: " + (e as Error).message); } setBusy(false); }
 
   async function load() {
@@ -62,7 +63,7 @@ export default function Payroll() {
                   <td className="num amt-out">{+r.total_deductions ? `− ${cedi(r.total_deductions)}` : cedi(0)}</td>
                   <td className="num amt-in">{+r.commission + +r.bonus ? `+ ${cedi(+r.commission + +r.bonus)}` : cedi(0)}</td>
                   <td className="num" style={{ fontWeight: 800 }}>{cedi(r.net_pay)}</td>
-                  <td className="num">{(() => { const st = paidStatus(r, paid); return <>{cedi(st.paid)}<div><span className={"badge " + st.cls}>{st.label}</span></div></>; })()}</td>
+                  <td className="num">{(() => { const st = paidStatus(r, paid, paidThrough); return <>{cedi(st.paid)}<div><span className={"badge " + st.cls}>{st.label}</span></div></>; })()}</td>
                   <td><div className="acts"><Link className="btn small" to={`/owner/record?employee=${r.employee_id}&month=${month}`}>Pay</Link> <button className="btn small secondary" onClick={() => setOpen(r)}>Details</button> <button className="btn small secondary" onClick={() => setEditPay(r)}>Salary</button> <button className="btn small secondary" disabled={!+r.salary || busy} title={+r.salary ? "Download payslip" : "Set a salary first"} onClick={() => pdf(() => downloadPayslip(r, month))}>Payslip</button></div></td>
                 </tr>))}
               {rows.length > 1 ? <tr><td><b>Total</b></td><td className="num"><b>{cedi(total("salary"))}</b></td><td></td><td></td><td className="num"><b>− {cedi(total("total_deductions"))}</b></td><td className="num"><b>+ {cedi(total("commission") + total("bonus"))}</b></td><td className="num"><b>{cedi(total("net_pay"))}</b></td><td className="num"><b>{cedi(paid.filter((x) => !x.voided).reduce((a, x) => a + +x.amount, 0))}</b></td><td></td></tr> : null}

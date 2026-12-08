@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ErrorBox, TopBar } from "../../components";
 import { useAuth } from "../../lib/auth";
 import { cedi } from "../../lib/format";
-import { monthLabel, monthStart, PAY_RULES, PaidList, PaySlip, paidStatus, type Pay, type SalaryPayment } from "../../lib/payroll";
+import { monthLabel, monthStart, PAY_RULES, PaidList, PaySlip, paidStatus, usePaidThrough, type Pay, type SalaryPayment } from "../../lib/payroll";
 import { PushToggle } from "../../lib/push";
 import { supabase } from "../../lib/supabase";
 import { downloadPayslip } from "../../lib/payslipPdf";
@@ -14,6 +14,7 @@ export default function MyPay() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [paid, setPaid] = useState<SalaryPayment[]>([]);
+  const paidThrough = usePaidThrough();
   useEffect(() => {
     setP(null); setErr(null);
     supabase.rpc("payroll_month", { p_month: month, p_employee: profile!.id }).then(({ data, error }) => (error ? setErr(error.message) : setP((data as Pay[])[0] ?? null)));
@@ -32,7 +33,7 @@ export default function MyPay() {
         </div>
         <ErrorBox msg={err} />
         {p ? <div className="card">{+p.salary ? <>
-          {(() => { const st = paidStatus(p, paid); return <div className={"alert " + (st.cls === "ok" ? "ok" : st.cls === "warn" ? "warn" : "info")} style={{ marginTop: 0 }}><b>{st.label === "Not paid" ? "Salary not paid yet" : st.label}</b>{st.paid ? ` · ${cedi(st.paid)} received` : ""}</div>; })()}
+          {(() => { const st = paidStatus(p, paid, paidThrough); return <div className={"alert " + (st.cls === "ok" ? "ok" : st.cls === "warn" ? "warn" : "info")} style={{ marginTop: 0 }}><b>{st.label === "Not paid" ? "Salary not paid yet" : st.label}</b>{st.paid ? ` · ${cedi(st.paid)} received` : ""}</div>; })()}
           <PaySlip p={p} />
           <PaidList items={paid} />
           <button className="btn block" style={{ marginTop: 12 }} disabled={busy} onClick={async () => { setBusy(true); try { await downloadPayslip(p, month); } catch (e) { setErr("Could not make the PDF: " + (e as Error).message); } setBusy(false); }}>
