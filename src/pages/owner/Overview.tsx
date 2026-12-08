@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ErrorBox } from "../../components";
 import { cedi } from "../../lib/format";
@@ -17,34 +17,90 @@ function presetRange(p: Preset): [string, string] {
   return [iso(new Date(y, m, 1)), iso(now)];
 }
 
-function Bars({ rows }: { rows: { label: string; income: number; expense: number }[] }) {
-  const max = Math.max(1, ...rows.flatMap((r) => [+r.income, +r.expense]));
+const BIZ_COLOR: Record<string, string> = { LeoPrints: "var(--b1)", "LeoNet Wifi": "var(--b2)", "Ahema Aqua": "var(--b3)" };
+const bizColor = (n: string) => BIZ_COLOR[n] ?? "var(--muted)";
+const short = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const pct = (n: number) => (isFinite(n) ? `${n >= 0 ? "" : "−"}${Math.abs(n).toFixed(1)}%` : "–");
+
+/** Daily income vs expense columns with hover tooltip. One y-axis (GH₵). */
+function DailyChart({ rows }: { rows: { day: string; income: number; expense: number }[] }) {
+  const [hover, setHover] = useState<number | null>(null);
   if (!rows.length) return <p className="muted">No transactions in this period.</p>;
+  const W = Math.max(320, rows.length * 34), H = 190, pad = { l: 44, b: 22, t: 8 };
+  const max = Math.max(1, ...rows.flatMap((r) => [r.income, r.expense]));
+  const nice = Math.pow(10, Math.floor(Math.log10(max))); const top = Math.ceil(max / nice) * nice;
+  const y = (v: number) => pad.t + (H - pad.t - pad.b) * (1 - v / top);
+  const slot = (W - pad.l) / rows.length, bw = Math.min(12, (slot - 6) / 2);
+  const ticks = [0, top / 2, top];
+  const every = Math.ceil(rows.length / 10);
+  const bar = (x: number, v: number, c: string) => { const h = (H - pad.b) - y(v); if (h <= 0) return null; const r = Math.min(4, h, bw / 2);
+    return <path d={`M${x},${H - pad.b} v${-(h - r)} q0,${-r} ${r},${-r} h${bw - 2 * r} q${r},0 ${r},${r} v${h - r} z`} fill={c} />; };
+  const hv = hover != null ? rows[hover] : null;
   return (
-    <div style={{ display: "flex", alignItems: "flex-end", gap: 3, height: 160, overflowX: "auto", paddingBottom: 18, position: "relative" }}>
-      {rows.map((r) => (
-        <div key={r.label} title={`${r.label}\nIncome ${cedi(r.income)}\nExpenses ${cedi(r.expense)}`} style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: 18, flex: "1 0 18px" }}>
-          <div style={{ display: "flex", alignItems: "flex-end", gap: 1, height: 140 }}>
-            <div style={{ width: 7, height: `${(r.income / max) * 100}%`, background: "var(--income)", borderRadius: "2px 2px 0 0" }} />
-            <div style={{ width: 7, height: `${(r.expense / max) * 100}%`, background: "var(--expense)", borderRadius: "2px 2px 0 0" }} />
-          </div>
-          <div className="muted" style={{ fontSize: 10 }}>{r.label.slice(8)}</div>
-        </div>
-      ))}
+    <div className="chart" style={{ overflowX: "auto" }} onMouseLeave={() => setHover(null)}>
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ minWidth: W > 600 ? W : undefined, height: H }} role="img" aria-label="Daily income and expenses">
+        {ticks.map((t) => <g key={t}><line x1={pad.l} x2={W} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth={1} /><text x={pad.l - 6} y={y(t) + 4} fontSize={11} textAnchor="end" fill="var(--muted)">{t >= 1000 ? `${t / 1000}k` : t}</text></g>)}
+        {rows.map((r, i) => { const x0 = pad.l + i * slot + (slot - (2 * bw + 2)) / 2; return (
+          <g key={r.day} onMouseEnter={() => setHover(i)} onClick={() => setHover(i)}>
+            <rect x={pad.l + i * slot} y={pad.t} width={slot} height={H - pad.t - pad.b} fill={hover === i ? "var(--teal-soft)" : "transparent"} />
+            {bar(x0, r.income, "var(--s-income)")}{bar(x0 + bw + 2, r.expense, "var(--s-expense)")}
+            {i % every === 0 ? <text x={pad.l + i * slot + slot / 2} y={H - 6} fontSize={11} textAnchor="middle" fill="var(--muted)">{short(r.day)}</text> : null}
+          </g>); })}
+      </svg>
+      {hv ? <div className="tip" style={{ left: `${((pad.l + hover! * slot + slot / 2) / W) * 100}%`, top: 8 }}>
+        <b>{short(hv.day)}</b><br />Income {cedi(hv.income)}<br />Expenses {cedi(hv.expense)}<br />Net <b>{hv.income - hv.expense < 0 ? "−" : ""}{cedi(Math.abs(hv.income - hv.expense))}</b></div> : null}
     </div>
   );
 }
 
-function Share({ items }: { items: { label: string; amount: number }[] }) {
-  const total = items.reduce((a, b) => a + +b.amount, 0) || 1;
+function useWidth<T extends HTMLElement>(dep: unknown): [React.RefObject<T>, number] {
+  const ref = useRef<T>(null); const [w, setW] = useState(600);
+  useLayoutEffect(() => { const el = ref.current; if (!el) return; const ro = new ResizeObserver(() => setW(el.clientWidth || 600)); ro.observe(el); setW(el.clientWidth || 600); return () => ro.disconnect(); }, [dep]);
+  return [ref, w];
+}
+
+/** Running profit/loss across the period. Zero line marked. */
+function CumulativeChart({ rows }: { rows: { day: string; income: number; expense: number }[] }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const [ref, W] = useWidth<HTMLDivElement>(rows.length >= 2);
+  if (rows.length < 2) return <p className="muted">Needs at least two days of data.</p>;
+  let run = 0; const pts = rows.map((r) => ({ day: r.day, v: (run += r.income - r.expense) }));
+  const H = 170, pad = { l: 52, r: 12, t: 12, b: 22 };
+  const lo = Math.min(0, ...pts.map((p) => p.v)), hi = Math.max(0, ...pts.map((p) => p.v)); const span = hi - lo || 1;
+  const x = (i: number) => pad.l + (W - pad.l - pad.r) * (i / (pts.length - 1));
+  const y = (v: number) => pad.t + (H - pad.t - pad.b) * (1 - (v - lo) / span);
+  const d = pts.map((p, i) => `${i ? "L" : "M"}${x(i)},${y(p.v)}`).join(" ");
+  const last = pts[pts.length - 1]; const col = last.v >= 0 ? "var(--income)" : "var(--expense)";
+  const hv = hover != null ? pts[hover] : null;
   return (
-    <div>{items.map((i) => (
-      <div key={i.label} style={{ margin: "6px 0" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}><span>{i.label}</span><span>{cedi(i.amount)} · {Math.round((+i.amount / total) * 100)}%</span></div>
-        <div style={{ height: 6, background: "var(--line)", borderRadius: 3 }}><div style={{ height: 6, width: `${(+i.amount / total) * 100}%`, background: "var(--teal)", borderRadius: 3 }} /></div>
-      </div>
-    ))}</div>
+    <div className="chart" ref={ref} onMouseLeave={() => setHover(null)}
+      onMouseMove={(e) => { const b = (e.currentTarget as HTMLDivElement).getBoundingClientRect(); const fx = ((e.clientX - b.left) / b.width) * W; setHover(Math.max(0, Math.min(pts.length - 1, Math.round(((fx - pad.l) / (W - pad.l - pad.r)) * (pts.length - 1))))); }}>
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ height: H }} role="img" aria-label="Running profit or loss">
+        {[lo, 0, hi].filter((v, i, a) => a.indexOf(v) === i).map((t) => <g key={t}><line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? "var(--muted)" : "var(--line)"} strokeWidth={1} /><text x={pad.l - 6} y={y(t) + 4} fontSize={11} textAnchor="end" fill="var(--muted)">{Math.round(t).toLocaleString()}</text></g>)}
+        <path d={`${d} L${x(pts.length - 1)},${y(0)} L${x(0)},${y(0)} z`} fill={col} opacity={0.1} />
+        <path d={d} fill="none" stroke={col} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        <circle cx={x(pts.length - 1)} cy={y(last.v)} r={4.5} fill={col} stroke="#fff" strokeWidth={2} />
+        <text x={pad.l} y={H - 6} fontSize={11} fill="var(--muted)">{short(pts[0].day)}</text>
+        <text x={W - pad.r} y={H - 6} fontSize={11} textAnchor="end" fill="var(--muted)">{short(last.day)}</text>
+        {hv ? <><line x1={x(hover!)} x2={x(hover!)} y1={pad.t} y2={H - pad.b} stroke="var(--muted)" strokeWidth={1} /><circle cx={x(hover!)} cy={y(hv.v)} r={4.5} fill={col} stroke="#fff" strokeWidth={2} /></> : null}
+      </svg>
+      {hv ? <div className="tip" style={{ left: `${(x(hover!) / W) * 100}%`, top: 4 }}><b>{short(hv.day)}</b><br />Running {hv.v >= 0 ? "profit" : "loss"}: <b>{cedi(Math.abs(hv.v))}</b></div> : null}
+    </div>
   );
+}
+
+function HBars({ items, color }: { items: { label: string; amount: number }[]; color: string }) {
+  if (!items.length) return <p className="muted">None in this period.</p>;
+  const total = items.reduce((a, b) => a + b.amount, 0) || 1, max = Math.max(...items.map((i) => i.amount)) || 1;
+  return <div>{items.map((i) => (
+    <div className="hbar" key={i.label}>
+      <div className="t"><span>{i.label}</span><span>{cedi(i.amount)} <span className="muted">· {Math.round((i.amount / total) * 100)}%</span></span></div>
+      <div className="b" style={{ width: `${Math.max(2, (i.amount / max) * 100)}%`, background: color }} />
+    </div>))}</div>;
+}
+
+function PL({ v }: { v: number }) {
+  return v >= 0 ? <span className="pill profit">▲ Profit</span> : <span className="pill loss">▼ Loss</span>;
 }
 
 export default function Overview() {
@@ -53,19 +109,37 @@ export default function Overview() {
   const [[from, to], setRange] = useState(presetRange("month"));
   const [biz, setBiz] = useState("");
   const [s, setS] = useState<Summary | null>(null);
+  const [prev, setPrev] = useState<Summary["totals"] | null>(null);
+  const [onDuty, setOnDuty] = useState<number | null>(null);
   const [pendingCorr, setPendingCorr] = useState(0);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
+  // Previous period of the same length, for the "vs previous" comparison.
+  const days = Math.round((new Date(to).getTime() - new Date(from).getTime()) / 86400000) + 1;
+  const pTo = iso(new Date(new Date(from + "T12:00:00").getTime() - 86400000));
+  const pFrom = iso(new Date(new Date(from + "T12:00:00").getTime() - days * 86400000));
+
   useEffect(() => {
-    setS(null); setErr(null);
-    supabase.rpc("dashboard_summary", { p_from: from, p_to: to, p_business_id: biz || null }).then(({ data, error }) => (error ? setErr(error.message) : setS(data as Summary)));
+    setS(null); setPrev(null); setErr(null);
+    const b = biz || null;
+    supabase.rpc("dashboard_summary", { p_from: from, p_to: to, p_business_id: b }).then(({ data, error }) => (error ? setErr(error.message) : setS(data as Summary)));
+    supabase.rpc("dashboard_summary", { p_from: pFrom, p_to: pTo, p_business_id: b }).then(({ data }) => setPrev(data ? (data as Summary).totals : null));
   }, [from, to, biz]);
-  useEffect(() => { supabase.from("transaction_corrections").select("id", { count: "exact", head: true }).eq("status", "pending").then(({ count }) => setPendingCorr(count ?? 0)); }, []);
+  useEffect(() => {
+    supabase.from("transaction_corrections").select("id", { count: "exact", head: true }).eq("status", "pending").then(({ count }) => setPendingCorr(count ?? 0));
+    supabase.from("attendance_sessions").select("id", { count: "exact", head: true }).eq("status", "open").then(({ count }) => setOnDuty(count ?? 0));
+  }, []);
 
   const range: Range = { from, to, businessId: biz || null, businessName: businesses.find((b) => b.id === biz)?.name ?? "All businesses" };
-  const days = useMemo(() => (s?.by_day ?? []).map((d) => ({ label: d.day, income: +d.income, expense: +d.expense })), [s]);
-  const inc = s ? +s.totals.income : 0, exp = s ? +s.totals.expense : 0;
+  const daily = useMemo(() => (s?.by_day ?? []).map((d) => ({ day: d.day, income: +d.income, expense: +d.expense })), [s]);
+  const inc = s ? +s.totals.income : 0, exp = s ? +s.totals.expense : 0, net = inc - exp;
+  const margin = inc ? (net / inc) * 100 : NaN;
+  const prevNet = prev ? +prev.income - +prev.expense : null;
+  const activeDays = daily.length;
+  const order = Object.keys(BIZ_COLOR);
+  const bizRows = [...(s?.by_business ?? [])].sort((a, b) => (order.indexOf(a.name) + 99 * +!order.includes(a.name)) - (order.indexOf(b.name) + 99 * +!order.includes(b.name))).map((b) => ({ ...b, income: +b.income, expense: +b.expense, net: +b.income - +b.expense }));
+  const best = [...bizRows].sort((a, b) => b.net - a.net)[0];
 
   async function run(kind: "xlsx" | "pdf") {
     if (!s) return;
@@ -77,8 +151,14 @@ export default function Overview() {
   const P: [Preset, string][] = [["today", "Today"], ["week", "This week"], ["month", "This month"], ["lastmonth", "Last month"], ["year", "This year"], ["custom", "Custom"]];
   return (
     <div>
-      <h1>Dashboard</h1>
-      <div className="card filters">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 8 }}>
+        <div><h1 style={{ marginBottom: 2 }}>Dashboard</h1><div className="muted">{range.businessName} · {short(from)} – {short(to)}</div></div>
+        <div>
+          <button className="btn small secondary" disabled={!s || !!busy} onClick={() => run("xlsx")}>Export Excel</button>{" "}
+          <button className="btn small secondary" disabled={!s || !!busy} onClick={() => run("pdf")}>Export PDF</button>
+        </div>
+      </div>
+      <div className="card filters" style={{ marginTop: 12 }}>
         <div className="chips">{P.map(([k, l]) => <button key={k} className={"chip" + (preset === k ? " on" : "")} onClick={() => { setPreset(k); if (k !== "custom") setRange(presetRange(k)); }}>{l}</button>)}</div>
         <div className="row">
           {preset === "custom" ? <>
@@ -86,61 +166,83 @@ export default function Overview() {
             <div><label>To</label><input type="date" value={to} min={from} onChange={(e) => setRange([from, e.target.value])} /></div>
           </> : null}
           <div><label>Business</label><select value={biz} onChange={(e) => setBiz(e.target.value)}><option value="">All businesses</option>{businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
-          <div style={{ alignSelf: "flex-end" }}>
-            <button className="btn small secondary" disabled={!s || !!busy} onClick={() => run("xlsx")}>Export Excel</button>{" "}
-            <button className="btn small secondary" disabled={!s || !!busy} onClick={() => run("pdf")}>Export PDF</button>
-          </div>
         </div>
-        <div className="muted">{from} to {to} · {range.businessName} · voided transactions excluded</div>
       </div>
       <ErrorBox msg={err} />{busy ? <div className="alert info">{busy}</div> : null}
       {!s ? (err ? null : <p className="muted">Loading…</p>) : <>
-        <div className="row" style={{ alignItems: "stretch" }}>
-          <div className="card"><div className="muted">Income</div><div className="amt-in" style={{ fontSize: 24 }}>{cedi(inc)}</div></div>
-          <div className="card"><div className="muted">Expenses</div><div className="amt-out" style={{ fontSize: 24 }}>{cedi(exp)}</div></div>
-          <div className="card"><div className="muted">Net</div><div style={{ fontSize: 24, fontWeight: 700, color: inc - exp < 0 ? "var(--expense)" : undefined }}>{cedi(inc - exp)}</div></div>
-          <div className="card"><div className="muted">Transactions</div><div style={{ fontSize: 24, fontWeight: 700 }}>{s.totals.count}</div></div>
-        </div>
-        {s.totals.flagged || pendingCorr ? (
-          <div className="alert warn">
-            {s.totals.flagged ? <><Link to="/owner/transactions?status=flagged">{s.totals.flagged} flagged transaction{s.totals.flagged > 1 ? "s" : ""}</Link> in this period. </> : null}
-            {pendingCorr ? <><Link to="/owner/corrections">{pendingCorr} correction request{pendingCorr > 1 ? "s" : ""}</Link> waiting.</> : null}
+        <div className="dash-hero">
+          <div>
+            <div className="lbl">Overall {net >= 0 ? "profit" : "loss"}</div>
+            <div className="big">{net < 0 ? "−" : ""}{cedi(Math.abs(net))}</div>
+            <PL v={net} /> <span style={{ marginLeft: 8, fontSize: 14 }}>Profit margin <b>{pct(margin)}</b></span>
+            {prevNet != null ? <div className="delta">{net - prevNet >= 0 ? "▲" : "▼"} {cedi(Math.abs(net - prevNet))} {net - prevNet >= 0 ? "better" : "worse"} than the previous {days} day{days > 1 ? "s" : ""} ({prevNet < 0 ? "−" : ""}{cedi(Math.abs(prevNet))})</div> : null}
           </div>
-        ) : null}
+          <div className="hero-side">
+            <div><span className="lbl">Income</span><b>{cedi(inc)}</b></div>
+            <div><span className="lbl">Expenses</span><b>{cedi(exp)}</b></div>
+          </div>
+        </div>
+
+        <div className="kpis">
+          <div className="kpi"><div className="k">Avg daily income</div><div className="v">{cedi(activeDays ? inc / activeDays : 0)}</div><div className="s">over {activeDays} trading day{activeDays === 1 ? "" : "s"}</div></div>
+          <div className="kpi"><div className="k">Expense ratio</div><div className="v">{inc ? `${((exp / inc) * 100).toFixed(0)}%` : "–"}</div><div className="s">of income spent</div></div>
+          <div className="kpi"><div className="k">Best business</div><div className="v" style={{ fontSize: 18 }}>{best ? best.name : "–"}</div><div className="s">{best ? `${best.net < 0 ? "−" : ""}${cedi(Math.abs(best.net))} net` : ""}</div></div>
+          <div className="kpi"><div className="k">Transactions</div><div className="v">{s.totals.count}</div><div className="s">{prev ? `${prev.count} in previous period` : ""}</div></div>
+          <div className="kpi"><div className="k">Staff on duty now</div><div className="v">{onDuty ?? "–"}</div><div className="s"><Link to="/owner/attendance">attendance</Link></div></div>
+          <div className="kpi"><div className="k">Needs review</div><div className="v" style={{ color: s.totals.flagged + pendingCorr ? "var(--warn)" : undefined }}>{s.totals.flagged + pendingCorr}</div>
+            <div className="s"><Link to="/owner/transactions?status=flagged">{s.totals.flagged} flagged</Link> · <Link to="/owner/corrections">{pendingCorr} corrections</Link></div></div>
+        </div>
+
+        <h2>Business performance</h2>
+        <div className="biz-grid">
+          {bizRows.length === 0 ? <p className="muted">No transactions in this period.</p> : bizRows.map((b) => {
+            const m = b.income ? (b.net / b.income) * 100 : NaN, tot = b.income + b.expense || 1;
+            return (
+              <div className="biz-card" key={b.name} style={{ ["--bc" as string]: bizColor(b.name) }}>
+                <h3>{b.name} <PL v={b.net} /></h3>
+                <div className="row2"><span className="muted">Income</span><span>{cedi(b.income)}</span></div>
+                <div className="row2"><span className="muted">Expenses</span><span>{cedi(b.expense)}</span></div>
+                <div className="track"><div style={{ width: `${(b.income / tot) * 100}%`, background: "var(--s-income)" }} /><div style={{ width: `${(b.expense / tot) * 100}%`, background: "var(--s-expense)" }} /></div>
+                <div className="net" style={{ color: b.net >= 0 ? "var(--income)" : "var(--expense)" }}>{b.net < 0 ? "−" : ""}{cedi(Math.abs(b.net))}</div>
+                <div className="muted">Margin {pct(m)} · {b.count} entries</div>
+              </div>);
+          })}
+        </div>
+
         <div className="card">
           <h2>Daily income and expenses</h2>
-          <div className="muted" style={{ fontSize: 13 }}><span style={{ color: "var(--income)" }}>■</span> Income <span style={{ color: "var(--expense)" }}>■</span> Expenses</div>
-          <Bars rows={days} />
+          <div className="legend"><span><i style={{ background: "var(--s-income)" }} />Income</span><span><i style={{ background: "var(--s-expense)" }} />Expenses</span></div>
+          <DailyChart rows={daily} />
+          <details className="tbl"><summary>Show as table</summary>
+            <table className="data"><thead><tr><th>Date</th><th className="num">Income</th><th className="num">Expenses</th><th className="num">Net</th></tr></thead>
+              <tbody>{daily.map((d) => <tr key={d.day}><td>{short(d.day)}</td><td className="num">{cedi(d.income)}</td><td className="num">{cedi(d.expense)}</td><td className="num">{cedi(d.income - d.expense)}</td></tr>)}</tbody></table>
+          </details>
         </div>
         <div className="card">
-          <h2>By business</h2>
-          <table className="data">
-            <thead><tr><th>Business</th><th className="num">Income</th><th className="num">Expenses</th><th className="num">Net</th><th className="num">Count</th></tr></thead>
-            <tbody>{s.by_business.length === 0 ? <tr><td colSpan={5} className="muted">No transactions in this period.</td></tr> : s.by_business.map((b) => (
-              <tr key={b.name}><td>{b.name}</td><td className="num amt-in">{cedi(b.income)}</td><td className="num amt-out">{cedi(b.expense)}</td><td className="num">{cedi(b.income - b.expense)}</td><td className="num">{b.count}</td></tr>))}</tbody>
-          </table>
+          <h2>Running profit / loss</h2>
+          <div className="muted" style={{ marginBottom: 6 }}>Cumulative net across the period. Above the line = in profit.</div>
+          <CumulativeChart rows={daily} />
         </div>
-        <div className="row" style={{ alignItems: "stretch" }}>
-          <div className="card" style={{ flex: 1, minWidth: 260 }}><h2>Income by category</h2><Share items={s.by_category.filter((c) => c.type === "Income").map((c) => ({ label: c.category, amount: c.amount }))} /></div>
-          <div className="card" style={{ flex: 1, minWidth: 260 }}><h2>Expenses by category</h2><Share items={s.by_category.filter((c) => c.type === "Expense").map((c) => ({ label: c.category, amount: c.amount }))} /></div>
+
+        <div className="two-col">
+          <div className="card"><h2>Where income comes from</h2><HBars color="var(--s-income)" items={s.by_category.filter((c) => c.type === "Income").map((c) => ({ label: c.category, amount: +c.amount })).slice(0, 8)} /></div>
+          <div className="card"><h2>Where money goes</h2><HBars color="var(--s-expense)" items={s.by_category.filter((c) => c.type === "Expense").map((c) => ({ label: c.category, amount: +c.amount })).slice(0, 8)} /></div>
         </div>
-        <div className="card"><h2>Income by payment method</h2><Share items={s.by_payment.filter((p) => p.type === "Income").map((p) => ({ label: p.method ?? "Not given", amount: p.amount }))} /></div>
-        <div className="card">
-          <h2>By employee</h2>
-          <table className="data">
-            <thead><tr><th>Employee</th><th className="num">Income recorded</th><th className="num">Expenses recorded</th><th className="num">Entries</th></tr></thead>
-            <tbody>{s.by_employee.length === 0 ? <tr><td colSpan={4} className="muted">None.</td></tr> : s.by_employee.map((e) => (
-              <tr key={(e.code ?? "") + e.name}><td>{e.name ?? "Owner/import"} {e.code ? <span className="muted">({e.code})</span> : null}</td><td className="num">{cedi(e.income)}</td><td className="num">{cedi(e.expense)}</td><td className="num">{e.count}</td></tr>))}</tbody>
-          </table>
-        </div>
-        <div className="card">
-          <h2>Attendance</h2>
-          <table className="data">
-            <thead><tr><th>Employee</th><th className="num">Days</th><th className="num">Hours</th><th className="num">Auto clock-outs</th><th className="num">Unverified clock-ins</th></tr></thead>
-            <tbody>{s.attendance.length === 0 ? <tr><td colSpan={5} className="muted">No attendance in this period.</td></tr> : s.attendance.map((a) => (
-              <tr key={a.code}><td>{a.name} <span className="muted">({a.code})</span>{a.open ? <span className="badge teal">clocked in</span> : null}</td><td className="num">{a.days}</td><td className="num">{a.hours}</td><td className="num">{a.auto_closed}</td><td className="num">{a.unverified}</td></tr>))}</tbody>
-          </table>
-          <Link to="/owner/attendance">Open attendance details</Link>
+        <div className="two-col">
+          <div className="card"><h2>Income by payment method</h2><HBars color="var(--s-income)" items={s.by_payment.filter((p) => p.type === "Income").map((p) => ({ label: p.method ?? "Not given", amount: +p.amount }))} /></div>
+          <div className="card">
+            <h2>Staff activity</h2>
+            <table className="data">
+              <thead><tr><th>Employee</th><th className="num">Entries</th><th className="num">Days</th><th className="num">Hours</th></tr></thead>
+              <tbody>{(() => {
+                const names = Array.from(new Set([...s.by_employee.filter((e) => e.code).map((e) => e.code!), ...s.attendance.map((a) => a.code)]));
+                if (!names.length) return <tr><td colSpan={4} className="muted">No staff activity in this period.</td></tr>;
+                return names.map((c) => { const e = s.by_employee.find((x) => x.code === c), a = s.attendance.find((x) => x.code === c);
+                  return <tr key={c}><td>{e?.name ?? a?.name} <span className="muted">({c})</span>{a?.open ? <span className="badge teal">on duty</span> : null}{a?.auto_closed ? <span className="badge warn">{a.auto_closed} auto clock-out</span> : null}</td><td className="num">{e?.count ?? 0}</td><td className="num">{a?.days ?? 0}</td><td className="num">{a?.hours ?? 0}</td></tr>; });
+              })()}</tbody>
+            </table>
+            {s.by_employee.some((e) => !e.code) ? <div className="muted" style={{ marginTop: 6 }}>Plus {s.by_employee.filter((e) => !e.code).reduce((a, e) => a + e.count, 0)} entries imported from the workbook.</div> : null}
+          </div>
         </div>
       </>}
     </div>
