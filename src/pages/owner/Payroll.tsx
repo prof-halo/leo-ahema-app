@@ -115,8 +115,6 @@ function SalaryForm({ pay, onClose, onDone }: { pay: Pay; onClose: () => void; o
       <label>Monthly salary (GH₵)</label><input type="number" min="0" step="0.01" value={salary} onChange={(e) => setSalary(e.target.value)} />
       <label>Commission on income they record (%)</label><input type="number" min="0" max="100" step="0.1" value={pct} onChange={(e) => setPct(e.target.value)} placeholder="0 for no commission" />
       <p className="muted">Commission is paid on income the employee records in the app (voided entries excluded). For one-off commissions such as a 30% project share, use Details › Add an adjustment › Extra commission.</p>
-      <label>Count attendance for pay from</label><input type="date" value={v.payroll_start_date} onChange={(e) => setV({ ...v, payroll_start_date: e.target.value })} />
-      <p className="muted">Days before this date are never counted as absent or late.</p>
       <button className="btn block" onClick={save}>Save</button>
     </Modal>
   );
