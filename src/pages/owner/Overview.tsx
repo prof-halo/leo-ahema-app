@@ -7,7 +7,7 @@ import { useRefData } from "../../lib/useRef";
 import StaffPay from "./StaffPay";
 import { exportExcel, exportPdf, type Range, type Summary } from "../../lib/exporter";
 
-type Preset = "today" | "week" | "month" | "lastmonth" | "year" | "custom";
+type Preset = "today" | "week" | "month" | "lastmonth" | "year" | "all" | "custom";
 const iso = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 function presetRange(p: Preset): [string, string] {
   const now = new Date(), y = now.getFullYear(), m = now.getMonth();
@@ -21,6 +21,7 @@ function presetRange(p: Preset): [string, string] {
 const BIZ_COLOR: Record<string, string> = { LeoPrints: "var(--b1)", "LeoNet Wifi": "var(--b2)", "Ahema Aqua": "var(--b3)" };
 const bizColor = (n: string) => BIZ_COLOR[n] ?? "var(--muted)";
 const short = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const long = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const pct = (n: number) => (isFinite(n) ? `${n >= 0 ? "" : "−"}${Math.abs(n).toFixed(1)}%` : "–");
 
 /** Daily income vs expense columns with hover tooltip. One y-axis (GH₵). */
@@ -142,6 +143,13 @@ export default function Overview() {
   const bizRows = [...(s?.by_business ?? [])].sort((a, b) => (order.indexOf(a.name) + 99 * +!order.includes(a.name)) - (order.indexOf(b.name) + 99 * +!order.includes(b.name))).map((b) => ({ ...b, income: +b.income, expense: +b.expense, net: +b.income - +b.expense }));
   const best = [...bizRows].sort((a, b) => b.net - a.net)[0];
 
+  // "All time": from the first recorded transaction to today.
+  async function allTime() {
+    const { data } = await supabase.from("transactions").select("txn_date").order("txn_date", { ascending: true }).limit(1);
+    const first = (data?.[0] as { txn_date: string } | undefined)?.txn_date ?? iso(new Date());
+    setRange([first, iso(new Date())]);
+  }
+
   async function run(kind: "xlsx" | "pdf") {
     if (!s) return;
     setBusy(kind === "xlsx" ? "Preparing Excel file…" : "Preparing PDF…"); setErr(null);
@@ -149,18 +157,18 @@ export default function Overview() {
     setBusy(null);
   }
 
-  const P: [Preset, string][] = [["today", "Today"], ["week", "This week"], ["month", "This month"], ["lastmonth", "Last month"], ["year", "This year"], ["custom", "Custom"]];
+  const P: [Preset, string][] = [["today", "Today"], ["week", "This week"], ["month", "This month"], ["lastmonth", "Last month"], ["year", "This year"], ["all", "All time"], ["custom", "Custom"]];
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 8 }}>
-        <div><h1 style={{ marginBottom: 2 }}>Dashboard</h1><div className="muted">{range.businessName} · {short(from)} – {short(to)}</div></div>
+        <div><h1 style={{ marginBottom: 2 }}>Dashboard</h1><div className="muted">{range.businessName} · {preset === "all" ? `All time (${long(from)} – ${long(to)})` : `${short(from)} – ${short(to)}`}</div></div>
         <div>
           <button className="btn small secondary" disabled={!s || !!busy} onClick={() => run("xlsx")}>Export Excel</button>{" "}
           <button className="btn small secondary" disabled={!s || !!busy} onClick={() => run("pdf")}>Export PDF</button>
         </div>
       </div>
       <div className="card filters" style={{ marginTop: 12 }}>
-        <div className="chips">{P.map(([k, l]) => <button key={k} className={"chip" + (preset === k ? " on" : "")} onClick={() => { setPreset(k); if (k !== "custom") setRange(presetRange(k)); }}>{l}</button>)}</div>
+        <div className="chips">{P.map(([k, l]) => <button key={k} className={"chip" + (preset === k ? " on" : "")} onClick={() => { setPreset(k); if (k === "all") void allTime(); else if (k !== "custom") setRange(presetRange(k)); }}>{l}</button>)}</div>
         <div className="row">
           {preset === "custom" ? <>
             <div><label>From</label><input type="date" value={from} max={to} onChange={(e) => setRange([e.target.value, to])} /></div>
@@ -176,7 +184,7 @@ export default function Overview() {
             <div className="lbl">Overall {net >= 0 ? "profit" : "loss"}</div>
             <div className="big">{net < 0 ? "−" : ""}{cedi(Math.abs(net))}</div>
             <PL v={net} /> <span style={{ marginLeft: 8, fontSize: 14 }}>Profit margin <b>{pct(margin)}</b></span>
-            {prevNet != null ? <div className="delta">{net - prevNet >= 0 ? "▲" : "▼"} {cedi(Math.abs(net - prevNet))} {net - prevNet >= 0 ? "better" : "worse"} than the previous {days} day{days > 1 ? "s" : ""} ({prevNet < 0 ? "−" : ""}{cedi(Math.abs(prevNet))})</div> : null}
+            {prevNet != null && preset !== "all" ? <div className="delta">{net - prevNet >= 0 ? "▲" : "▼"} {cedi(Math.abs(net - prevNet))} {net - prevNet >= 0 ? "better" : "worse"} than the previous {days} day{days > 1 ? "s" : ""} ({prevNet < 0 ? "−" : ""}{cedi(Math.abs(prevNet))})</div> : null}
           </div>
           <div className="hero-side">
             <div><span className="lbl">Income</span><b>{cedi(inc)}</b></div>
@@ -188,7 +196,7 @@ export default function Overview() {
           <div className="kpi"><div className="k">Avg daily income</div><div className="v">{cedi(activeDays ? inc / activeDays : 0)}</div><div className="s">over {activeDays} trading day{activeDays === 1 ? "" : "s"}</div></div>
           <div className="kpi"><div className="k">Expense ratio</div><div className="v">{inc ? `${((exp / inc) * 100).toFixed(0)}%` : "–"}</div><div className="s">of income spent</div></div>
           <div className="kpi"><div className="k">Best business</div><div className="v" style={{ fontSize: 18 }}>{best ? best.name : "–"}</div><div className="s">{best ? `${best.net < 0 ? "−" : ""}${cedi(Math.abs(best.net))} net` : ""}</div></div>
-          <div className="kpi"><div className="k">Transactions</div><div className="v">{s.totals.count}</div><div className="s">{prev ? `${prev.count} in previous period` : ""}</div></div>
+          <div className="kpi"><div className="k">Transactions</div><div className="v">{s.totals.count}</div><div className="s">{prev && preset !== "all" ? `${prev.count} in previous period` : ""}</div></div>
           <div className="kpi"><div className="k">Staff on duty now</div><div className="v">{onDuty ?? "–"}</div><div className="s"><Link to="/owner/attendance">attendance</Link></div></div>
           <div className="kpi"><div className="k">Needs review</div><div className="v" style={{ color: s.totals.flagged + pendingCorr ? "var(--warn)" : undefined }}>{s.totals.flagged + pendingCorr}</div>
             <div className="s"><Link to="/owner/transactions?status=flagged">{s.totals.flagged} flagged</Link> · <Link to="/owner/corrections">{pendingCorr} corrections</Link></div></div>
