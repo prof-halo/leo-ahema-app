@@ -14,7 +14,7 @@ $ErrorActionPreference = "Stop"
 if (-not (Test-Path -LiteralPath $Workbook)) { throw "Workbook not found: $Workbook" }
 if (-not (Test-Path -LiteralPath $Module)) { throw "Module not found: $Module" }
 
-$dir   = Split-Path -LiteralPath $Workbook -Parent
+$dir   = [System.IO.Path]::GetDirectoryName((Resolve-Path -LiteralPath $Workbook).Path)
 $stamp = Get-Date -Format "yyyy-MM-dd_HHmm"
 $backup = Join-Path $dir ("Entries BACKUP before app sync $stamp.xlsm")
 $target = Join-Path $dir "Entries (App Sync).xlsm"
