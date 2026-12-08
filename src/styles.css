@@ -118,3 +118,19 @@ table.data td.num, table.data th.num { text-align: right; white-space: nowrap; }
 .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
 .two-col > .card { margin-bottom: 0; } .two-col { margin-bottom: 14px; }
 details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; margin-top: 8px; }
+
+/* Staff salaries card on the owner dashboard */
+.salary-table input { width: 100%; min-width: 90px; max-width: 140px; margin: 0; padding: 6px 8px; }
+.salary-table td { vertical-align: middle; }
+@media (max-width: 640px) {
+  .salary-table thead { display: none; }
+  .salary-table, .salary-table tbody { display: block; }
+  .salary-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  table.data.salary-table td { display: block; border: 0; padding: 0; }
+  .salary-table td:first-child { grid-column: 1 / -1; font-weight: 600; }
+  .salary-table td[data-l]::before { content: attr(data-l); display: block; font-size: 12px; color: var(--muted, #667); font-weight: 400; text-align: left; }
+  table.data.salary-table td.num { text-align: left; }
+  .salary-table input { max-width: none; }
+  .salary-table td:last-child { grid-column: 1 / -1; }
+  .salary-table td:last-child .btn { width: 100%; }
+}

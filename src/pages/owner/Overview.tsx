@@ -4,6 +4,7 @@ import { ErrorBox } from "../../components";
 import { cedi } from "../../lib/format";
 import { supabase } from "../../lib/supabase";
 import { useRefData } from "../../lib/useRef";
+import StaffPay from "./StaffPay";
 import { exportExcel, exportPdf, type Range, type Summary } from "../../lib/exporter";
 
 type Preset = "today" | "week" | "month" | "lastmonth" | "year" | "custom";
@@ -208,6 +209,8 @@ export default function Overview() {
               </div>);
           })}
         </div>
+
+        <StaffPay />
 
         <div className="card">
           <h2>Daily income and expenses</h2>

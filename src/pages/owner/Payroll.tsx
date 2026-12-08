@@ -3,6 +3,7 @@ import { ErrorBox, Modal } from "../../components";
 import { cedi } from "../../lib/format";
 import { ADJ_LABEL, monthLabel, monthStart, PAY_RULES, PaySlip, type Pay, type PayAdj } from "../../lib/payroll";
 import { supabase } from "../../lib/supabase";
+import { saveSalary } from "./StaffPay";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -106,8 +107,8 @@ function SalaryForm({ pay, onClose, onDone }: { pay: Pay; onClose: () => void; o
   const [salary, setSalary] = useState(String(+pay.salary || "")); const [pct, setPct] = useState(String(+pay.commission_percent || ""));
   const [err, setErr] = useState<string | null>(null);
   async function save() {
-    const { error } = await supabase.from("profiles").update({ monthly_salary: +salary || 0, commission_percent: +pct || 0 }).eq("id", pay.employee_id);
-    if (error) setErr(error.message); else onDone();
+    const msg = await saveSalary(pay.employee_id, +salary || 0, +pct || 0);
+    if (msg) setErr(msg); else onDone();
   }
   return (
     <Modal title={`Salary: ${pay.name}`} onClose={onClose}>
