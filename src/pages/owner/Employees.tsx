@@ -5,6 +5,7 @@ import { saveSalary } from "./StaffPay";
 import { saveWifi, type Wifi } from "../../lib/wifi";
 import { adminCall, supabase } from "../../lib/supabase";
 import type { Profile } from "../../lib/types";
+import EmployeeProfile from "./EmployeeProfile";
 
 export default function Employees() {
   const [rows, setRows] = useState<Profile[]>([]);
@@ -13,6 +14,7 @@ export default function Employees() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Profile | null>(null);
   const [reset, setReset] = useState<Profile | null>(null);
+  const [viewing, setViewing] = useState<Profile | null>(null);
   const [wifi, setWifi] = useState<Record<string, Wifi>>({});
 
   async function load() {
@@ -39,12 +41,13 @@ export default function Employees() {
         <tbody>
           {rows.map((p) => (
             <tr key={p.id} style={!p.active ? { opacity: 0.55 } : undefined}>
-              <td>{p.employee_code}</td><td>{p.full_name}{p.role === "owner" ? <span className="badge teal" style={{ marginLeft: 6 }}>Owner</span> : null}</td>
+              <td>{p.employee_code}</td><td><a href="#" onClick={(e) => { e.preventDefault(); setViewing(p); }}>{p.full_name}</a>{p.role === "owner" ? <span className="badge teal" style={{ marginLeft: 6 }}>CEO</span> : null}</td>
               <td>{p.position}</td><td>{p.phone}</td><td>{dateOnly(p.date_employed)}</td>
               <td className="num">{p.role === "employee" ? (+(p.monthly_salary ?? 0) ? cedi(+(p.monthly_salary ?? 0)) : <span className="badge warn">not set</span>) : ""}</td>
               <td>{p.role === "employee" ? (wifi[p.id]?.username ? <>{wifi[p.id].username}<div className="muted">password set</div></> : <span className="badge warn">not set</span>) : ""}</td>
               <td><span className={"badge " + (p.active ? "ok" : "bad")}>{p.active ? "Active" : "Deactivated"}</span></td>
               <td className="row" style={{ gap: 6 }}>
+                <button className="btn small" onClick={() => setViewing(p)}>View</button>
                 <button className="btn small secondary" onClick={() => setEditing(p)}>Edit</button>
                 {p.role === "employee" ? <>
                   <button className="btn small secondary" onClick={() => setReset(p)}>Reset password</button>
@@ -56,6 +59,7 @@ export default function Employees() {
         </tbody>
       </table>
       {adding ? <AddEmployee existing={rows} onClose={() => setAdding(false)} onDone={(m) => { setAdding(false); setMsg(m); void load(); }} /> : null}
+      {viewing ? <EmployeeProfile p={viewing} wifi={wifi[viewing.id]} onClose={() => setViewing(null)} onEdit={() => { setEditing(viewing); setViewing(null); }} onReset={() => { setReset(viewing); setViewing(null); }} /> : null}
       {editing ? <EditEmployee p={editing} wifi={wifi[editing.id]} onClose={() => setEditing(null)} onDone={() => { setEditing(null); setMsg("Saved."); void load(); }} /> : null}
       {reset ? <ResetPassword p={reset} onClose={() => setReset(null)} onDone={(m) => { setReset(null); setMsg(m); }} /> : null}
     </div>
