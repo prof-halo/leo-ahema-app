@@ -167,16 +167,14 @@ export default function Overview() {
           <button className="btn small secondary" disabled={!s || !!busy} onClick={() => run("pdf")}>Export PDF</button>
         </div>
       </div>
-      <div className="card filters" style={{ marginTop: 12 }}>
-        <div className="chips">{P.map(([k, l]) => <button key={k} className={"chip" + (preset === k ? " on" : "")} onClick={() => { setPreset(k); if (k === "all") void allTime(); else if (k !== "custom") setRange(presetRange(k)); }}>{l}</button>)}</div>
-        <div className="row">
-          {preset === "custom" ? <>
-            <div><label>From</label><input type="date" value={from} max={to} onChange={(e) => setRange([e.target.value, to])} /></div>
-            <div><label>To</label><input type="date" value={to} min={from} onChange={(e) => setRange([from, e.target.value])} /></div>
-          </> : null}
-          <div><label>Business</label><select value={biz} onChange={(e) => setBiz(e.target.value)}><option value="">All businesses</option>{businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
-        </div>
+      <div className="dash-filters">
+        <div className="period" role="tablist" aria-label="Time period">{P.map(([k, l]) => <button key={k} role="tab" aria-selected={preset === k} className={preset === k ? "on" : ""} onClick={() => { setPreset(k); if (k === "all") void allTime(); else if (k !== "custom") setRange(presetRange(k)); }}>{l}</button>)}</div>
+        <select className="seg-select" aria-label="Business" value={biz} onChange={(e) => setBiz(e.target.value)}><option value="">All businesses</option>{businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
       </div>
+      {preset === "custom" ? <div className="dash-custom">
+        <label>From <input type="date" value={from} max={to} onChange={(e) => setRange([e.target.value, to])} /></label>
+        <label>To <input type="date" value={to} min={from} onChange={(e) => setRange([from, e.target.value])} /></label>
+      </div> : null}
       <ErrorBox msg={err} />{busy ? <div className="alert info">{busy}</div> : null}
       {!s ? (err ? null : <p className="muted">Loading…</p>) : <>
         <div className="dash-hero">
