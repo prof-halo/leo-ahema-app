@@ -1,0 +1,48 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import { useAuth, signOut } from "./lib/auth";
+import Login from "./pages/Login";
+import OwnerSetup from "./pages/OwnerSetup";
+import Privacy from "./pages/Privacy";
+import StaffHome from "./pages/staff/StaffHome";
+import RecordTxn from "./pages/staff/RecordTxn";
+import MyTransactions from "./pages/staff/MyTransactions";
+import Attendance from "./pages/staff/Attendance";
+import Notifications from "./pages/Notifications";
+import OwnerLayout from "./pages/owner/OwnerLayout";
+
+export default function App() {
+  const { session, profile, loading, error } = useAuth();
+  if (loading) return <div className="page center muted" style={{ paddingTop: 80 }}>Loading…</div>;
+
+  if (!session || !profile) {
+    return (
+      <Routes>
+        <Route path="/setup" element={<OwnerSetup />} />
+        <Route path="/privacy" element={<Privacy />} />
+        <Route path="*" element={<Login notice={session ? error : null} onSignOut={session ? signOut : undefined} />} />
+      </Routes>
+    );
+  }
+
+  if (profile.role === "owner") {
+    return (
+      <Routes>
+        <Route path="/privacy" element={<Privacy />} />
+        <Route path="/owner/*" element={<OwnerLayout />} />
+        <Route path="*" element={<Navigate to="/owner" replace />} />
+      </Routes>
+    );
+  }
+
+  return (
+    <Routes>
+      <Route path="/" element={<StaffHome />} />
+      <Route path="/record/:type" element={<RecordTxn />} />
+      <Route path="/my-transactions" element={<MyTransactions />} />
+      <Route path="/attendance" element={<Attendance />} />
+      <Route path="/notifications" element={<Notifications />} />
+      <Route path="/privacy" element={<Privacy />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

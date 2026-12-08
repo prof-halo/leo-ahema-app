@@ -1,0 +1,36 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { TopBar } from "../../components";
+import { useAuth } from "../../lib/auth";
+import { flush, onQueueChange, pending } from "../../lib/queue";
+
+export default function StaffHome() {
+  const { profile } = useAuth();
+  const [queued, setQueued] = useState(pending().length);
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const off = onQueueChange(() => setQueued(pending().length));
+    const on = () => setOnline(navigator.onLine);
+    window.addEventListener("online", on); window.addEventListener("offline", on);
+    void flush();
+    return () => { off(); window.removeEventListener("online", on); window.removeEventListener("offline", on); };
+  }, []);
+  return (
+    <>
+      <TopBar />
+      <div className="page">
+        <h1>Hello, {profile?.full_name.split(" ")[0]}</h1>
+        {!online ? <div className="alert warn">You are offline. Transactions will be saved on this phone and sent when you are back online.</div> : null}
+        {queued > 0 ? <div className="alert warn">{queued} transaction{queued > 1 ? "s" : ""} waiting to send. <Link to="/my-transactions">View</Link></div> : null}
+        <div className="grid-actions">
+          <Link className="action income" to="/record/income"><span className="ico">＋</span>Record Income</Link>
+          <Link className="action expense" to="/record/expense"><span className="ico">－</span>Record Expense</Link>
+          <Link className="action plain" to="/attendance"><span className="ico">⏱</span>Clock In / Clock Out</Link>
+          <Link className="action plain" to="/attendance"><span className="ico">📅</span>My Attendance History</Link>
+          <Link className="action plain" to="/my-transactions" style={{ gridColumn: "1 / -1" }}><span className="ico">☰</span>My Submitted Transactions</Link>
+        </div>
+        <p className="muted center" style={{ marginTop: 24 }}><Link to="/privacy">Privacy and location notice</Link></p>
+      </div>
+    </>
+  );
+}

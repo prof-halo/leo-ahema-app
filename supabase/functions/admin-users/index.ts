@@ -1,0 +1,106 @@
+// Owner-only account management + one-time owner bootstrap.
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+
+async function setting(key: string) {
+  const { data } = await admin.from("app_settings").select("value").eq("key", key).maybeSingle();
+  return data?.value;
+}
+const codeRe = /^[A-Za-z0-9_-]{2,20}$/;
+function checkPassword(p: unknown) {
+  if (typeof p !== "string" || p.length < 8) throw new Error("Password must be at least 8 characters.");
+  return p;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  let body: Record<string, unknown>;
+  try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
+  const action = String(body.action ?? "");
+
+  try {
+    // ---------- one-time owner setup ----------
+    if (action === "bootstrap_status") {
+      const { count } = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("role", "owner");
+      return json({ needsOwner: (count ?? 0) === 0, ownerEmailConfigured: !!(await setting("owner_email")) });
+    }
+    if (action === "bootstrap_owner") {
+      const { count } = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("role", "owner");
+      if ((count ?? 0) > 0) return json({ error: "Owner already set up." }, 403);
+      const allowed = String((await setting("owner_email")) ?? "").toLowerCase();
+      const email = String(body.email ?? "").trim().toLowerCase();
+      if (!allowed || email !== allowed) return json({ error: "This email is not the registered owner email." }, 403);
+      const password = checkPassword(body.password);
+      const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+      if (error) throw error;
+      const { error: pErr } = await admin.from("profiles").insert({
+        id: data.user.id, employee_code: "OWNER", full_name: String(body.full_name ?? "Owner").slice(0, 80), role: "owner", position: "Owner",
+      });
+      if (pErr) { await admin.auth.admin.deleteUser(data.user.id); throw pErr; }
+      return json({ ok: true });
+    }
+
+    // ---------- everything else: owner only ----------
+    const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    const { data: who } = await admin.auth.getUser(jwt);
+    if (!who?.user) return json({ error: "Not signed in" }, 401);
+    const { data: me } = await admin.from("profiles").select("role,active").eq("id", who.user.id).maybeSingle();
+    if (!me || me.role !== "owner" || !me.active) return json({ error: "Owner only" }, 403);
+
+    const domain = String((await setting("staff_login_domain")) ?? "staff.leoahema.app");
+
+    if (action === "create_employee") {
+      const code = String(body.employee_code ?? "").trim().toUpperCase();
+      if (!codeRe.test(code)) throw new Error("Employee ID must be 2-20 letters/numbers.");
+      const name = String(body.full_name ?? "").trim();
+      if (name.length < 2) throw new Error("Enter the employee's name.");
+      const password = checkPassword(body.password);
+      const email = `${code.toLowerCase()}@${domain}`;
+      const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { employee_code: code } });
+      if (error) throw new Error(error.message.includes("already") ? "That Employee ID already has an account." : error.message);
+      const { error: pErr } = await admin.from("profiles").insert({
+        id: data.user.id, employee_code: code, full_name: name,
+        position: body.position || null, phone: body.phone || null,
+        date_employed: body.date_employed || null, employment_status: "Active", role: "employee",
+      });
+      if (pErr) { await admin.auth.admin.deleteUser(data.user.id); throw pErr; }
+      return json({ ok: true, id: data.user.id });
+    }
+
+    if (action === "reset_password") {
+      const id = String(body.user_id ?? "");
+      const password = checkPassword(body.password);
+      const { error } = await admin.auth.admin.updateUserById(id, { password });
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
+    if (action === "set_active") {
+      const id = String(body.user_id ?? "");
+      if (id === who.user.id) throw new Error("You cannot deactivate your own account.");
+      const active = !!body.active;
+      const { error } = await admin.from("profiles").update({ active, employment_status: active ? "Active" : "Left" }).eq("id", id);
+      if (error) throw error;
+      // block sign-in immediately for deactivated staff
+      const { error: bErr } = await admin.auth.admin.updateUserById(id, { ban_duration: active ? "none" : "876000h" });
+      if (bErr) throw bErr;
+      return json({ ok: true });
+    }
+
+    return json({ error: "Unknown action" }, 400);
+  } catch (e) {
+    return json({ error: (e as Error).message ?? String(e) }, 400);
+  }
+});
