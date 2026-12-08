@@ -1,0 +1,147 @@
+import { useEffect, useState } from "react";
+import { ErrorBox, Modal } from "../../components";
+import { cedi } from "../../lib/format";
+import { ADJ_LABEL, monthLabel, monthStart, PAY_RULES, PaySlip, type Pay, type PayAdj } from "../../lib/payroll";
+import { supabase } from "../../lib/supabase";
+
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+export default function Payroll() {
+  const [month, setMonth] = useState(monthStart());
+  const [rows, setRows] = useState<Pay[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [open, setOpen] = useState<Pay | null>(null);
+  const [editPay, setEditPay] = useState<Pay | null>(null);
+  const [rules, setRules] = useState(false);
+
+  async function load() {
+    setErr(null);
+    const { data, error } = await supabase.rpc("payroll_month", { p_month: month, p_employee: null });
+    if (error) { setErr(error.message); return; }
+    const list = data as Pay[]; setRows(list);
+    if (open) setOpen(list.find((x) => x.employee_id === open.employee_id) ?? null);
+  }
+  useEffect(() => { setRows(null); void load(); }, [month]);
+
+  const total = (k: keyof Pay) => (rows ?? []).reduce((a, r) => a + Number(r[k] ?? 0), 0);
+  const shift = (n: number) => { const d = new Date(month + "T12:00:00"); d.setMonth(d.getMonth() + n); setMonth(monthStart(d)); };
+
+  return (
+    <div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+        <h1 style={{ margin: 0 }}>Payroll</h1>
+        <div className="row" style={{ alignItems: "center" }}>
+          <button className="btn small secondary" onClick={() => shift(-1)}>‹</button>
+          <b style={{ minWidth: 130, textAlign: "center" }}>{monthLabel(month)}</b>
+          <button className="btn small secondary" onClick={() => shift(1)}>›</button>
+          <button className="btn small secondary" onClick={() => setRules(true)}>Work hours and rules</button>
+        </div>
+      </div>
+      <p className="muted">{PAY_RULES}</p>
+      <ErrorBox msg={err} />
+      {!rows ? <p className="muted">Loading…</p> : (
+        <div className="card" style={{ overflowX: "auto" }}>
+          <table className="data">
+            <thead><tr><th>Employee</th><th className="num">Salary</th><th className="num">Absent</th><th className="num">Late</th><th className="num">Deductions</th><th className="num">Commission + bonus</th><th className="num">Pay so far</th><th></th></tr></thead>
+            <tbody>
+              {rows.length === 0 ? <tr><td colSpan={8} className="muted">No employees yet.</td></tr> : rows.map((r) => (
+                <tr key={r.employee_id}>
+                  <td>{r.name} <span className="muted">({r.code})</span>{!+r.salary ? <div><span className="badge warn">salary not set</span></div> : null}</td>
+                  <td className="num">{cedi(r.salary)}</td>
+                  <td className="num">{r.absent}</td>
+                  <td className="num">{r.late_days ? `${r.late_days} (${r.late_minutes} min)` : 0}</td>
+                  <td className="num amt-out">{+r.total_deductions ? `− ${cedi(r.total_deductions)}` : cedi(0)}</td>
+                  <td className="num amt-in">{+r.commission + +r.bonus ? `+ ${cedi(+r.commission + +r.bonus)}` : cedi(0)}</td>
+                  <td className="num" style={{ fontWeight: 800 }}>{cedi(r.net_pay)}</td>
+                  <td><button className="btn small secondary" onClick={() => setOpen(r)}>Details</button> <button className="btn small secondary" onClick={() => setEditPay(r)}>Salary</button></td>
+                </tr>))}
+              {rows.length > 1 ? <tr><td><b>Total</b></td><td className="num"><b>{cedi(total("salary"))}</b></td><td></td><td></td><td className="num"><b>− {cedi(total("total_deductions"))}</b></td><td className="num"><b>+ {cedi(total("commission") + total("bonus"))}</b></td><td className="num"><b>{cedi(total("net_pay"))}</b></td><td></td></tr> : null}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {open ? <Modal title={`${open.name}: ${monthLabel(month)}`} onClose={() => setOpen(null)}>
+        <PaySlip p={open} />
+        <AddAdjustment pay={open} month={month} onDone={load} />
+      </Modal> : null}
+      {editPay ? <SalaryForm pay={editPay} onClose={() => setEditPay(null)} onDone={() => { setEditPay(null); void load(); }} /> : null}
+      {rules ? <RulesForm onClose={() => setRules(false)} onDone={() => { setRules(false); void load(); }} /> : null}
+    </div>
+  );
+}
+
+function AddAdjustment({ pay, month, onDone }: { pay: Pay; month: string; onDone: () => void }) {
+  const [kind, setKind] = useState<PayAdj["kind"]>("excused_day");
+  const [amount, setAmount] = useState(""); const [date, setDate] = useState(""); const [note, setNote] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const absentDays = pay.days.filter((d) => d.status === "absent" || d.status === "late");
+  async function save() {
+    setErr(null);
+    if (kind === "excused_day" && !date) return setErr("Choose the day to excuse.");
+    if (kind !== "excused_day" && !(+amount > 0)) return setErr("Enter an amount.");
+    const { error } = await supabase.from("payroll_adjustments").insert({ employee_id: pay.employee_id, month, kind, work_date: kind === "excused_day" ? date : null, amount: kind === "excused_day" ? 0 : +amount, note: note || null });
+    if (error) return setErr(error.message);
+    setAmount(""); setDate(""); setNote(""); onDone();
+  }
+  async function remove(id: string) { const { error } = await supabase.from("payroll_adjustments").delete().eq("id", id); if (error) setErr(error.message); else onDone(); }
+  return (
+    <div style={{ borderTop: "1px solid var(--line)", marginTop: 12, paddingTop: 10 }}>
+      <h2 style={{ fontSize: 16 }}>Add an adjustment</h2>
+      <ErrorBox msg={err} />
+      <div className="chips">{(Object.keys(ADJ_LABEL) as PayAdj["kind"][]).map((k) => <button key={k} type="button" className={"chip" + (kind === k ? " on" : "")} onClick={() => setKind(k)}>{ADJ_LABEL[k]}</button>)}</div>
+      {kind === "excused_day" ? <>
+        <label>Day to excuse (no deduction)</label>
+        <select value={date} onChange={(e) => setDate(e.target.value)}><option value="">Choose a day</option>{absentDays.map((d) => <option key={d.date} value={d.date}>{d.date} ({d.status})</option>)}</select>
+      </> : <><label>Amount (GH₵)</label><input type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></>}
+      <label>Note</label><input value={note} onChange={(e) => setNote(e.target.value)} placeholder={kind === "excused_day" ? "e.g. sick, approved leave, public holiday" : "e.g. 30% project share"} />
+      <button className="btn block" onClick={save}>Save</button>
+      {pay.adjustments.length ? <div style={{ marginTop: 10 }}>{pay.adjustments.map((a) => (
+        <div key={a.id} className="list-item"><span>{ADJ_LABEL[a.kind]} {a.work_date ?? cedi(a.amount)} {a.note ? <span className="muted">· {a.note}</span> : null}</span><button className="btn small secondary" onClick={() => remove(a.id)}>Remove</button></div>
+      ))}</div> : null}
+    </div>
+  );
+}
+
+function SalaryForm({ pay, onClose, onDone }: { pay: Pay; onClose: () => void; onDone: () => void }) {
+  const [salary, setSalary] = useState(String(+pay.salary || "")); const [pct, setPct] = useState(String(+pay.commission_percent || ""));
+  const [err, setErr] = useState<string | null>(null);
+  async function save() {
+    const { error } = await supabase.from("profiles").update({ monthly_salary: +salary || 0, commission_percent: +pct || 0 }).eq("id", pay.employee_id);
+    if (error) setErr(error.message); else onDone();
+  }
+  return (
+    <Modal title={`Salary: ${pay.name}`} onClose={onClose}>
+      <ErrorBox msg={err} />
+      <label>Monthly salary (GH₵)</label><input type="number" min="0" step="0.01" value={salary} onChange={(e) => setSalary(e.target.value)} />
+      <label>Commission on income they record (%)</label><input type="number" min="0" max="100" step="0.1" value={pct} onChange={(e) => setPct(e.target.value)} placeholder="0 for no commission" />
+      <p className="muted">Commission is paid on income the employee records in the app (voided entries excluded). For one-off commissions such as a 30% project share, use Details › Add an adjustment › Extra commission.</p>
+      <button className="btn block" onClick={save}>Save</button>
+    </Modal>
+  );
+}
+
+function RulesForm({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const [v, setV] = useState({ work_days: [1, 2, 3, 4, 5, 6] as number[], work_start: "08:00", work_end: "18:00", late_grace_minutes: 15 });
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { supabase.from("app_settings").select("key,value").in("key", ["work_days", "work_start", "work_end", "late_grace_minutes"]).then(({ data }) => {
+    const m = Object.fromEntries((data ?? []).map((r: { key: string; value: unknown }) => [r.key, r.value])); setV((o) => ({ ...o, ...m }));
+  }); }, []);
+  async function save() {
+    const rows = Object.entries(v).map(([key, value]) => ({ key, value }));
+    const { error } = await supabase.from("app_settings").upsert(rows);
+    if (error) setErr(error.message); else onDone();
+  }
+  return (
+    <Modal title="Work hours and lateness rules" onClose={onClose}>
+      <ErrorBox msg={err} />
+      <label>Working days</label>
+      <div className="chips">{DAYS.map((d, i) => <button key={d} type="button" className={"chip" + (v.work_days.includes(i + 1) ? " on" : "")} onClick={() => setV({ ...v, work_days: v.work_days.includes(i + 1) ? v.work_days.filter((x) => x !== i + 1) : [...v.work_days, i + 1].sort() })}>{d}</button>)}</div>
+      <div className="row">
+        <div><label>Start time</label><input type="time" value={v.work_start} onChange={(e) => setV({ ...v, work_start: e.target.value })} /></div>
+        <div><label>Closing time</label><input type="time" value={v.work_end} onChange={(e) => setV({ ...v, work_end: e.target.value })} /></div>
+      </div>
+      <label>Grace period before lateness counts (minutes)</label><input type="number" min="0" max="120" value={v.late_grace_minutes} onChange={(e) => setV({ ...v, late_grace_minutes: +e.target.value })} />
+      <button className="btn block" onClick={save}>Save</button>
+    </Modal>
+  );
+}

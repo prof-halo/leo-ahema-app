@@ -1,6 +1,7 @@
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { TopBar } from "../../components";
 import Overview from "./Overview";
+import Payroll from "./Payroll";
 import Transactions from "./Transactions";
 import Corrections from "./Corrections";
 import Employees from "./Employees";
@@ -23,6 +24,7 @@ export default function OwnerLayout() {
           <NavLink className={l} to="/owner/corrections">Corrections</NavLink>
           <div className="sec">Staff</div>
           <NavLink className={l} to="/owner/attendance">Attendance</NavLink>
+          <NavLink className={l} to="/owner/payroll">Payroll</NavLink>
           <NavLink className={l} to="/owner/notifications">Notifications</NavLink>
           <div className="sec">Manage</div>
           <NavLink className={l} to="/owner/employees">Employees</NavLink>
@@ -40,6 +42,7 @@ export default function OwnerLayout() {
             <Route path="lists" element={<Lists />} />
             <Route path="audit" element={<AuditLog />} />
             <Route path="attendance" element={<AttendanceAdmin />} />
+            <Route path="payroll" element={<Payroll />} />
             <Route path="notifications" element={<Notifications />} />
             <Route path="*" element={<Navigate to="/owner" replace />} />
           </Routes>

@@ -7,6 +7,7 @@ import StaffHome from "./pages/staff/StaffHome";
 import RecordTxn from "./pages/staff/RecordTxn";
 import MyTransactions from "./pages/staff/MyTransactions";
 import Attendance from "./pages/staff/Attendance";
+import MyPay from "./pages/staff/MyPay";
 import Notifications from "./pages/Notifications";
 import OwnerLayout from "./pages/owner/OwnerLayout";
 import LocationGate from "./LocationGate";
@@ -43,6 +44,7 @@ export default function App() {
       <Route path="/record/:type" element={<RecordTxn />} />
       <Route path="/my-transactions" element={<MyTransactions />} />
       <Route path="/attendance" element={<Attendance />} />
+      <Route path="/my-pay" element={<MyPay />} />
       <Route path="/notifications" element={<Notifications />} />
       <Route path="/privacy" element={<Privacy />} />
       <Route path="*" element={<Navigate to="/" replace />} />
