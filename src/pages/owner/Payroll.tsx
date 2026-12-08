@@ -115,19 +115,21 @@ function SalaryForm({ pay, onClose, onDone }: { pay: Pay; onClose: () => void; o
       <label>Monthly salary (GH₵)</label><input type="number" min="0" step="0.01" value={salary} onChange={(e) => setSalary(e.target.value)} />
       <label>Commission on income they record (%)</label><input type="number" min="0" max="100" step="0.1" value={pct} onChange={(e) => setPct(e.target.value)} placeholder="0 for no commission" />
       <p className="muted">Commission is paid on income the employee records in the app (voided entries excluded). For one-off commissions such as a 30% project share, use Details › Add an adjustment › Extra commission.</p>
+      <label>Count attendance for pay from</label><input type="date" value={v.payroll_start_date} onChange={(e) => setV({ ...v, payroll_start_date: e.target.value })} />
+      <p className="muted">Days before this date are never counted as absent or late.</p>
       <button className="btn block" onClick={save}>Save</button>
     </Modal>
   );
 }
 
 function RulesForm({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const [v, setV] = useState({ work_days: [1, 2, 3, 4, 5, 6] as number[], work_start: "08:00", work_end: "18:00", late_grace_minutes: 15 });
+  const [v, setV] = useState({ work_days: [1, 2, 3, 4, 5, 6] as number[], work_start: "08:00", work_end: "18:00", late_grace_minutes: 15, payroll_start_date: "" });
   const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { supabase.from("app_settings").select("key,value").in("key", ["work_days", "work_start", "work_end", "late_grace_minutes"]).then(({ data }) => {
+  useEffect(() => { supabase.from("app_settings").select("key,value").in("key", ["work_days", "work_start", "work_end", "late_grace_minutes", "payroll_start_date"]).then(({ data }) => {
     const m = Object.fromEntries((data ?? []).map((r: { key: string; value: unknown }) => [r.key, r.value])); setV((o) => ({ ...o, ...m }));
   }); }, []);
   async function save() {
-    const rows = Object.entries(v).map(([key, value]) => ({ key, value }));
+    const rows = Object.entries(v).filter(([k, val]) => k !== "payroll_start_date" || val).map(([key, value]) => ({ key, value }));
     const { error } = await supabase.from("app_settings").upsert(rows);
     if (error) setErr(error.message); else onDone();
   }
@@ -141,6 +143,8 @@ function RulesForm({ onClose, onDone }: { onClose: () => void; onDone: () => voi
         <div><label>Closing time</label><input type="time" value={v.work_end} onChange={(e) => setV({ ...v, work_end: e.target.value })} /></div>
       </div>
       <label>Grace period before lateness counts (minutes)</label><input type="number" min="0" max="120" value={v.late_grace_minutes} onChange={(e) => setV({ ...v, late_grace_minutes: +e.target.value })} />
+      <label>Count attendance for pay from</label><input type="date" value={v.payroll_start_date} onChange={(e) => setV({ ...v, payroll_start_date: e.target.value })} />
+      <p className="muted">Days before this date are never counted as absent or late.</p>
       <button className="btn block" onClick={save}>Save</button>
     </Modal>
   );
