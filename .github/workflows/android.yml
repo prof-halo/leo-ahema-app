@@ -10,9 +10,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
-      VITE_STAFF_LOGIN_DOMAIN: ${{ vars.VITE_STAFF_LOGIN_DOMAIN }}
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://zpkavnrffeolryyuasmd.supabase.co' }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_FErYkE4DLVBWntsYkIo9uw_49v_ZbHN' }}
+      VITE_STAFF_LOGIN_DOMAIN: ${{ vars.VITE_STAFF_LOGIN_DOMAIN || 'staff.leoahema.app' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
