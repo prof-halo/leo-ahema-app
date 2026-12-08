@@ -26,7 +26,7 @@ export function MyWifiCard() {
   return (
     <div className="card wifi-card">
       <h2 style={{ marginBottom: 8 }}>📶 My WiFi login</h2>
-      {!w ? <p className="muted" style={{ margin: 0 }}>Your WiFi login has not been added yet. Ask the owner.</p> : <>
+      {!w ? <p className="muted" style={{ margin: 0 }}>Your WiFi login has not been added yet. Ask the CEO.</p> : <>
         <div className="wifi-row"><span className="muted">Username</span><b>{w.username || "–"}</b>{w.username ? <button className="btn small secondary" onClick={() => copy("u", w.username)}>{copied === "u" ? "Copied" : "Copy"}</button> : null}</div>
         <div className="wifi-row"><span className="muted">Password</span><b style={{ fontFamily: "monospace" }}>{w.password ? (show ? w.password : "••••••••") : "–"}</b>
           {w.password ? <><button className="btn small secondary" onClick={() => setShow(!show)}>{show ? "Hide" : "Show"}</button><button className="btn small secondary" onClick={() => copy("p", w.password)}>{copied === "p" ? "Copied" : "Copy"}</button></> : null}</div>

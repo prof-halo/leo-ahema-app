@@ -161,7 +161,7 @@ export default function Overview() {
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 8 }}>
-        <div><h1 style={{ marginBottom: 2 }}>Dashboard</h1><div className="muted">{range.businessName} · {preset === "all" ? `All time (${long(from)} – ${long(to)})` : `${short(from)} – ${short(to)}`}</div></div>
+        <div><h1 style={{ marginBottom: 2 }}>CEO Dashboard</h1><div className="muted">{range.businessName} · {preset === "all" ? `All time (${long(from)} – ${long(to)})` : `${short(from)} – ${short(to)}`}</div></div>
         <div>
           <button className="btn small secondary" disabled={!s || !!busy} onClick={() => run("xlsx")}>Export Excel</button>{" "}
           <button className="btn small secondary" disabled={!s || !!busy} onClick={() => run("pdf")}>Export PDF</button>

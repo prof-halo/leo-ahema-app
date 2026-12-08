@@ -59,13 +59,13 @@ export default function OwnerLayout() {
       <aside className="sidebar" aria-label="Main menu">
         <div className="sb-brand">
           <img className="logo" src="/logo-mark.png" alt="" />
-          <div><b>Leo-Ahema Ventures</b><small>Owner console</small></div>
+          <div><b>Leo-Ahema Ventures</b><small>CEO Dashboard</small></div>
           <span className="sb-bell"><Bell to="/owner/notifications" /></span>
         </div>
         <NavLink to="/owner/record" className="sb-cta"><Ico d="plus" /> Record entry</NavLink>
         <nav>
           <div className="sec">Finance</div>
-          <Item to="/owner" icon="dash" end>Dashboard</Item>
+          <Item to="/owner" icon="dash" end>CEO Dashboard</Item>
           <Item to="/owner/transactions" icon="list">Transactions</Item>
           <Item to="/owner/corrections" icon="fix">Corrections</Item>
           <div className="sec">Staff</div>
@@ -83,7 +83,7 @@ export default function OwnerLayout() {
           <PushToggle compact text="Get a pop-up on this device for staff clock-ins and other alerts." />
           <div className="me">
             <div className="avatar">{initials}</div>
-            <div className="who"><b>{profile?.full_name}</b><small>Owner</small></div>
+            <div className="who"><b>{profile?.full_name}</b><small>CEO</small></div>
             <button className="icon-btn" aria-label="Sign out" title="Sign out" onClick={() => { if (confirm("Sign out?")) void signOut(); }}><Ico d="out" /></button>
           </div>
         </div>

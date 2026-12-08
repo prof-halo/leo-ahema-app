@@ -39,7 +39,7 @@ export default function Login({ notice, onSignOut }: { notice?: string | null; o
       <form className="card" onSubmit={submit}>
         <div className="chips" style={{ marginBottom: 6 }}>
           <button type="button" className={"chip" + (mode === "staff" ? " on" : "")} onClick={() => { setMode("staff"); setId(localStorage.getItem("la_last_code") || ""); }}>Staff</button>
-          <button type="button" className={"chip" + (mode === "owner" ? " on" : "")} onClick={() => { setMode("owner"); setId(""); }}>Owner</button>
+          <button type="button" className={"chip" + (mode === "owner" ? " on" : "")} onClick={() => { setMode("owner"); setId(""); }}>CEO</button>
         </div>
         <label htmlFor="id">{mode === "staff" ? "Employee ID" : "Email"}</label>
         <input id="id" value={id} onChange={(e) => setId(e.target.value)} autoCapitalize={mode === "staff" ? "characters" : "none"}
