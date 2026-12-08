@@ -1,0 +1,137 @@
+import { supabase } from "./supabase";
+import { FLAG_LABELS } from "./format";
+import type { AttendanceSession, Transaction } from "./types";
+
+export interface Summary {
+  totals: { income: number; expense: number; count: number; flagged: number };
+  by_business: { name: string; income: number; expense: number; count: number }[];
+  by_day: { day: string; income: number; expense: number }[];
+  by_category: { type: string; category: string; amount: number; count: number }[];
+  by_payment: { method: string | null; type: string; amount: number }[];
+  by_employee: { name: string | null; code: string | null; income: number; expense: number; count: number }[];
+  attendance: { name: string; code: string; days: number; hours: number; auto_closed: number; unverified: number; open: number }[];
+}
+export interface Range { from: string; to: string; businessId: string | null; businessName: string }
+
+const PAGE = 1000;
+/** Fetches every row in the range (the API returns at most 1,000 rows per request). */
+async function all<T>(build: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; ; i += PAGE) {
+    const { data, error } = await build(i, i + PAGE - 1);
+    if (error) throw new Error(error.message);
+    const rows = (data as T[]) ?? [];
+    out.push(...rows);
+    if (rows.length < PAGE) return out;
+  }
+}
+
+export function fetchTransactions(r: Range) {
+  return all<Transaction>((a, b) => {
+    let q = supabase.from("transactions").select("*").gte("txn_date", r.from).lte("txn_date", r.to).order("txn_date").order("server_received_at");
+    if (r.businessId) q = q.eq("business_id", r.businessId);
+    return q.range(a, b);
+  });
+}
+export function fetchAttendance(r: Range) {
+  return all<AttendanceSession>((a, b) => {
+    let q = supabase.from("attendance_sessions").select("*").gte("clock_in_device_at", r.from + "T00:00:00Z").lte("clock_in_device_at", r.to + "T23:59:59Z").order("clock_in_device_at");
+    if (r.businessId) q = q.eq("business_id", r.businessId);
+    return q.range(a, b);
+  });
+}
+
+const accra = (s: string | null, opt: Intl.DateTimeFormatOptions) => (s ? new Date(s).toLocaleString("en-GB", { ...opt, timeZone: "Africa/Accra" }) : "");
+const t24 = (s: string | null) => accra(s, { hour: "2-digit", minute: "2-digit" });
+const d = (s: string | null) => accra(s, { day: "2-digit", month: "2-digit", year: "numeric" });
+const hrs = (a: string, b: string | null) => (b ? Math.round(((new Date(b).getTime() - new Date(a).getTime()) / 3600000) * 100) / 100 : null);
+const flags = (f: string[]) => f.map((x) => FLAG_LABELS[x] ?? x).join(", ");
+const fileTag = (r: Range) => `${r.businessName.replace(/\s+/g, "")}_${r.from}_to_${r.to}`;
+
+function download(blob: Blob, name: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+/** Excel workbook. The Transactions sheet keeps the same first 8 columns as tblEntries so rows can be pasted into the workbook. */
+export async function exportExcel(r: Range, s: Summary) {
+  const [{ default: ExcelJS }, txns, att] = await Promise.all([import("exceljs"), fetchTransactions(r), fetchAttendance(r)]);
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "Leo-Ahema app"; wb.created = new Date();
+  const money = '"GH₵"#,##0.00';
+  const head = (ws: import("exceljs").Worksheet) => { const row = ws.getRow(1); row.font = { bold: true, color: { argb: "FFFFFFFF" } }; row.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1F3A5F" } }; ws.views = [{ state: "frozen", ySplit: 1 }]; };
+
+  const sum = wb.addWorksheet("Summary");
+  sum.columns = [{ width: 28 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 10 }];
+  sum.addRow([`Leo-Ahema report: ${r.businessName}`]).font = { bold: true, size: 14 };
+  sum.addRow([`Period ${r.from} to ${r.to}. Voided transactions excluded. Generated ${new Date().toLocaleString("en-GB", { timeZone: "Africa/Accra" })} (Accra time).`]);
+  sum.addRow([]);
+  sum.addRow(["Business", "Income", "Expenses", "Net", "Count"]).font = { bold: true };
+  for (const b of s.by_business) sum.addRow([b.name, +b.income, +b.expense, b.income - b.expense, b.count]);
+  sum.addRow(["Total", +s.totals.income, +s.totals.expense, s.totals.income - s.totals.expense, s.totals.count]).font = { bold: true };
+  sum.addRow([]);
+  sum.addRow(["Category", "Type", "Amount", "", "Count"]).font = { bold: true };
+  for (const c of s.by_category) sum.addRow([c.category, c.type, +c.amount, null, c.count]);
+  [2, 3, 4].forEach((c) => (sum.getColumn(c).numFmt = money));
+
+  const ws = wb.addWorksheet("Transactions");
+  ws.columns = [
+    { header: "Date", key: "date", width: 12 }, { header: "Time Recorded", key: "time", width: 10 }, { header: "Business", key: "biz", width: 14 },
+    { header: "Type", key: "type", width: 9 }, { header: "Category", key: "cat", width: 24 }, { header: "Description", key: "desc", width: 34 },
+    { header: "Payment Method", key: "pay", width: 15 }, { header: "Amount (GH₵)", key: "amt", width: 13, style: { numFmt: "#,##0.00" } },
+    { header: "Transaction ID", key: "ref", width: 18 }, { header: "Employee ID", key: "ecode", width: 11 }, { header: "Employee", key: "ename", width: 18 },
+    { header: "Server Received (Accra)", key: "srv", width: 20 }, { header: "Status", key: "status", width: 10 }, { header: "Flags", key: "flags", width: 30 },
+  ];
+  for (const t of txns) ws.addRow({
+    date: new Date(t.txn_date + "T00:00:00Z"), time: t24(t.device_recorded_at ?? t.server_received_at), biz: t.business_name, type: t.type, cat: t.category_name,
+    desc: t.description ?? "", pay: t.payment_method_name ?? "", amt: Number(t.amount), ref: t.reference, ecode: t.employee_code ?? "", ename: t.employee_name ?? "",
+    srv: `${d(t.server_received_at)} ${t24(t.server_received_at)}`, status: t.status, flags: flags(t.flags),
+  });
+  ws.getColumn("date").numFmt = "dd/mm/yyyy";
+  head(ws); ws.autoFilter = { from: "A1", to: "N1" };
+
+  const wa = wb.addWorksheet("Attendance");
+  wa.columns = [
+    { header: "Date", key: "date", width: 12 }, { header: "Employee ID", key: "code", width: 11 }, { header: "Employee", key: "name", width: 18 },
+    { header: "Business", key: "biz", width: 14 }, { header: "Clock In", key: "in", width: 9 }, { header: "Clock Out", key: "out", width: 9 },
+    { header: "Hours", key: "hrs", width: 8 }, { header: "Status", key: "status", width: 14 }, { header: "Clock-out method", key: "method", width: 16 },
+    { header: "In verified", key: "ver", width: 11 }, { header: "Distance at clock-in (m)", key: "dist", width: 12 }, { header: "Flags", key: "flags", width: 30 }, { header: "Owner note", key: "note", width: 28 },
+  ];
+  for (const a of att) wa.addRow({
+    date: d(a.clock_in_device_at), code: a.employee_code, name: a.employee_name, biz: a.business_name, in: t24(a.clock_in_device_at), out: t24(a.clock_out_device_at),
+    hrs: hrs(a.clock_in_device_at, a.clock_out_device_at), status: a.status, method: a.clock_out_method ?? "", ver: a.clock_in_verified ? "Yes" : "No",
+    dist: a.clock_in_distance_m != null ? Math.round(a.clock_in_distance_m) : "", flags: flags(a.flags), note: a.owner_note ?? "",
+  });
+  head(wa);
+
+  const buf = await wb.xlsx.writeBuffer();
+  download(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `LeoAhema_${fileTag(r)}.xlsx`);
+  return { transactions: txns.length, attendance: att.length };
+}
+
+/** PDF summary report with the transaction list. */
+export async function exportPdf(r: Range, s: Summary) {
+  const [{ jsPDF }, { autoTable }, txns] = await Promise.all([import("jspdf"), import("jspdf-autotable"), fetchTransactions(r)]);
+  const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+  const c = (n: number) => "GHS " + Number(n).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const navy: [number, number, number] = [31, 58, 95];
+  doc.setFontSize(16); doc.text(`Leo-Ahema report: ${r.businessName}`, 40, 40);
+  doc.setFontSize(10); doc.text(`Period ${r.from} to ${r.to}. Voided transactions excluded. Generated ${new Date().toLocaleString("en-GB", { timeZone: "Africa/Accra" })} (Accra time).`, 40, 58);
+  doc.setFontSize(12);
+  doc.text(`Income ${c(s.totals.income)}    Expenses ${c(s.totals.expense)}    Net ${c(s.totals.income - s.totals.expense)}    Transactions ${s.totals.count}`, 40, 80);
+  autoTable(doc, { startY: 95, head: [["Business", "Income", "Expenses", "Net", "Count"]], headStyles: { fillColor: navy },
+    body: s.by_business.map((b) => [b.name, c(b.income), c(b.expense), c(b.income - b.expense), String(b.count)]), columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" } } });
+  autoTable(doc, { head: [["Category", "Type", "Amount", "Count"]], headStyles: { fillColor: navy },
+    body: s.by_category.map((x) => [x.category, x.type, c(x.amount), String(x.count)]), columnStyles: { 2: { halign: "right" } } });
+  if (s.attendance.length) autoTable(doc, { head: [["Employee", "Days", "Hours", "Auto clock-outs", "Unverified clock-ins"]], headStyles: { fillColor: navy },
+    body: s.attendance.map((a) => [`${a.name} (${a.code})`, String(a.days), String(a.hours), String(a.auto_closed), String(a.unverified)]) });
+  doc.addPage();
+  doc.setFontSize(13); doc.text("Transactions", 40, 40);
+  autoTable(doc, { startY: 52, styles: { fontSize: 8 }, headStyles: { fillColor: navy },
+    head: [["Date", "Time", "Ref", "Business", "Type", "Category", "Description", "Payment", "Amount", "Employee", "Status"]],
+    body: txns.map((t) => [d(t.txn_date + "T12:00:00Z"), t24(t.device_recorded_at ?? t.server_received_at), t.reference, t.business_name, t.type, t.category_name, t.description ?? "", t.payment_method_name ?? "", c(Number(t.amount)), t.employee_name ?? "", t.status]),
+    columnStyles: { 8: { halign: "right" } } });
+  doc.save(`LeoAhema_${fileTag(r)}.pdf`);
+  return { transactions: txns.length };
+}

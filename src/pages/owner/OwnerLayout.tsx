@@ -18,7 +18,7 @@ export default function OwnerLayout() {
       <div className="owner">
         <nav className="side">
           <div className="sec">Finance</div>
-          <NavLink className={l} to="/owner" end>Overview</NavLink>
+          <NavLink className={l} to="/owner" end>Dashboard</NavLink>
           <NavLink className={l} to="/owner/transactions">Transactions</NavLink>
           <NavLink className={l} to="/owner/corrections">Corrections</NavLink>
           <div className="sec">Staff</div>
