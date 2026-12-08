@@ -4,12 +4,15 @@ import { getFix } from "../../lib/location";
 import { supabase } from "../../lib/supabase";
 import { useRefData } from "../../lib/useRef";
 import type { Business } from "../../lib/types";
+import ProfitLoss from "./ProfitLoss";
 
 const blank: Partial<Business> = { name: "", active: true, latitude: null, longitude: null, geofence_radius_m: 100, grace_minutes: 10, opening_time: "08:00", closing_time: "18:00", late_after_minutes: 15, sort_order: 10 };
 
 export default function Businesses() {
   const { businesses, reload } = useRefData(true);
   const [edit, setEdit] = useState<Partial<Business> | null>(null);
+  const [pnlScope, setPnlScope] = useState("");
+  const showPnl = (id: string) => { setPnlScope(id); document.getElementById("pnl")?.scrollIntoView({ behavior: "smooth" }); };
   return (
     <div>
       <div className="row"><h1>Businesses</h1><div style={{ flex: "0 0 auto" }}><button className="btn" onClick={() => setEdit({ ...blank })}>Add business</button></div></div>
@@ -24,11 +27,12 @@ export default function Businesses() {
               <td className="num">{b.geofence_radius_m} m</td><td className="num">{b.grace_minutes} min</td>
               <td>{b.opening_time?.slice(0, 5) ?? "?"}–{b.closing_time?.slice(0, 5) ?? "?"}</td><td>{b.late_after_minutes} min</td>
               <td><span className={"badge " + (b.active ? "ok" : "bad")}>{b.active ? "Active" : "Inactive"}</span></td>
-              <td><button className="btn small secondary" onClick={() => setEdit(b)}>Edit</button></td>
+              <td style={{ whiteSpace: "nowrap" }}><button className="btn small" onClick={() => showPnl(b.id)}>Profit &amp; loss</button> <button className="btn small secondary" onClick={() => setEdit(b)}>Edit</button></td>
             </tr>
           ))}
         </tbody>
       </table>
+      <div style={{ marginTop: 18 }}><ProfitLoss businesses={businesses} scope={pnlScope} setScope={setPnlScope} /></div>
       {edit ? <EditBusiness b={edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); reload(); }} /> : null}
     </div>
   );
