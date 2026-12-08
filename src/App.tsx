@@ -9,6 +9,7 @@ import MyTransactions from "./pages/staff/MyTransactions";
 import Attendance from "./pages/staff/Attendance";
 import Notifications from "./pages/Notifications";
 import OwnerLayout from "./pages/owner/OwnerLayout";
+import LocationGate from "./LocationGate";
 
 export default function App() {
   const { session, profile, loading, error } = useAuth();
@@ -35,6 +36,8 @@ export default function App() {
   }
 
   return (
+    <>
+    <LocationGate />
     <Routes>
       <Route path="/" element={<StaffHome />} />
       <Route path="/record/:type" element={<RecordTxn />} />
@@ -44,5 +47,6 @@ export default function App() {
       <Route path="/privacy" element={<Privacy />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   );
 }

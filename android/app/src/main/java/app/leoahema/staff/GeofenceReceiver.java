@@ -42,12 +42,12 @@ public class GeofenceReceiver extends BroadcastReceiver {
         } catch (Exception e) { return; }
         GeoSender.schedule(c);
         String biz = cfg.optString("businessName", "the shop");
-        int grace = cfg.optInt("graceMinutes", 10);
+        int grace = cfg.optInt("graceMinutes", 15);
         if ("exit".equals(kind)) {
-            GeoNotify.show(c, 4101, "You have left " + biz,
+            GeoNotify.show(c, 4101, "You have left the business premises",
                 "You will be clocked out automatically in " + grace + " minutes unless you return. If you have finished work, open the app and clock out.");
         } else {
-            GeoNotify.show(c, 4101, "Back at " + biz, "Welcome back. Your automatic clock-out has been cancelled.");
+            GeoNotify.show(c, 4101, "Back at work", "Welcome back. Your automatic clock-out has been cancelled.");
         }
     }
 }

@@ -43,7 +43,7 @@ export default function Attendance() {
   }
 
   const FENCE_MSG: Record<StartResult, string> = {
-    started: "Automatic clock-out is on: if you leave the workplace and do not return within the grace period, you will be clocked out.",
+    started: "Automatic clock-out is on: if you leave the business premises for 15 minutes, you will be clocked out.",
     unsupported: "",
     no_shop_location: "Automatic clock-out is off because the owner has not set this workplace's location yet.",
     no_permission: "Automatic clock-out is off. To turn it on, allow location \"All the time\" for this app, then tap Turn on below.",
@@ -106,7 +106,7 @@ export default function Attendance() {
         {busy ? <div className="alert info">{busy}</div> : null}
         {open ? (
           <div className="card">
-            <div className="muted">Clocked in at</div>
+            <div className="muted">Clocked in for</div>
             <div style={{ fontSize: 22, fontWeight: 700, color: "var(--navy)" }}>{open.business_name}</div>
             <div>since {timeOnly(open.clock_in_device_at)} · {hoursBetween(open.clock_in_device_at, null)} so far</div>
             {open.pending_exit_at ? <div className="alert warn">You left the workplace boundary at {timeOnly(open.pending_exit_at)}. Return before {timeOnly(open.auto_clockout_due_at)} or you will be clocked out automatically.</div> : null}
@@ -123,7 +123,7 @@ export default function Attendance() {
           </div>
         ) : (
           <div className="card">
-            <p style={{ marginTop: 0 }}>Clock in when you arrive at work. Your workplace is identified from your location.</p>
+            <p style={{ marginTop: 0 }}>One clock-in covers all businesses (LeoPrints, LeoNet Wifi and Ahema Aqua). Clock in when you arrive and clock out when you leave.</p>
             <p className="muted">Your phone will ask for location permission. Location is only recorded when you clock in or out. <a href="/privacy">Privacy notice</a></p>
             <button className="btn block" onClick={clockIn} disabled={!!busy}>Clock In</button>
           </div>

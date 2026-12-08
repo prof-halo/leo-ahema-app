@@ -44,7 +44,7 @@ export async function startGeofence(s: AttendanceSession, b: Business | undefine
   try {
     await Native.start({
       token: token as string, lat: b.latitude, lng: b.longitude, radius: b.geofence_radius_m || 100,
-      graceMinutes: b.grace_minutes || 10, businessName: b.name,
+      graceMinutes: b.grace_minutes || 15, businessName: b.name,
       supabaseUrl: import.meta.env.VITE_SUPABASE_URL as string, anonKey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string,
     });
     return "started";
