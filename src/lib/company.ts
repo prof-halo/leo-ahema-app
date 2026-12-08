@@ -51,3 +51,19 @@ export function pdfFooters(doc: Doc) {
     doc.text(`Page ${i} of ${n}`, W - 30, H - 18, { align: "right" });
   }
 }
+
+/** Two signature blocks: Chief Accountant (left) and the CEO (right). `y` is the signature line. */
+export function pdfSignatures(doc: Doc, y: number) {
+  const W = doc.internal.pageSize.getWidth();
+  const blocks: [number, string, string][] = [[40, "Chief Accountant", "Name: ______________________"], [W - 250, "Chief Executive Officer", COMPANY.ceo]];
+  for (const [x, role, name] of blocks) {
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(110);
+    doc.text("Signature", x, y - 26);
+    doc.setDrawColor(120); doc.setLineWidth(0.6); doc.line(x, y, x + 210, y);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(30);
+    doc.text(name, x, y + 13);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(90);
+    doc.text(`${role}, ${COMPANY.name}`, x, y + 25);
+    doc.text("Date: ____ / ____ / ________", x, y + 37);
+  }
+}

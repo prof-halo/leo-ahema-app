@@ -1,7 +1,7 @@
 import { supabase } from "./supabase";
 import { FLAG_LABELS } from "./format";
 import type { AttendanceSession, Transaction } from "./types";
-import { BLACK, COMPANY, contactLine, GOLD, logoDataUrl, pdfFooters, pdfLetterhead } from "./company";
+import { BLACK, COMPANY, contactLine, GOLD, logoDataUrl, pdfFooters, pdfLetterhead, pdfSignatures } from "./company";
 
 export interface Summary {
   totals: { income: number; expense: number; count: number; flagged: number };
@@ -148,6 +148,13 @@ export async function exportPdf(r: Range, s: Summary) {
     head: [["Date", "Time", "Ref", "Business", "Type", "Category", "Description", "Payment", "Amount", "Employee", "Status"]],
     body: txns.map((t) => [d(t.txn_date + "T12:00:00Z"), t24(t.device_recorded_at ?? t.server_received_at), t.reference, t.business_name, t.type, t.category_name, t.description ?? "", t.payment_method_name ?? "", c(Number(t.amount)), t.employee_name ?? "", t.status]),
     columnStyles: { 8: { halign: "right" } } });
+  { // sign-off on the last page
+    const H = doc.internal.pageSize.getHeight();
+    let y = ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 60) + 70;
+    if (y > H - 90) { doc.addPage(); y = 110; }
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(30); doc.text("Prepared and approved by", 40, y - 44);
+    pdfSignatures(doc, y);
+  }
   pdfFooters(doc);
   doc.save(`LeoAhema_${fileTag(r)}.pdf`);
   return { transactions: txns.length };
