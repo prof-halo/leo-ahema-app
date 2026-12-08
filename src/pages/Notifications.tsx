@@ -5,6 +5,7 @@ import { useAuth } from "../lib/auth";
 import { dateTime } from "../lib/format";
 import { supabase } from "../lib/supabase";
 import type { Notice } from "../lib/types";
+import { PushToggle } from "../lib/push";
 
 export function NoticeList() {
   const [rows, setRows] = useState<Notice[]>([]);
@@ -25,5 +26,5 @@ export function NoticeList() {
 
 export default function Notifications() {
   const { profile } = useAuth();
-  return profile?.role === "owner" ? <div><h1>Notifications</h1><NoticeList /></div> : <><TopBar back="/" /><div className="page"><h1>Notifications</h1><NoticeList /></div></>;
+  return profile?.role === "owner" ? <div><h1>Notifications</h1><PushToggle /><NoticeList /></div> : <><TopBar back="/" /><div className="page"><h1>Notifications</h1><PushToggle /><NoticeList /></div></>;
 }

@@ -1,8 +1,12 @@
-import { NavLink, Navigate, Route, Routes } from "react-router-dom";
-import { TopBar } from "../../components";
+import { useEffect, useState, type ReactNode } from "react";
+import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Bell } from "../../components";
+import { signOut, useAuth } from "../../lib/auth";
+import { PushToggle } from "../../lib/push";
 import Overview from "./Overview";
 import Payroll from "./Payroll";
 import WorkbookSync from "./WorkbookSync";
+import RecordEntry from "./RecordEntry";
 import Transactions from "./Transactions";
 import Corrections from "./Corrections";
 import Employees from "./Employees";
@@ -12,45 +16,95 @@ import AuditLog from "./AuditLog";
 import AttendanceAdmin from "./AttendanceAdmin";
 import Notifications from "../Notifications";
 
+const P: Record<string, string> = {
+  dash: "M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z",
+  plus: "M12 5v14M5 12h14",
+  list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+  fix: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
+  clock: "M12 7v5l3 2M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z",
+  pay: "M2 7h20v12H2zM2 11h20M6 15h4",
+  bell: "M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0",
+  users: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
+  shop: "M3 9l1-5h16l1 5M4 9v11h16V9M9 20v-6h6v6M3 9h18",
+  tag: "M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8zM7 7h.01",
+  sheet: "M4 3h16v18H4zM4 9h16M4 15h16M10 3v18",
+  audit: "M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
+  out: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
+  menu: "M3 6h18M3 12h18M3 18h18",
+};
+export const Ico = ({ d, size = 18 }: { d: string; size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[d] ?? d} /></svg>
+);
+
+function Item({ to, icon, children, end }: { to: string; icon: string; children: ReactNode; end?: boolean }) {
+  return <NavLink to={to} end={end} className={({ isActive }) => "nav-item" + (isActive ? " active" : "")}><Ico d={icon} /><span>{children}</span></NavLink>;
+}
+
 export default function OwnerLayout() {
-  const l = ({ isActive }: { isActive: boolean }) => (isActive ? "active" : "");
+  const { profile } = useAuth();
+  const [open, setOpen] = useState(false);
+  const loc = useLocation();
+  useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [loc.pathname]);
+  useEffect(() => { document.body.style.overflow = open ? "hidden" : ""; return () => { document.body.style.overflow = ""; }; }, [open]);
+  const initials = (profile?.full_name ?? "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+
   return (
-    <>
-      <TopBar />
-      <div className="owner">
-        <nav className="side">
+    <div className={"shell" + (open ? " nav-open" : "")}>
+      <header className="mobile-bar">
+        <button className="icon-btn" aria-label="Open menu" onClick={() => setOpen(true)}><Ico d="menu" size={22} /></button>
+        <span className="brand">Leo-Ahema</span>
+        <Bell to="/owner/notifications" />
+      </header>
+      <div className="scrim" onClick={() => setOpen(false)} />
+      <aside className="sidebar" aria-label="Main menu">
+        <div className="sb-brand">
+          <div className="logo">LA</div>
+          <div><b>Leo-Ahema</b><small>Owner console</small></div>
+          <span className="sb-bell"><Bell to="/owner/notifications" /></span>
+        </div>
+        <NavLink to="/owner/record" className="sb-cta"><Ico d="plus" /> Record entry</NavLink>
+        <nav>
           <div className="sec">Finance</div>
-          <NavLink className={l} to="/owner" end>Dashboard</NavLink>
-          <NavLink className={l} to="/owner/transactions">Transactions</NavLink>
-          <NavLink className={l} to="/owner/corrections">Corrections</NavLink>
+          <Item to="/owner" icon="dash" end>Dashboard</Item>
+          <Item to="/owner/transactions" icon="list">Transactions</Item>
+          <Item to="/owner/corrections" icon="fix">Corrections</Item>
           <div className="sec">Staff</div>
-          <NavLink className={l} to="/owner/attendance">Attendance</NavLink>
-          <NavLink className={l} to="/owner/payroll">Payroll</NavLink>
-          <NavLink className={l} to="/owner/notifications">Notifications</NavLink>
+          <Item to="/owner/attendance" icon="clock">Attendance</Item>
+          <Item to="/owner/payroll" icon="pay">Payroll &amp; salaries</Item>
+          <Item to="/owner/notifications" icon="bell">Notifications</Item>
           <div className="sec">Manage</div>
-          <NavLink className={l} to="/owner/employees">Employees</NavLink>
-          <NavLink className={l} to="/owner/businesses">Businesses</NavLink>
-          <NavLink className={l} to="/owner/lists">Categories &amp; payment</NavLink>
-          <NavLink className={l} to="/owner/workbook">Excel workbook</NavLink>
-          <NavLink className={l} to="/owner/audit">Audit trail</NavLink>
+          <Item to="/owner/employees" icon="users">Employees</Item>
+          <Item to="/owner/businesses" icon="shop">Businesses</Item>
+          <Item to="/owner/lists" icon="tag">Categories &amp; payment</Item>
+          <Item to="/owner/workbook" icon="sheet">Excel workbook</Item>
+          <Item to="/owner/audit" icon="audit">Audit trail</Item>
         </nav>
-        <main>
-          <Routes>
-            <Route index element={<Overview />} />
-            <Route path="transactions" element={<Transactions />} />
-            <Route path="corrections" element={<Corrections />} />
-            <Route path="employees" element={<Employees />} />
-            <Route path="businesses" element={<Businesses />} />
-            <Route path="lists" element={<Lists />} />
-            <Route path="audit" element={<AuditLog />} />
-            <Route path="workbook" element={<WorkbookSync />} />
-            <Route path="attendance" element={<AttendanceAdmin />} />
-            <Route path="payroll" element={<Payroll />} />
-            <Route path="notifications" element={<Notifications />} />
-            <Route path="*" element={<Navigate to="/owner" replace />} />
-          </Routes>
-        </main>
-      </div>
-    </>
+        <div className="sb-foot">
+          <PushToggle compact text="Get a pop-up on this device for staff clock-ins and other alerts." />
+          <div className="me">
+            <div className="avatar">{initials}</div>
+            <div className="who"><b>{profile?.full_name}</b><small>Owner</small></div>
+            <button className="icon-btn" aria-label="Sign out" title="Sign out" onClick={() => { if (confirm("Sign out?")) void signOut(); }}><Ico d="out" /></button>
+          </div>
+        </div>
+      </aside>
+      <main className="content">
+        <Routes>
+          <Route index element={<Overview />} />
+          <Route path="record" element={<RecordEntry />} />
+          <Route path="transactions" element={<Transactions />} />
+          <Route path="corrections" element={<Corrections />} />
+          <Route path="employees" element={<Employees />} />
+          <Route path="businesses" element={<Businesses />} />
+          <Route path="lists" element={<Lists />} />
+          <Route path="audit" element={<AuditLog />} />
+          <Route path="workbook" element={<WorkbookSync />} />
+          <Route path="attendance" element={<AttendanceAdmin />} />
+          <Route path="payroll" element={<Payroll />} />
+          <Route path="notifications" element={<Notifications />} />
+          <Route path="*" element={<Navigate to="/owner" replace />} />
+        </Routes>
+      </main>
+    </div>
   );
 }

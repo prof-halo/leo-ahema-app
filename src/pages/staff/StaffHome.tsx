@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { TopBar } from "../../components";
 import { useAuth } from "../../lib/auth";
 import { flush, onQueueChange, pending } from "../../lib/queue";
+import { PushToggle } from "../../lib/push";
 
 export default function StaffHome() {
   const { profile } = useAuth();
@@ -22,6 +23,7 @@ export default function StaffHome() {
         <h1>Hello, {profile?.full_name.split(" ")[0]}</h1>
         {!online ? <div className="alert warn">You are offline. Transactions will be saved on this phone and sent when you are back online.</div> : null}
         {queued > 0 ? <div className="alert warn">{queued} transaction{queued > 1 ? "s" : ""} waiting to send. <Link to="/my-transactions">View</Link></div> : null}
+        <PushToggle compact light />
         <div className="grid-actions">
           <Link className="action income" to="/record/income"><span className="ico">＋</span>Record Income</Link>
           <Link className="action expense" to="/record/expense"><span className="ico">－</span>Record Expense</Link>

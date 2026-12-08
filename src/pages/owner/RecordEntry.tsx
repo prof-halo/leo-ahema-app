@@ -1,0 +1,128 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ErrorBox } from "../../components";
+import { cedi, newKey } from "../../lib/format";
+import { monthLabel, monthStart, type Pay } from "../../lib/payroll";
+import { supabase } from "../../lib/supabase";
+import { useRefData } from "../../lib/useRef";
+import type { Transaction, TxnType } from "../../lib/types";
+
+export const SALARY_CATEGORY = "Salaries & Wages";
+
+const months = () => {
+  const out: string[] = []; const d = new Date(); d.setDate(1);
+  for (let i = 0; i < 6; i++) { out.push(monthStart(d)); d.setMonth(d.getMonth() - 1); }
+  return out;
+};
+
+/** Owner: record income or an expense. A "Salaries & Wages" expense is tied to an employee and month,
+ *  marks that salary as paid on Payroll / My Pay and notifies the employee. */
+export default function RecordEntry() {
+  const [qs] = useSearchParams();
+  const { businesses, categories, methods } = useRefData();
+  const [type, setType] = useState<TxnType>(qs.get("type") === "income" ? "Income" : "Expense");
+  const [businessId, setBusinessId] = useState(() => localStorage.getItem("la_last_biz") || "");
+  const [categoryId, setCategoryId] = useState("");
+  const [methodId, setMethodId] = useState(() => localStorage.getItem("la_last_pm") || "");
+  const [amount, setAmount] = useState("");
+  const [description, setDescription] = useState("");
+  const [employeeId, setEmployeeId] = useState(qs.get("employee") ?? "");
+  const [month, setMonth] = useState(qs.get("month") ?? monthStart());
+  const [pay, setPay] = useState<Pay[] | null>(null);
+  const [paid, setPaid] = useState<Record<string, number>>({});
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const key = useRef(newKey());
+
+  const cats = useMemo(() => categories.filter((c) => c.type === type), [categories, type]);
+  const cat = cats.find((c) => c.id === categoryId);
+  const isSalary = type === "Expense" && cat?.name === SALARY_CATEGORY;
+  useEffect(() => { if (qs.get("employee") && !categoryId) { const c = categories.find((x) => x.name === SALARY_CATEGORY); if (c) setCategoryId(c.id); } }, [categories]);
+
+  // For salary payments: show what is owed and already paid for that month.
+  useEffect(() => {
+    if (!isSalary) return;
+    setPay(null);
+    void supabase.rpc("payroll_month", { p_month: month, p_employee: null }).then(({ data }) => setPay((data as Pay[]) ?? []));
+    void supabase.from("salary_payments").select("employee_id,amount").eq("month", month).eq("voided", false).then(({ data }) => {
+      const m: Record<string, number> = {}; for (const r of (data ?? []) as { employee_id: string; amount: number }[]) m[r.employee_id] = (m[r.employee_id] ?? 0) + +r.amount; setPaid(m);
+    });
+  }, [isSalary, month]);
+  const emp = pay?.find((p) => p.employee_id === employeeId);
+  const owed = emp ? Math.max(0, Math.round((+emp.net_pay - (paid[emp.employee_id] ?? 0)) * 100) / 100) : 0;
+  useEffect(() => { if (isSalary && emp && !amount && owed > 0) setAmount(String(owed)); }, [emp?.employee_id, owed]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault(); setErr(null);
+    const amt = Math.round(Number(amount) * 100) / 100;
+    if (!businessId) return setErr("Choose the business.");
+    if (!cat) return setErr("Choose a category.");
+    if (!methodId) return setErr("Choose how the money was paid.");
+    if (!(amt > 0)) return setErr("Enter an amount greater than zero.");
+    if (isSalary && !employeeId) return setErr("Choose the employee who was paid.");
+    setBusy(true);
+    localStorage.setItem("la_last_biz", businessId); localStorage.setItem("la_last_pm", methodId);
+    if (isSalary) {
+      const { data, error } = await supabase.rpc("record_salary_payment", { p_client_key: key.current, p_employee_id: employeeId, p_month: month, p_business_id: businessId, p_payment_method_id: methodId, p_amount: amt, p_note: description.trim() || null });
+      setBusy(false);
+      if (error) return setErr(error.message.includes("record_salary_payment") ? "The salary-payment update has not been added to the database yet." : error.message);
+      setDone(`Salary of ${cedi(amt)} for ${monthLabel(month)} recorded for ${emp?.name ?? "the employee"} (reference ${(data as { reference: string }).reference}). It shows as paid on Payroll and on their My Pay page, and they have been notified.`);
+    } else {
+      const { data, error } = await supabase.rpc("submit_transaction", { p_client_key: key.current, p_business_id: businessId, p_type: type, p_category_id: cat.id, p_description: description.trim(), p_payment_method_id: methodId, p_amount: amt, p_device_recorded_at: new Date().toISOString() });
+      setBusy(false);
+      if (error) return setErr(error.message);
+      setDone(`${type} of ${cedi(amt)} recorded (reference ${(data as Transaction).reference}).`);
+    }
+  }
+  function again() { key.current = newKey(); setAmount(""); setDescription(""); setEmployeeId(""); setDone(null); }
+
+  const color = type === "Income" ? "var(--income)" : "var(--expense)";
+  if (done) return (
+    <div style={{ maxWidth: 560 }}>
+      <h1>Recorded</h1>
+      <div className="alert ok">{done}</div>
+      <div className="row"><button className="btn" onClick={again}>Record another</button><Link className="btn secondary" to={isSalary ? "/owner/payroll" : "/owner/transactions"}>{isSalary ? "Open payroll" : "Open transactions"}</Link></div>
+    </div>
+  );
+
+  return (
+    <form onSubmit={submit} style={{ maxWidth: 620 }}>
+      <h1>Record income or expense</h1>
+      <div className="seg">
+        {(["Income", "Expense"] as TxnType[]).map((t) => <button type="button" key={t} className={"seg-btn" + (type === t ? " on " + t.toLowerCase() : "")} onClick={() => { setType(t); setCategoryId(""); }}>{t}</button>)}
+      </div>
+      <div className="card">
+        <label>Business</label>
+        <div className="chips">{businesses.map((b) => <button type="button" key={b.id} className={"chip" + (b.id === businessId ? " on" : "")} onClick={() => setBusinessId(b.id)}>{b.name}</button>)}</div>
+        <label htmlFor="cat">Category</label>
+        <select id="cat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+          <option value="">Choose…</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+
+        {isSalary ? <div className="salary-box">
+          <div className="row">
+            <div><label htmlFor="emp">Employee paid</label>
+              <select id="emp" value={employeeId} onChange={(e) => { setEmployeeId(e.target.value); setAmount(""); }}>
+                <option value="">Choose…</option>{(pay ?? []).map((p) => <option key={p.employee_id} value={p.employee_id}>{p.name} ({p.code})</option>)}
+              </select></div>
+            <div><label htmlFor="mon">Salary for</label>
+              <select id="mon" value={month} onChange={(e) => { setMonth(e.target.value); setAmount(""); }}>{months().map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}</select></div>
+          </div>
+          {emp ? <div className="muted" style={{ marginTop: 8 }}>
+            {+emp.salary ? <>Pay {month === monthStart() ? "so far" : "for the month"}: <b>{cedi(emp.net_pay)}</b> · already paid: <b>{cedi(paid[emp.employee_id] ?? 0)}</b> · still to pay: <b>{cedi(owed)}</b></> : <>No salary is set for {emp.name} yet (Dashboard › Staff salaries).</>}
+          </div> : null}
+        </div> : null}
+
+        <label htmlFor="amt">Amount (GH₵)</label>
+        <input id="amt" className="amount" inputMode="decimal" type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" style={{ color }} />
+        <label>Payment method</label>
+        <div className="chips">{methods.map((m) => <button type="button" key={m.id} className={"chip" + (m.id === methodId ? " on" : "")} onClick={() => setMethodId(m.id)}>{m.name}</button>)}</div>
+        <label htmlFor="desc">{isSalary ? "Note (optional)" : "Description (optional)"}</label>
+        <input id="desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} placeholder={isSalary ? "e.g. part payment" : "e.g. sales for the day"} />
+        <ErrorBox msg={err} />
+        <button className="btn block" style={{ background: color }} disabled={busy}>{busy ? "Saving…" : isSalary ? "Record salary payment" : `Record ${type.toLowerCase()}`}</button>
+      </div>
+    </form>
+  );
+}

@@ -56,3 +56,28 @@ export function PaySlip({ p, showDays = true }: { p: Pay; showDays?: boolean }) 
 }
 
 export const PAY_RULES = "Pay is calculated fairly and the same way for everyone: one working day is the monthly salary divided by the working days in the month. A missed working day with no clock-in costs one day's pay, unless the owner marks it as excused (leave, sickness, holiday). Clocking in within the grace period after the start time costs nothing; after that, each late minute costs its share of a day's pay, and lateness never costs more than half a day. Deductions can never be more than the salary.";
+
+export interface SalaryPayment { id: string; employee_id: string; month: string; amount: number; reference: string | null; payment_method: string | null; business_name: string | null; note: string | null; voided: boolean; paid_at: string }
+
+/** How much of the month's pay has been paid out (voided payments do not count). */
+export function paidStatus(p: Pay, all: SalaryPayment[]) {
+  const paid = all.filter((x) => x.employee_id === p.employee_id && !x.voided).reduce((a, x) => a + +x.amount, 0);
+  const due = +p.net_pay;
+  if (!paid) return { paid, label: "Not paid", cls: "" };
+  if (paid + 0.005 >= due) return { paid, label: paid - due > 0.005 ? "Paid (more than due)" : "Paid", cls: "ok" };
+  return { paid, label: `Part paid, ${cedi(due - paid)} left`, cls: "warn" };
+}
+
+export function PaidList({ items }: { items: SalaryPayment[] }) {
+  if (!items.length) return <p className="muted" style={{ marginTop: 10 }}>No salary payment recorded for this month yet.</p>;
+  return (
+    <div className="paid-list">
+      <h2 style={{ fontSize: 16, marginBottom: 4 }}>Salary payments</h2>
+      {items.map((x) => (
+        <div key={x.id} className="list-item" style={x.voided ? { opacity: .5, textDecoration: "line-through" } : undefined}>
+          <span>{dateOnly(x.paid_at)} · {x.payment_method}{x.note ? ` · ${x.note}` : ""}<br /><span className="muted">Ref {x.reference}{x.voided ? " (voided)" : ""}</span></span>
+          <b className="amt-in">{cedi(x.amount)}</b>
+        </div>))}
+    </div>
+  );
+}
