@@ -71,37 +71,99 @@ const ym = (d: string) => d.slice(0, 7);
 const monthName = (m: string) => new Date(m + "-01T12:00:00").toLocaleDateString("en-GB", { month: "short", year: "numeric" });
 const monthStartOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
 
+const PERIOD_LABEL = { month: "This month", year: "This year", all: "All time" } as const;
+const pl = (n: number) => (n < 0 ? "loss" : "profit");
+
+/** Big green (profit) or red (loss) figure. */
+function NetHero({ net, label, income, expenses, depreciation, share, sharePct }: { net: number; label: string; income: number; expenses: number; depreciation: number; share?: number; sharePct?: number }) {
+  const k = pl(net);
+  return (
+    <div className={"sh-hero " + k}>
+      <div className="sh-hero-top">
+        <span className="sh-badge">{k === "profit" ? "▲ Net profit" : "▼ Net loss"}</span>
+        <small>{label}</small>
+      </div>
+      <div className="sh-hero-num">{net < 0 ? "− " : ""}{cedi(Math.abs(net))}</div>
+      <div className="sh-hero-eq">
+        <span><small>Income</small><b>{cedi(income)}</b></span><i>−</i>
+        <span><small>Expenses</small><b>{cedi(expenses)}</b></span><i>−</i>
+        <span><small>Depreciation</small><b>{cedi(depreciation)}</b></span>
+      </div>
+      {share !== undefined ? <div className="sh-hero-share">Your share ({pct(sharePct ?? 0)}): <b>{share < 0 ? "− " : ""}{cedi(Math.abs(share))}</b> {share < 0 ? "loss" : "profit"}</div> : null}
+    </div>
+  );
+}
+
+function monthRows(d: OwnersData, months?: number) {
+  const ms = Array.from(new Set(d.txns.filter((t) => t.status !== "voided").map((t) => ym(t.txn_date)))).sort().reverse();
+  return (months ? ms.slice(0, months) : ms).map((m) => {
+    const end = new Date(+m.slice(0, 4), +m.slice(5, 7), 0); const to = `${m}-${String(end.getDate()).padStart(2, "0")}`;
+    return { m, ...periodResult(d, `${m}-01`, to) };
+  });
+}
+
+/** Net profit per month as bars: green up for profit, red down for loss. */
+function NetBars({ d, months = 6 }: { d: OwnersData; months?: number }) {
+  const rows = useMemo(() => monthRows(d, months).reverse(), [d, months]);
+  const max = Math.max(1, ...rows.map((r) => Math.abs(r.net)));
+  const hasLoss = rows.some((r) => r.net < 0), hasProfit = rows.some((r) => r.net >= 0);
+  return (
+    <div className="card">
+      <h2 style={{ fontSize: 16, marginTop: 0 }}>Net profit by month</h2>
+      <div className={"sh-bars" + (hasLoss && hasProfit ? " both" : hasLoss ? " lossonly" : "")}>
+        {rows.map((r) => (
+          <div key={r.m} className="sh-bar-col" title={`${monthName(r.m)}: ${r.net < 0 ? "loss" : "profit"} ${cedi(Math.abs(r.net))}`}>
+            <div className="sh-bar-val" style={{ color: r.net < 0 ? "var(--expense)" : "var(--income)" }}><span className="full">{r.net < 0 ? "−" : ""}{cedi(Math.abs(r.net)).replace(/\.00$/, "")}</span><span className="short">{r.net < 0 ? "−" : ""}{Math.abs(r.net) >= 1000 ? `${(Math.abs(r.net) / 1000).toFixed(1)}k` : Math.round(Math.abs(r.net))}</span></div>
+            <div className="sh-bar-track"><div className="sh-bar-pos">{r.net >= 0 ? <div className="sh-bar profit" style={{ height: `${(r.net / max) * 100}%` }} /> : null}</div>
+              {hasLoss ? <div className="sh-bar-neg">{r.net < 0 ? <div className="sh-bar loss" style={{ height: `${(-r.net / max) * 100}%` }} /> : null}</div> : null}</div>
+            <div className="sh-bar-lbl">{new Date(r.m + "-01T12:00:00").toLocaleDateString("en-GB", { month: "short" })}</div>
+          </div>
+        ))}
+      </div>
+      <div className="sh-legend"><span><i className="profit" />Profit</span><span><i className="loss" />Loss</span></div>
+    </div>
+  );
+}
+
 function Dashboard({ d, biz, me, onReload }: { d: OwnersData; biz: string; me: string; onReload: () => void }) {
   const [period, setPeriod] = useState<"month" | "year" | "all">("month");
   const from = period === "month" ? monthStartOf() : period === "year" ? `${new Date().getFullYear()}-01-01` : "1900-01-01";
   const r = periodResult(d, from, today());
   const o = useMemo(() => ownership(d), [d]);
   const mine = o.rows.find((x) => x.owner.id === me);
+  const first = (mine?.owner.full_name ?? "").split(/\s+/)[0];
   return (
-    <div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-        <h1 style={{ margin: 0 }}>{biz} dashboard</h1>
-        <div className="period">{(["month", "year", "all"] as const).map((p) => <button key={p} className={period === p ? "on" : ""} onClick={() => setPeriod(p)}>{p === "month" ? "This month" : p === "year" ? "This year" : "All time"}</button>)}</div>
-      </div>
-      <p className="muted" style={{ marginTop: 4 }}>Live figures for {biz} only. Read-only. <button className="btn small secondary" onClick={onReload}>Reload</button></p>
-      <div className="pay-kpis">
-        <div className="pay-kpi"><small>Income</small><b className="amt-in">{cedi(r.income)}</b></div>
-        <div className="pay-kpi"><small>Operating expenses</small><b className="amt-out">{cedi(r.expenses)}</b></div>
-        <div className="pay-kpi"><small>Depreciation</small><b>{cedi(r.depreciation)}</b></div>
-        <div className="pay-kpi"><small>Net profit</small><b className={r.net < 0 ? "amt-out" : "amt-in"}>{cedi(r.net)}</b></div>
-        {mine ? <div className="pay-kpi"><small>Your share ({pct(mine.pct)})</small><b>{cedi(r.net * mine.pct)}</b></div> : null}
-        <div className="pay-kpi"><small>Entries</small><b>{r.count}</b></div>
-      </div>
-      {mine ? <div className="card">
-        <h2 style={{ fontSize: 16, marginTop: 0 }}>Your position (all time)</h2>
-        <div className="or-grid">
-          <div><small>Capital you put in</small><b>{cedi(mine.contributed)}</b></div>
-          <div><small>Your share</small><b>{pct(mine.pct)}</b></div>
-          <div><small>Your share of profit</small><b>{cedi(mine.shareOfProfit)}</b></div>
-          <div><small>Profit shares received</small><b>{cedi(mine.profitShares)}</b></div>
-          <div><small>Capital position</small><b>{cedi(mine.position)}</b></div>
+    <div className="sh-dash">
+      <div className="sh-head">
+        <div>
+          <h1 style={{ margin: 0 }}>{first ? `Welcome, ${first}` : `${biz} dashboard`}</h1>
+          <p className="muted" style={{ margin: "2px 0 0" }}>Live figures for {biz} only · read-only</p>
         </div>
-      </div> : null}
+        <div className="sh-head-r">
+          <div className="period">{(["month", "year", "all"] as const).map((p) => <button key={p} className={period === p ? "on" : ""} onClick={() => setPeriod(p)}>{PERIOD_LABEL[p]}</button>)}</div>
+          <button className="btn small secondary" onClick={onReload}>⟳ Reload</button>
+        </div>
+      </div>
+      <NetHero net={r.net} label={`${PERIOD_LABEL[period]} · ${r.count} entries`} income={r.income} expenses={r.expenses} depreciation={r.depreciation} share={mine ? r.net * mine.pct : undefined} sharePct={mine?.pct} />
+      <div className="sh-tiles">
+        <div className="sh-tile in"><small>Income</small><b>{cedi(r.income)}</b></div>
+        <div className="sh-tile out"><small>Operating expenses</small><b>{cedi(r.expenses)}</b></div>
+        <div className="sh-tile"><small>Depreciation</small><b>{cedi(r.depreciation)}</b></div>
+        <div className="sh-tile"><small>Profit margin</small><b className={r.net < 0 ? "amt-out" : "amt-in"}>{r.income > 0 ? `${((r.net / r.income) * 100).toFixed(1)}%` : "—"}</b></div>
+      </div>
+      <div className="sh-cols">
+        <NetBars d={d} />
+        {mine ? <div className="card sh-pos">
+          <h2 style={{ fontSize: 16, marginTop: 0 }}>Your position <span className="muted" style={{ fontWeight: 400 }}>(all time)</span></h2>
+          <div className="sh-pos-share"><b>{pct(mine.pct)}</b><small>of {biz}</small></div>
+          <dl>
+            <div><dt>Capital you put in</dt><dd>{cedi(mine.contributed)}</dd></div>
+            <div><dt>Your share of profit</dt><dd className={mine.shareOfProfit < 0 ? "amt-out" : "amt-in"}>{mine.shareOfProfit < 0 ? "− " : ""}{cedi(Math.abs(mine.shareOfProfit))}</dd></div>
+            <div><dt>Profit shares received</dt><dd>{cedi(mine.profitShares)}</dd></div>
+            <div className="tot"><dt>Capital position</dt><dd>{cedi(mine.position)}</dd></div>
+          </dl>
+        </div> : null}
+      </div>
       <MonthTable d={d} months={6} />
       <div className="card">
         <h2 style={{ fontSize: 16, marginTop: 0 }}>Latest entries</h2>
@@ -113,20 +175,15 @@ function Dashboard({ d, biz, me, onReload }: { d: OwnersData; biz: string; me: s
 }
 
 function MonthTable({ d, months }: { d: OwnersData; months?: number }) {
-  const list = useMemo(() => {
-    const ms = Array.from(new Set(d.txns.filter((t) => t.status !== "voided").map((t) => ym(t.txn_date)))).sort().reverse();
-    return (months ? ms.slice(0, months) : ms).map((m) => {
-      const end = new Date(+m.slice(0, 4), +m.slice(5, 7), 0); const to = `${m}-${String(end.getDate()).padStart(2, "0")}`;
-      return { m, ...periodResult(d, `${m}-01`, to) };
-    });
-  }, [d, months]);
+  const list = useMemo(() => monthRows(d, months), [d, months]);
+  const chip = (n: number) => <span className={"sh-chip " + pl(n)}>{n < 0 ? "− " : ""}{cedi(Math.abs(n))}</span>;
   return (
     <div className="card" style={{ overflowX: "auto" }}>
       <h2 style={{ fontSize: 16, marginTop: 0 }}>{months ? `Last ${months} months` : "Month by month"}</h2>
-      <table className="data">
-        <thead><tr><th>Month</th><th className="num">Income</th><th className="num">Expenses</th><th className="num">Depreciation</th><th className="num">Net profit</th></tr></thead>
-        <tbody>{list.map((x) => <tr key={x.m}><td>{monthName(x.m)}</td><td className="num amt-in">{cedi(x.income)}</td><td className="num amt-out">{cedi(x.expenses)}</td><td className="num">{cedi(x.depreciation)}</td><td className="num"><b className={x.net < 0 ? "amt-out" : ""}>{cedi(x.net)}</b></td></tr>)}
-          {!months ? <tr><td><b>Total</b></td><td className="num"><b>{cedi(list.reduce((a, x) => a + x.income, 0))}</b></td><td className="num"><b>{cedi(list.reduce((a, x) => a + x.expenses, 0))}</b></td><td className="num"><b>{cedi(list.reduce((a, x) => a + x.depreciation, 0))}</b></td><td className="num"><b>{cedi(list.reduce((a, x) => a + x.net, 0))}</b></td></tr> : null}</tbody>
+      <table className="data sh-mtable">
+        <thead><tr><th>Month</th><th className="num">Income</th><th className="num">Expenses</th><th className="num">Depreciation</th><th className="num">Net profit / loss</th></tr></thead>
+        <tbody>{list.map((x) => <tr key={x.m}><td data-l="Month"><b>{monthName(x.m)}</b></td><td data-l="Income" className="num amt-in">{cedi(x.income)}</td><td data-l="Expenses" className="num amt-out">{cedi(x.expenses)}</td><td data-l="Depreciation" className="num">{cedi(x.depreciation)}</td><td data-l="Net" className="num">{chip(x.net)}</td></tr>)}
+          {!months ? <tr className="tot"><td data-l=""><b>Total</b></td><td data-l="Income" className="num"><b>{cedi(list.reduce((a, x) => a + x.income, 0))}</b></td><td data-l="Expenses" className="num"><b>{cedi(list.reduce((a, x) => a + x.expenses, 0))}</b></td><td data-l="Depreciation" className="num"><b>{cedi(list.reduce((a, x) => a + x.depreciation, 0))}</b></td><td data-l="Net" className="num">{chip(list.reduce((a, x) => a + x.net, 0))}</td></tr> : null}</tbody>
       </table>
     </div>
   );
@@ -163,7 +220,7 @@ function TxnPage({ d, biz }: { d: OwnersData; biz: string }) {
         <select value={type} onChange={(e) => setType(e.target.value as typeof type)}><option value="">Income and expenses</option><option value="Income">Income only</option><option value="Expense">Expenses only</option></select>
         <input placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 220 }} />
       </div>
-      <div className="pay-kpis"><div className="pay-kpi"><small>Income</small><b className="amt-in">{cedi(inc)}</b></div><div className="pay-kpi"><small>Expenses</small><b className="amt-out">{cedi(exp)}</b></div><div className="pay-kpi"><small>Difference</small><b>{cedi(inc - exp)}</b></div><div className="pay-kpi"><small>Entries</small><b>{live.length}</b></div></div>
+      <div className="pay-kpis"><div className="pay-kpi"><small>Income</small><b className="amt-in">{cedi(inc)}</b></div><div className="pay-kpi"><small>Expenses</small><b className="amt-out">{cedi(exp)}</b></div><div className="pay-kpi"><small>Difference</small><b className={inc - exp < 0 ? "amt-out" : "amt-in"}>{cedi(inc - exp)}</b></div><div className="pay-kpi"><small>Entries</small><b>{live.length}</b></div></div>
       <div className="card">{shown.length ? shown.map((t) => <TxnRow key={t.id} t={t} />) : <p className="muted">No entries.</p>}</div>
     </div>
   );
