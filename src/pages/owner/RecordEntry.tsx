@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ReceiptActions, receiptFromTxn } from "../../lib/receipt";
 import { Link, useSearchParams } from "react-router-dom";
 import { ErrorBox } from "../../components";
 import { cedi, newKey } from "../../lib/format";
@@ -32,7 +33,7 @@ export default function RecordEntry() {
   const [paid, setPaid] = useState<Record<string, number>>({});
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null); const [saved, setSaved] = useState<Transaction | null>(null);
   const key = useRef(newKey());
   const paidThrough = usePaidThrough();
 
@@ -74,16 +75,17 @@ export default function RecordEntry() {
       const { data, error } = await supabase.rpc("submit_transaction", { p_client_key: key.current, p_business_id: businessId, p_type: type, p_category_id: cat.id, p_description: description.trim(), p_payment_method_id: methodId, p_amount: amt, p_device_recorded_at: new Date().toISOString() });
       setBusy(false);
       if (error) return setErr(error.message);
-      setDone(`${type} of ${cedi(amt)} recorded (reference ${(data as Transaction).reference}).`);
+      setSaved(data as Transaction); setDone(`${type} of ${cedi(amt)} recorded (reference ${(data as Transaction).reference}).`);
     }
   }
-  function again() { key.current = newKey(); setAmount(""); setDescription(""); setEmployeeId(""); setDone(null); }
+  function again() { key.current = newKey(); setAmount(""); setDescription(""); setEmployeeId(""); setDone(null); setSaved(null); }
 
   const color = type === "Income" ? "var(--income)" : "var(--expense)";
   if (done) return (
     <div style={{ maxWidth: 560 }}>
       <h1>Recorded</h1>
       <div className="alert ok">{done}</div>
+      {saved && saved.type === "Income" ? <div className="card"><h2 style={{ fontSize: 16, margin: 0 }}>Customer receipt</h2><ReceiptActions receipt={receiptFromTxn(saved)} /></div> : null}
       <div className="row"><button className="btn" onClick={again}>Record another</button><Link className="btn secondary" to={isSalary ? "/owner/payroll" : "/owner/transactions"}>{isSalary ? "Open payroll" : "Open transactions"}</Link></div>
     </div>
   );
