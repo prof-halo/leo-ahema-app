@@ -137,7 +137,7 @@ function Dashboard({ d, biz, me, onReload }: { d: OwnersData; biz: string; me: s
       <div className="sh-head">
         <div>
           <h1 style={{ margin: 0 }}>{first ? `Welcome, ${first}` : `${biz} dashboard`}</h1>
-          <p className="muted" style={{ margin: "2px 0 0" }}>Live figures for {biz} only · read-only</p>
+          <p className="muted" style={{ margin: "2px 0 0" }}>{mine ? <><b style={{ color: "var(--navy)" }}>{mine.owner.full_name}</b> · Shareholder, {biz} · <b style={{ color: "var(--navy)" }}>{pct(mine.pct)}</b> share · </> : null}read-only</p>
         </div>
         <div className="sh-head-r">
           <div className="period">{(["month", "year", "all"] as const).map((p) => <button key={p} className={period === p ? "on" : ""} onClick={() => setPeriod(p)}>{PERIOD_LABEL[p]}</button>)}</div>
