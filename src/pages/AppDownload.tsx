@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 
+export const WINDOWS_URL = "https://github.com/prof-halo/leo-ahema-app/releases/download/latest-windows/Leo-Ahema-Ventures-Setup.exe";
 export const APK_URL = "https://github.com/prof-halo/leo-ahema-app/releases/download/latest-apk/leo-ahema-staff.apk";
 
 /** "App & updates" page (staff and CEO): download or update the Android staff app. */
@@ -53,7 +54,9 @@ export default function AppDownload() {
       <div className="card">
         <h2 style={{ fontSize: 16 }}>iPhone and computers</h2>
         <p style={{ margin: "0 0 6px" }}><b>iPhone:</b> open leo-ahema-ventures.pages.dev in <b>Safari</b>, tap the Share button, then <b>Add to Home Screen</b>. It opens like an app, with its own icon, and can show notifications.</p>
-        <p style={{ margin: 0 }}><b>Windows computer:</b> open leo-ahema-ventures.pages.dev in <b>Microsoft Edge</b> or <b>Chrome</b>, then click the install icon at the right of the address bar (or menu ⋯ &gt; Apps &gt; Install this site as an app). It gets a Start menu and desktop icon and opens in its own window. Updates arrive by themselves.</p>
+        <p style={{ margin: "0 0 8px" }}><b>Windows computer:</b> download the Windows app and double-click it. It installs in a few seconds, adds a desktop and Start menu icon, and opens in its own window. Screens update by themselves.</p>
+        <a className="btn" href={WINDOWS_URL} style={{ display: "inline-block", textDecoration: "none" }}>Download for Windows</a>
+        <p className="muted" style={{ margin: "8px 0 0", fontSize: 13 }}>If Windows says "Windows protected your PC", click <b>More info</b> then <b>Run anyway</b> (the app isn't signed with a paid certificate). Alternatively open the site in Microsoft Edge and click the install icon in the address bar. Clock in/out still needs a phone.</p>
       </div>
       <div className="card">
         <h2 style={{ fontSize: 16 }}>Do I need the app?</h2>
