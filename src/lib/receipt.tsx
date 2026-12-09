@@ -1,3 +1,4 @@
+import { saveFile } from "./saveFile";
 // Customer receipts: a branded PDF the staff member shares to the customer on WhatsApp (or downloads).
 import { useState } from "react";
 import { BLACK, COMPANY, GOLD, logoDataUrl, pdfWatermark, watermarkDataUrl } from "./company";
@@ -59,9 +60,7 @@ export async function receiptPdf(r: Receipt): Promise<Blob> {
   return doc.output("blob");
 }
 
-function download(blob: Blob, name: string) {
-  const u = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
-}
+const download = (blob: Blob, name: string) => saveFile(blob, name);
 /** Ghana numbers: 0XXXXXXXXX -> 233XXXXXXXXX for WhatsApp links. */
 export const waNumber = (p?: string | null) => { const d = (p ?? "").replace(/\D/g, ""); return d.startsWith("0") ? "233" + d.slice(1) : d; };
 

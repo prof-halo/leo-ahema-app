@@ -1,3 +1,4 @@
+import { saveFile } from "./saveFile";
 // Profit and loss statements per business and for all businesses together.
 import { fetchTransactions } from "./exporter";
 import { BLACK, COMPANY, contactLine, GOLD, logoDataUrl, pdfFooters, sheetWatermark, pdfLetterhead, pdfSignatures } from "./company";
@@ -58,11 +59,7 @@ export const margin = (net: number, income: number) => (income ? `${((net / inco
 const fileName = (p: Pnl, ext: string) => `LeoAhema_ProfitLoss_${p.columns.length === 1 ? p.columns[0].replace(/\s+/g, "") : "AllBusinesses"}_${p.period.from}_to_${p.period.to}.${ext}`;
 const scopeLabel = (p: Pnl) => (p.columns.length === 1 ? p.columns[0] : "All businesses");
 
-function download(blob: Blob, name: string) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-}
+const download = (blob: Blob, name: string) => saveFile(blob, name);
 
 export async function pnlPdf(p: Pnl) {
   const [{ jsPDF }, { autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
@@ -96,7 +93,7 @@ export async function pnlPdf(p: Pnl) {
   doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(30); doc.text("Prepared and approved by", 40, y - 50);
   pdfSignatures(doc, y);
   pdfFooters(doc);
-  doc.save(fileName(p, "pdf"));
+  await saveFile(doc.output("blob"), fileName(p, "pdf"));
 }
 
 export async function pnlExcel(p: Pnl) {

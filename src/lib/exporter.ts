@@ -1,3 +1,4 @@
+import { saveFile } from "./saveFile";
 import { supabase } from "./supabase";
 import { FLAG_LABELS } from "./format";
 import type { AttendanceSession, Transaction } from "./types";
@@ -49,11 +50,7 @@ const hrs = (a: string, b: string | null) => (b ? Math.round(((new Date(b).getTi
 const flags = (f: string[]) => f.map((x) => FLAG_LABELS[x] ?? x).join(", ");
 const fileTag = (r: Range) => `${r.businessName.replace(/\s+/g, "")}_${r.from}_to_${r.to}`;
 
-function download(blob: Blob, name: string) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-}
+const download = (blob: Blob, name: string) => saveFile(blob, name);
 
 /** Excel workbook. The Transactions sheet keeps the same first 8 columns as tblEntries so rows can be pasted into the workbook. */
 export async function exportExcel(r: Range, s: Summary) {
@@ -157,6 +154,6 @@ export async function exportPdf(r: Range, s: Summary) {
     pdfSignatures(doc, y);
   }
   pdfFooters(doc);
-  doc.save(`LeoAhema_${fileTag(r)}.pdf`);
+  await saveFile(doc.output("blob"), `LeoAhema_${fileTag(r)}.pdf`);
   return { transactions: txns.length };
 }

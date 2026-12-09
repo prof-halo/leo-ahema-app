@@ -36,6 +36,16 @@ function createWindow() {
   });
   win.webContents.on("will-navigate", (e, url) => { if (!isOurs(url)) { e.preventDefault(); shell.openExternal(url); } });
 
+  // Payslips, receipts and reports: save to Downloads and open the file when it's done.
+  win.webContents.session.on("will-download", (_e, item) => {
+    const fs = require("fs");
+    const dir = app.getPath("downloads"); const ext = path.extname(item.getFilename()); const base = path.basename(item.getFilename(), ext);
+    let file = path.join(dir, item.getFilename()); let n = 1;
+    while (fs.existsSync(file)) file = path.join(dir, `${base} (${n++})${ext}`);
+    item.setSavePath(file);
+    item.once("done", (_ev, state) => { if (state === "completed") shell.openPath(file); });
+  });
+
   // F5 / Ctrl+R reloads, Ctrl+Shift+I opens developer tools for troubleshooting.
   win.webContents.on("before-input-event", (e, input) => {
     if (input.type !== "keyDown") return;

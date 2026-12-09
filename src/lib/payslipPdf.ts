@@ -1,3 +1,4 @@
+import { saveFile } from "./saveFile";
 import { monthLabel, monthStart, type Pay } from "./payroll";
 import { BLACK, COMPANY, GOLD, pdfFooters, pdfLetterhead, pdfSignatures } from "./company";
 
@@ -100,7 +101,7 @@ export async function downloadPayslip(p: Pay, month: string) {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   await drawSlip(doc, autoTable, p, month);
   pdfFooters(doc);
-  doc.save(`Payslip-${slug(p.code)}-${slug(p.name)}-${month.slice(0, 7)}.pdf`);
+  await saveFile(doc.output("blob"), `Payslip-${slug(p.code)}-${slug(p.name)}-${month.slice(0, 7)}.pdf`);
 }
 
 /** Every employee's payslip for the month, one page each, in a single PDF. */
@@ -109,5 +110,5 @@ export async function downloadAllPayslips(rows: Pay[], month: string) {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   for (let i = 0; i < rows.length; i++) { if (i) doc.addPage(); await drawSlip(doc, autoTable, rows[i], month); }
   pdfFooters(doc);
-  doc.save(`Payslips-all-staff-${month.slice(0, 7)}.pdf`);
+  await saveFile(doc.output("blob"), `Payslips-all-staff-${month.slice(0, 7)}.pdf`);
 }
