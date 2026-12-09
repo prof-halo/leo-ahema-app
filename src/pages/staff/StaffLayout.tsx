@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Bell, ShellContext } from "../../components";
 import { signOut, useAuth } from "../../lib/auth";
+import { AppUpdateBanner } from "../../lib/appUpdate";
 import { Ico } from "../owner/OwnerLayout";
 
 const HOME = "M3 11l9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6";
@@ -58,7 +59,7 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
             </div>
           </div>
         </aside>
-        <main className="content">{children}</main>
+        <main className="content"><AppUpdateBanner />{children}</main>
       </div>
     </ShellContext.Provider>
   );

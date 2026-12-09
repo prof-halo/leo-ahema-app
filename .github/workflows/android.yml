@@ -28,11 +28,28 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx cap sync android
+      - name: Signing key (optional)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/staff.keystore"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/staff.keystore" >> "$GITHUB_ENV"
+            echo "Using the permanent signing key"
+          else
+            echo "No ANDROID_KEYSTORE_B64 secret: using a temporary debug key (phones must uninstall before updating)"
+          fi
       - name: Build APK
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Version file
+        run: echo "{\"versionCode\": $GITHUB_RUN_NUMBER, \"versionName\": \"1.0.$GITHUB_RUN_NUMBER\", \"url\": \"/downloads/leo-ahema-staff.apk\"}" > android/app/build/outputs/apk/debug/version.json
       - uses: actions/upload-artifact@v4
         with:
           name: leo-ahema-staff-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/debug/version.json
           retention-days: 30
