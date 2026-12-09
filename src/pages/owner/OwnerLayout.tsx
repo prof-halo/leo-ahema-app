@@ -14,6 +14,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Bell } from "../../components";
 import { signOut, useAuth } from "../../lib/auth";
+import { RefreshAppButton } from "../../lib/webUpdate";
 import { PushToggle } from "../../lib/push";
 import Overview from "./Overview";
 import Payroll from "./Payroll";
@@ -116,6 +117,7 @@ export default function OwnerLayout() {
           <Item to="/owner/app" icon="dl">App &amp; updates</Item>
         </nav>
         <div className="sb-foot">
+          <RefreshAppButton />
           <PushToggle compact text="Get a pop-up on this device for staff clock-ins and other alerts." />
           <div className="me">
             <div className="avatar">{initials}</div>

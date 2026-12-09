@@ -2,9 +2,14 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
+// A new id for every build; the app compares it with /build.json to offer "Update now".
+const BUILD_ID = new Date().toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
+process.env.VITE_BUILD_ID = BUILD_ID;
+
 export default defineConfig({
   plugins: [
     react(),
+    { name: "build-id", generateBundle() { this.emitFile({ type: "asset", fileName: "build.json", source: JSON.stringify({ id: BUILD_ID }) }); } },
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: ["icon.svg"],

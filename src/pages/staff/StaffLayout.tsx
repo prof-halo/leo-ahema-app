@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Bell, ShellContext } from "../../components";
 import { signOut, useAuth } from "../../lib/auth";
+import { RefreshAppButton } from "../../lib/webUpdate";
 import { AppUpdateBanner } from "../../lib/appUpdate";
 import { Ico } from "../owner/OwnerLayout";
 
@@ -53,6 +54,7 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
             <Item to="/app" icon="dl">App &amp; updates</Item>
           </nav>
           <div className="sb-foot">
+            <RefreshAppButton />
             <div className="me">
               <div className="avatar">{initials}</div>
               <div className="who"><b>{profile?.full_name}</b><small>{profile?.employee_code}</small></div>

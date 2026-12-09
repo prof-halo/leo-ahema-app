@@ -6,6 +6,7 @@ import StaffStock from "./pages/staff/Stock";
 import CashUpPage from "./pages/staff/CashUp";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth, signOut, IdleWarning } from "./lib/auth";
+import { UpdateBanner } from "./lib/webUpdate";
 import { DesktopNotifier } from "./lib/desktopNotify";
 import Login from "./pages/Login";
 import OwnerSetup from "./pages/OwnerSetup";
@@ -22,7 +23,7 @@ import StaffLayout from "./pages/staff/StaffLayout";
 import { MfaGate } from "./lib/mfa";
 
 export default function App() {
-  return <><IdleWarning /><AppMain /></>;
+  return <><UpdateBanner /><IdleWarning /><AppMain /></>;
 }
 
 function AppMain() {
