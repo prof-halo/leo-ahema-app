@@ -264,3 +264,7 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .idle-warn { position: fixed; left: 12px; right: 12px; margin: 0 auto; width: fit-content; bottom: 20px; z-index: 1000; background: var(--navy); color: #fff; padding: 12px 14px; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.3); display: flex; gap: 12px; align-items: center; max-width: 520px; font-size: 14px; }
 .idle-warn span { flex: 1; }
 .idle-warn .btn { background: #d4a017; color: #111; border: 0; white-space: nowrap; }
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 84px; width: 100%; }
+.pw-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 4px; background: none; border: 0; color: var(--navy); font-size: 13px; font-weight: 600; padding: 6px 8px; cursor: pointer; border-radius: 8px; }
+.pw-toggle:hover { background: rgba(11,37,69,.06); }

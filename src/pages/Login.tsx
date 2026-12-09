@@ -1,3 +1,4 @@
+import PasswordInput from "../lib/PasswordInput";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase, staffEmail, adminCall } from "../lib/supabase";
@@ -44,7 +45,7 @@ export default function Login({ notice, onSignOut }: { notice?: string | null; o
           autoComplete="username" placeholder="Staff: e.g. LP001 · CEO: your email" required />
         <div className="muted" style={{ fontSize: 13, marginTop: -4, marginBottom: 6 }}>{id.trim() ? (isEmail ? "Signing in as CEO" : "Signing in as staff") : "Staff use their Employee ID. The CEO uses their email."}</div>
         <label htmlFor="pw">Password</label>
-        <input id="pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+        <PasswordInput id="pw" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
         <ErrorBox msg={err} />
         <button className="btn block" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
         <p className="muted center" style={{ marginBottom: 0 }}>Forgot your password? Staff: ask the CEO to reset it.</p>

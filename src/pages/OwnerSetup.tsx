@@ -1,3 +1,4 @@
+import PasswordInput from "../lib/PasswordInput";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { adminCall, supabase } from "../lib/supabase";
@@ -31,8 +32,8 @@ export default function OwnerSetup() {
       <form className="card" onSubmit={submit}>
         <label>Your name</label><input value={name} onChange={(e) => setName(e.target.value)} required />
         <label>Owner email</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" />
-        <label>Password (10+ characters)</label><input type="password" value={pw} onChange={(e) => setPw(e.target.value)} required autoComplete="new-password" />
-        <label>Repeat password</label><input type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} required autoComplete="new-password" />
+        <label>Password (10+ characters)</label><PasswordInput value={pw} onChange={(e) => setPw(e.target.value)} required autoComplete="new-password" />
+        <label>Repeat password</label><PasswordInput value={pw2} onChange={(e) => setPw2(e.target.value)} required autoComplete="new-password" />
         <ErrorBox msg={err} />
         <button className="btn block" disabled={busy || !status.ownerEmailConfigured}>{busy ? "Creating…" : "Create owner account"}</button>
       </form>
