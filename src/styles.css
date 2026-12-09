@@ -282,3 +282,6 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .file-ready .btn:first-of-type { background: #d4a017; color: #111; border: 0; }
 .file-ready .btn:last-child { flex: 0 0 auto; }
 .file-ready a.btn { background: #fff; color: var(--navy); border: 0; }
+/* Payroll: quick actions under the name when the table is too wide to show the last column. */
+.pay-quick { display: none; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+@media (max-width: 1100px) { .pay-quick { display: flex; } }
