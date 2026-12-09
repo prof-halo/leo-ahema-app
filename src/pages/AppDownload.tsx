@@ -51,8 +51,13 @@ export default function AppDownload() {
         </ol>
       </div>
       <div className="card">
+        <h2 style={{ fontSize: 16 }}>iPhone and computers</h2>
+        <p style={{ margin: "0 0 6px" }}><b>iPhone:</b> open leo-ahema-ventures.pages.dev in <b>Safari</b>, tap the Share button, then <b>Add to Home Screen</b>. It opens like an app, with its own icon, and can show notifications.</p>
+        <p style={{ margin: 0 }}><b>Windows computer:</b> open leo-ahema-ventures.pages.dev in <b>Microsoft Edge</b> or <b>Chrome</b>, then click the install icon at the right of the address bar (or menu ⋯ &gt; Apps &gt; Install this site as an app). It gets a Start menu and desktop icon and opens in its own window. Updates arrive by themselves.</p>
+      </div>
+      <div className="card">
         <h2 style={{ fontSize: 16 }}>Do I need the app?</h2>
-        <p className="muted" style={{ margin: 0 }}>Everything works in the phone's browser at leo-ahema-ventures.pages.dev. The Android app adds automatic clock-in on the shop Wi-Fi and automatic clock-out when you leave the shop. Screens update on their own; you only download again when this page says there is a newer version. iPhones use the browser.</p>
+        <p className="muted" style={{ margin: 0 }}>Everything works in the phone's browser at leo-ahema-ventures.pages.dev. The Android app adds automatic clock-in on the shop Wi-Fi and automatic clock-out when you leave the shop. Screens update on their own; you only download again when this page says there is a newer version. iPhones and computers use the installable web app (see above); automatic Wi-Fi clock-in is Android-only.</p>
       </div>
     </div>
   );
