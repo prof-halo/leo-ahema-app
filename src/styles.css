@@ -211,3 +211,12 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .stock-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
 .stock-cols .card { margin: 0 0 12px; }
 @media (max-width: 760px) { .stock-cols { grid-template-columns: 1fr; } }
+.btn.wa { background: #1f9d55; }
+.btn.wa:hover { background: #188a49; }
+.receipt-box { border-top: 1px solid var(--line, #e3e8f0); margin-top: 12px; padding-top: 10px; text-align: left; }
+.pl-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #eef1f5; }
+.pl-item .nm { flex: 1; min-width: 0; }
+.pl-item .qty { display: flex; align-items: center; gap: 6px; }
+.pl-item .qty button { width: 34px; height: 34px; border-radius: 10px; border: 1px solid #d6dde8; background: #fff; font-size: 18px; font-weight: 700; cursor: pointer; }
+.pl-item .qty input { width: 58px; text-align: center; padding: 6px; }
+.pl-total { display: flex; justify-content: space-between; font-weight: 800; font-size: 18px; padding-top: 10px; }

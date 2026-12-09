@@ -16,8 +16,9 @@ export interface Transaction {
   business_id: string; business_name: string; type: TxnType; category_id: string | null; category_name: string; description: string | null;
   payment_method_id: string | null; payment_method_name: string | null; amount: number; txn_date: string;
   device_recorded_at: string | null; server_received_at: string; latitude: number | null; longitude: number | null; gps_accuracy_m: number | null;
-  status: "submitted" | "flagged" | "corrected" | "voided"; flags: string[]; review_note: string | null; version: number;
+  status: "submitted" | "flagged" | "corrected" | "voided" | "pending_approval"; flags: string[]; review_note: string | null; version: number;
   sync_status: "pending" | "synced" | "failed" | "skip"; source: string;
+  items?: { id: string; name: string; unit: string; qty: number; price: number; total: number }[] | null; customer_name?: string | null;
 }
 export interface Correction {
   id: string; transaction_id: string; requested_by: string; reason: string; proposed: Record<string, unknown>;
@@ -37,3 +38,9 @@ export interface AttendanceCorrection {
   status: "pending" | "approved" | "rejected"; review_note: string | null; created_at: string;
 }
 export interface Notice { id: string; kind: string; title: string; body: string | null; link: string | null; read_at: string | null; created_at: string }
+export interface PriceItem { id: string; business_id: string; category_id: string; name: string; unit: string; price: number; active: boolean; sort_order: number }
+export interface ExpenseRequest {
+  id: string; employee_id: string; employee_name: string | null; business_name: string; category_name: string; description: string | null;
+  payment_method_name: string; amount: number; device_recorded_at: string; flags: string[]; status: "pending" | "approved" | "rejected";
+  review_note: string | null; reviewed_at: string | null; created_at: string;
+}

@@ -4,7 +4,8 @@ import { useAuth } from "../../lib/auth";
 import { cedi, dateTime, FLAG_LABELS } from "../../lib/format";
 import { discard, flush, onQueueChange, pending, type PendingTxn } from "../../lib/queue";
 import { supabase } from "../../lib/supabase";
-import type { Correction, Transaction } from "../../lib/types";
+import type { Correction, ExpenseRequest, Transaction } from "../../lib/types";
+import { ReceiptActions, receiptFromTxn } from "../../lib/receipt";
 
 export default function MyTransactions() {
   const { profile } = useAuth();
@@ -15,8 +16,11 @@ export default function MyTransactions() {
   const [fix, setFix] = useState<Transaction | null>(null);
   const [reason, setReason] = useState(""); const [newAmount, setNewAmount] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
+  const [reqs, setReqs] = useState<ExpenseRequest[]>([]); const [rcpt, setRcpt] = useState<Transaction | null>(null);
 
   async function load() {
+    supabase.from("expense_requests").select("*").eq("employee_id", profile!.id).neq("status", "approved").order("created_at", { ascending: false }).limit(30)
+      .then(({ data }) => setReqs((data as ExpenseRequest[]) ?? []));
     const [t, c] = await Promise.all([
       supabase.from("transactions").select("*").eq("employee_id", profile!.id).order("server_received_at", { ascending: false }).limit(200),
       supabase.from("transaction_corrections").select("*").eq("requested_by", profile!.id).order("created_at", { ascending: false }),
@@ -55,6 +59,14 @@ export default function MyTransactions() {
             <button className="btn small secondary" onClick={() => flush()}>Try sending now</button>
           </div>
         ) : null}
+        {reqs.length ? (
+          <div className="card">
+            <h2>Expenses sent to the CEO</h2>
+            {reqs.map((q) => <div className="list-item" key={q.id}>
+              <div><b>{q.business_name}</b> · {q.category_name}<div className="muted">{dateTime(q.device_recorded_at)}{q.description ? ` · ${q.description}` : ""}</div>
+                <span className={"badge " + (q.status === "pending" ? "warn" : "bad")}>{q.status === "pending" ? "Waiting for approval" : "Not approved"}</span>{q.review_note ? <span className="muted"> {q.review_note}</span> : null}</div>
+              <div className="amt-out">−{cedi(q.amount)}</div></div>)}
+          </div>) : null}
         <div className="card">
           {rows.length === 0 ? <p className="muted">No transactions yet.</p> : rows.map((r) => {
             const c = corr.filter((x) => x.transaction_id === r.id);
@@ -71,7 +83,9 @@ export default function MyTransactions() {
                     {r.flags.filter((f) => f !== "no_location").map((f) => <span key={f} className="badge warn">{FLAG_LABELS[f] ?? f}</span>)}
                     {c.map((x) => <span key={x.id} className={"badge " + (x.status === "pending" ? "warn" : x.status === "approved" ? "ok" : "bad")}>Correction {x.status}</span>)}
                   </div>
-                  {r.status !== "voided" ? <button className="btn small secondary" style={{ marginTop: 6 }} onClick={() => setFix(r)}>Request correction</button> : null}
+                  {r.status !== "voided" ? <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+                    {r.type === "Income" ? <button className="btn small wa" onClick={() => setRcpt(r)}>Receipt</button> : null}
+                    <button className="btn small secondary" onClick={() => setFix(r)}>Request correction</button></div> : null}
                 </div>
                 <div className={r.type === "Income" ? "amt-in" : "amt-out"}>{r.type === "Expense" ? "−" : ""}{cedi(r.amount)}</div>
               </div>
@@ -79,6 +93,7 @@ export default function MyTransactions() {
           })}
         </div>
       </div>
+      {rcpt ? <Modal title={`Receipt ${rcpt.reference}`} onClose={() => setRcpt(null)}><p className="muted" style={{ margin: 0 }}>{rcpt.business_name} · {rcpt.category_name} · {cedi(rcpt.amount)}</p><ReceiptActions receipt={receiptFromTxn(rcpt)} /></Modal> : null}
       {fix ? (
         <Modal title="Request a correction" onClose={() => setFix(null)}>
           <p className="muted">{fix.reference} · {fix.business_name} · {fix.category_name} · {cedi(fix.amount)}</p>

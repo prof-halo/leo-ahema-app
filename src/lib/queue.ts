@@ -13,6 +13,7 @@ export interface PendingTxn {
   amount: number;
   device_recorded_at: string;
   latitude: number | null; longitude: number | null; gps_accuracy_m: number | null;
+  items?: { id: string; qty: number }[]; customer_name?: string;
   last_error?: string;
 }
 const KEY = "la_pending_txns_v1";
@@ -34,6 +35,7 @@ export async function send(t: PendingTxn): Promise<Transaction> {
     p_client_key: t.client_key, p_business_id: t.business_id, p_type: t.type, p_category_id: t.category_id,
     p_description: t.description, p_payment_method_id: t.payment_method_id, p_amount: t.amount,
     p_device_recorded_at: t.device_recorded_at, p_latitude: t.latitude, p_longitude: t.longitude, p_gps_accuracy_m: t.gps_accuracy_m,
+    ...(t.items?.length ? { p_items: t.items } : {}), ...(t.customer_name ? { p_customer_name: t.customer_name } : {}),
   });
   if (error) throw error;
   return data as Transaction;

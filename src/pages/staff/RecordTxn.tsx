@@ -1,11 +1,13 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ErrorBox, TopBar } from "../../components";
 import { cedi, newKey } from "../../lib/format";
 import { getFix } from "../../lib/location";
 import { enqueue, isNetworkError, send, type PendingTxn } from "../../lib/queue";
 import { useRefData } from "../../lib/useRef";
-import type { Transaction, TxnType } from "../../lib/types";
+import type { PriceItem, Transaction, TxnType } from "../../lib/types";
+import { ReceiptActions, receiptFromTxn } from "../../lib/receipt";
+import { supabase } from "../../lib/supabase";
 
 export default function RecordTxn() {
   const { type: t } = useParams();
@@ -20,7 +22,13 @@ export default function RecordTxn() {
   const [step, setStep] = useState<"form" | "confirm" | "done">("form");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ ref?: string; queued?: boolean } | null>(null);
+  const [result, setResult] = useState<{ ref?: string; queued?: boolean; txn?: Transaction } | null>(null);
+  const [prices, setPrices] = useState<PriceItem[]>([]); const [qty, setQty] = useState<Record<string, number>>({});
+  const [customer, setCustomer] = useState("");
+  useEffect(() => {
+    if (type !== "Income") return;
+    supabase.from("price_items").select("*").eq("active", true).order("sort_order").order("name").then(({ data }) => setPrices((data as PriceItem[]) ?? []));
+  }, [type]);
   // one key per form: double taps and retries can never create a second record
   const clientKey = useRef(newKey());
 
@@ -28,7 +36,15 @@ export default function RecordTxn() {
   const biz = businesses.find((b) => b.id === businessId);
   const cat = cats.find((c) => c.id === categoryId);
   const pm = methods.find((m) => m.id === methodId);
-  const amt = Number(amount);
+  const bizPrices = prices.filter((p) => p.business_id === businessId);
+  const lines = bizPrices.filter((p) => (qty[p.id] ?? 0) > 0).map((p) => ({ p, q: qty[p.id], total: Math.round(qty[p.id] * p.price * 100) / 100 }));
+  const fromList = lines.length > 0;
+  const listTotal = Math.round(lines.reduce((a, l) => a + l.total, 0) * 100) / 100;
+  const amt = fromList ? listTotal : Number(amount);
+  const setQ = (id: string, n: number) => setQty({ ...qty, [id]: Math.max(0, Math.round(n * 100) / 100) });
+  // The category follows the biggest line, so the books stay right without staff choosing it.
+  useEffect(() => { if (fromList) { const top = [...lines].sort((a, b) => b.total - a.total)[0]; if (top.p.category_id !== categoryId) setCategoryId(top.p.category_id); } }, [fromList, listTotal]); // eslint-disable-line react-hooks/exhaustive-deps
+  const autoDesc = lines.map((l) => `${l.q} x ${l.p.name}`).join(", ");
 
   function review(e: React.FormEvent) {
     e.preventDefault(); setErr(null);
@@ -45,15 +61,16 @@ export default function RecordTxn() {
     const fix = await getFix(6000);
     const item: PendingTxn = {
       client_key: clientKey.current, business_id: biz.id, business_name: biz.name, type,
-      category_id: cat.id, category_name: cat.name, description: description.trim(),
+      category_id: cat.id, category_name: cat.name, description: (description.trim() || autoDesc).slice(0, 200),
       payment_method_id: pm.id, payment_method_name: pm.name, amount: Math.round(amt * 100) / 100,
       device_recorded_at: new Date().toISOString(),
       latitude: fix?.latitude ?? null, longitude: fix?.longitude ?? null, gps_accuracy_m: fix?.accuracy ?? null,
+      ...(fromList ? { items: lines.map((l) => ({ id: l.p.id, qty: l.q })) } : {}), ...(customer.trim() ? { customer_name: customer.trim() } : {}),
     };
     localStorage.setItem("la_last_biz", biz.id); localStorage.setItem("la_last_pm", pm.id);
     try {
       const saved: Transaction = await send(item);
-      setResult({ ref: saved.reference }); setStep("done");
+      setResult({ ref: saved.reference, txn: saved }); setStep("done");
     } catch (e) {
       if (isNetworkError(e)) { enqueue(item); setResult({ queued: true }); setStep("done"); }
       else { setErr((e as Error).message); setStep("form"); }
@@ -62,7 +79,7 @@ export default function RecordTxn() {
 
   function another() {
     clientKey.current = newKey();
-    setCategoryId(""); setDescription(""); setAmount(""); setResult(null); setStep("form");
+    setCategoryId(""); setDescription(""); setAmount(""); setResult(null); setQty({}); setCustomer(""); setStep("form");
   }
 
   const color = type === "Income" ? "var(--income)" : "var(--expense)";
@@ -73,9 +90,12 @@ export default function RecordTxn() {
       <div className="page center">
         <div className="big-tick">✓</div>
         {result?.queued
-          ? <div className="alert warn">No internet. Saved on this phone and will send automatically when you are back online.</div>
-          : <div className="alert ok">{type} of {cedi(amt)} recorded for {biz?.name}.</div>}
+          ? <div className="alert warn">No internet. Saved on this phone and will send automatically when you are back online. You can send the receipt from My Transactions once it has gone.</div>
+          : result?.txn?.status === "pending_approval"
+            ? <div className="alert warn">This expense of {cedi(amt)} is above the limit, so it has been sent to the CEO for approval. It counts once approved. You'll get a notice either way.</div>
+            : <div className="alert ok">{type} of {cedi(amt)} recorded for {biz?.name}.</div>}
         {result?.ref ? <p>Reference <b>{result.ref}</b></p> : null}
+        {result?.txn && type === "Income" && result.txn.status !== "pending_approval" ? <div className="card" style={{ textAlign: "left" }}><h2 style={{ fontSize: 16, margin: 0 }}>Customer receipt</h2><ReceiptActions receipt={receiptFromTxn(result.txn)} /></div> : null}
         <button className="btn block" onClick={another}>Record another {type.toLowerCase()}</button>
         <Link className="btn block secondary" to="/">Done</Link>
       </div>
@@ -91,7 +111,9 @@ export default function RecordTxn() {
           <dl className="summary" style={{ margin: 0 }}>
             <dt>Business</dt><dd>{biz?.name}</dd>
             <dt>Category</dt><dd>{cat?.name}</dd>
-            {description.trim() ? <><dt>Description</dt><dd>{description.trim()}</dd></> : null}
+            {fromList ? <><dt>Items</dt><dd>{lines.map((l) => <div key={l.p.id}>{l.q} × {l.p.name} = {cedi(l.total)}</div>)}</dd></> : null}
+            {description.trim() || autoDesc ? <><dt>Description</dt><dd>{description.trim() || autoDesc}</dd></> : null}
+            {customer.trim() ? <><dt>Customer</dt><dd>{customer.trim()}</dd></> : null}
             <dt>Payment method</dt><dd>{pm?.name}</dd>
             <dt>Amount</dt><dd style={{ fontSize: 26, color }}>{cedi(amt)}</dd>
           </dl>
@@ -114,17 +136,30 @@ export default function RecordTxn() {
         <div className="chips">
           {businesses.map((b) => <button type="button" key={b.id} className={"chip" + (b.id === businessId ? " on" : "")} onClick={() => setBusinessId(b.id)}>{b.name}</button>)}
         </div>
+        {type === "Income" && bizPrices.length ? (
+          <div className="card" style={{ marginTop: 10 }}>
+            <h2 style={{ fontSize: 15, margin: "0 0 4px" }}>Pick from the price list</h2>
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>Tap + for each item. The total is worked out for you. For anything not on the list, leave these at 0 and type the amount below.</p>
+            {bizPrices.map((p) => <div key={p.id} className="pl-item"><div className="nm"><b>{p.name}</b><div className="muted" style={{ fontSize: 13 }}>{cedi(p.price)}{p.unit !== "each" ? ` per ${p.unit}` : " each"}</div></div>
+              <div className="qty"><button type="button" aria-label={`Less ${p.name}`} onClick={() => setQ(p.id, (qty[p.id] ?? 0) - 1)}>−</button>
+                <input type="number" inputMode="decimal" min="0" step="any" value={qty[p.id] ? String(qty[p.id]) : ""} placeholder="0" onChange={(e) => setQ(p.id, +e.target.value || 0)} aria-label={`How many ${p.name}`} />
+                <button type="button" aria-label={`More ${p.name}`} onClick={() => setQ(p.id, (qty[p.id] ?? 0) + 1)}>+</button></div></div>)}
+            {fromList ? <div className="pl-total"><span>Total</span><span>{cedi(listTotal)}</span></div> : null}
+          </div>) : null}
         <label htmlFor="cat">Category</label>
-        <select id="cat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} required>
+        <select id="cat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} required disabled={fromList}>
           <option value="">Choose…</option>
           {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
         <label htmlFor="amt">Amount (GH₵)</label>
-        <input id="amt" className="amount" inputMode="decimal" type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" required />
+        {fromList ? <input id="amt" className="amount" value={listTotal.toFixed(2)} readOnly aria-readonly="true" />
+          : <input id="amt" className="amount" inputMode="decimal" type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" required />}
         <label>Payment method</label>
         <div className="chips">
           {methods.map((m) => <button type="button" key={m.id} className={"chip" + (m.id === methodId ? " on" : "")} onClick={() => setMethodId(m.id)}>{m.name}</button>)}
         </div>
+        {type === "Income" ? <><label htmlFor="cust">Customer name (optional, for the receipt)</label>
+          <input id="cust" value={customer} onChange={(e) => setCustomer(e.target.value)} maxLength={80} /></> : null}
         <label htmlFor="desc">Description (optional)</label>
         <input id="desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} placeholder="e.g. sales for the day" />
         <ErrorBox msg={err} />

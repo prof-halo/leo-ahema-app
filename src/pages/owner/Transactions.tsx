@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { ReceiptActions, receiptFromTxn } from "../../lib/receipt";
 import { useSearchParams } from "react-router-dom";
 import { ErrorBox, Modal } from "../../components";
 import { cedi, dateOnly, dateTime, FLAG_LABELS } from "../../lib/format";
@@ -12,7 +13,7 @@ export default function Transactions() {
   const [staff, setStaff] = useState<Profile[]>([]);
   const [rows, setRows] = useState<Transaction[]>([]);
   const [err, setErr] = useState<string | null>(null);
-  const [edit, setEdit] = useState<Transaction | null>(null);
+  const [edit, setEdit] = useState<Transaction | null>(null); const [rcpt, setRcpt] = useState<Transaction | null>(null);
   const f = Object.fromEntries(params.entries());
   const set = (k: string, v: string) => { const p = new URLSearchParams(params); if (v) p.set(k, v); else p.delete(k); setParams(p, { replace: true }); };
 
@@ -64,11 +65,12 @@ export default function Transactions() {
               <td><span className={"badge " + (r.status === "flagged" ? "warn" : r.status === "voided" ? "bad" : r.status === "corrected" ? "teal" : "ok")}>{r.status}</span>
                 {r.flags.map((x) => <div key={x}><span className="badge">{FLAG_LABELS[x] ?? x}</span></div>)}{r.version > 1 ? <div className="muted">v{r.version}</div> : null}</td>
               <td><span className={"badge " + (r.sync_status === "synced" ? "ok" : r.sync_status === "failed" ? "bad" : "")}>{r.sync_status}</span></td>
-              <td><button className="btn small secondary" onClick={() => setEdit(r)}>Review</button></td>
+              <td style={{ whiteSpace: "nowrap" }}><button className="btn small secondary" onClick={() => setEdit(r)}>Review</button>{r.type === "Income" && r.status !== "voided" ? <> <button className="btn small wa" onClick={() => setRcpt(r)}>Receipt</button></> : null}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      {rcpt ? <Modal title={`Receipt ${rcpt.reference}`} onClose={() => setRcpt(null)}><p className="muted" style={{ margin: 0 }}>{rcpt.business_name} · {rcpt.category_name} · {cedi(rcpt.amount)}</p><ReceiptActions receipt={receiptFromTxn(rcpt)} /></Modal> : null}
       {edit ? <ReviewModal t={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); void load(); }} lists={{ businesses, categories, methods }} /> : null}
     </div>
   );
