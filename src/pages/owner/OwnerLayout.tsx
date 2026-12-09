@@ -1,3 +1,4 @@
+import OwnerStock from "./Stock";
 import CashUps from "./CashUps";
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
@@ -32,6 +33,7 @@ const P: Record<string, string> = {
   audit: "M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
   out: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
   menu: "M3 6h18M3 12h18M3 18h18",
+  box: "M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8",
   cash: "M2 6h20v12H2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 12h.01M18 12h.01",
 };
 export const Ico = ({ d, size = 18 }: { d: string; size?: number }) => (
@@ -71,6 +73,7 @@ export default function OwnerLayout() {
           <Item to="/owner/transactions" icon="list">Transactions</Item>
           <Item to="/owner/cash-ups" icon="cash">Cash-ups</Item>
           <Item to="/owner/corrections" icon="fix">Corrections</Item>
+          <Item to="/owner/stock" icon="box">Stock</Item>
           <div className="sec">Staff</div>
           <Item to="/owner/attendance" icon="clock">Attendance</Item>
           <Item to="/owner/payroll" icon="pay">Payroll &amp; salaries</Item>
@@ -97,6 +100,7 @@ export default function OwnerLayout() {
           <Route path="record" element={<RecordEntry />} />
           <Route path="transactions" element={<Transactions />} />
           <Route path="cash-ups" element={<CashUps />} />
+          <Route path="stock" element={<OwnerStock />} />
           <Route path="corrections" element={<Corrections />} />
           <Route path="employees" element={<Employees />} />
           <Route path="businesses" element={<Businesses />} />
