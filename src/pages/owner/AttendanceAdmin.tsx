@@ -76,7 +76,7 @@ export default function AttendanceAdmin() {
             <tr key={r.id}>
               <td>{dateOnly(localDate(r.clock_in_device_at))}</td><td>{r.employee_name}<div className="muted">{r.employee_code}</div></td><td>{r.business_name}</td>
               <td>{timeOnly(r.clock_in_device_at)}{r.clock_in_verified ? <div><span className="badge ok">verified</span></div> : null}</td>
-              <td>{timeOnly(r.clock_out_device_at)}{r.clock_out_method ? <div className="muted">{r.clock_out_method === "auto_geofence" ? "automatic" : r.clock_out_method}</div> : null}
+              <td>{timeOnly(r.clock_out_device_at)}{r.clock_out_method ? <div className="muted">{r.clock_out_method === "auto_geofence" ? "automatic" : r.clock_out_method === "auto_nightly" ? "11 pm auto" : r.clock_out_method}</div> : null}
                 {r.pending_exit_at ? <div><span className="badge warn">left {timeOnly(r.pending_exit_at)}</span></div> : null}</td>
               <td className="num">{hoursBetween(r.clock_in_device_at, r.clock_out_device_at)}</td>
               <td><span className={"badge " + STATUS[r.status][1]}>{STATUS[r.status][0]}</span></td>

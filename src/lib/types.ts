@@ -28,7 +28,7 @@ export interface AttendanceSession {
   clock_in_device_at: string; clock_in_server_at: string; clock_in_lat: number | null; clock_in_lng: number | null; clock_in_accuracy_m: number | null;
   clock_in_distance_m: number | null; clock_in_verified: boolean;
   clock_out_device_at: string | null; clock_out_server_at: string | null; clock_out_lat: number | null; clock_out_lng: number | null;
-  clock_out_method: "manual" | "auto_geofence" | "owner" | null; status: "open" | "closed" | "auto_closed" | "corrected";
+  clock_out_method: "manual" | "auto_geofence" | "auto_nightly" | "owner" | null; status: "open" | "closed" | "auto_closed" | "corrected";
   pending_exit_at: string | null; auto_clockout_due_at: string | null; geofence_active: boolean; flags: string[];
   correction_reason: string | null; owner_note: string | null;
 }

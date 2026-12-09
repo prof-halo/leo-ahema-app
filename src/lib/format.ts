@@ -16,6 +16,7 @@ export const FLAG_LABELS: Record<string, string> = {
   early_departure: "Early departure",
   clock_out_no_location: "Clock-out without location",
   auto_clock_out: "Auto clock-out",
+  nightly_clock_out: "Clocked out at 11 pm",
 };
 export const hoursBetween = (a: string, b: string | null) => {
   const ms = (b ? new Date(b).getTime() : Date.now()) - new Date(a).getTime();
