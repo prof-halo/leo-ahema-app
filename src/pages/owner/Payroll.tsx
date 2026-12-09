@@ -17,6 +17,7 @@ export default function Payroll() {
   const [rows, setRows] = useState<Pay[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<Pay | null>(null);
+  const [bonusFor, setBonusFor] = useState<Pay | null>(null);
   const [editPay, setEditPay] = useState<Pay | null>(null);
   const [rules, setRules] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -97,7 +98,7 @@ export default function Payroll() {
                   <td className="num" style={{ fontWeight: 800 }}>{cedi(r.net_pay)}</td>
                   <td className="num">{(() => { const st = paidStatus(r, paid, paidThrough); return <>{cedi(st.paid)}<div>{r.payment_status && !(st.label.startsWith("Paid (before")) ? <PayStatusBadge p={r} /> : <span className={"badge " + st.cls}>{st.label}</span>}</div></>; })()}</td>
                   <td><ApprovalBadge p={r} month={month} /></td>
-                  <td><div className="acts">{r.payments ? <button className="btn small" disabled={!+r.net_pay} onClick={() => setPayFor(r)}>Pay</button> : <Link className="btn small" to={`/owner/record?employee=${r.employee_id}&month=${month}`}>Pay</Link>} <button className="btn small secondary" onClick={() => setOpen(r)}>Details</button> <button className="btn small secondary" onClick={() => setHist(r)}>History</button> <button className="btn small secondary" onClick={() => setEditPay(r)}>Salary</button> <button className="btn small secondary" disabled={!+r.salary || busy} title={+r.salary ? "Download payslip" : "Set a salary first"} onClick={() => pdf(() => downloadPayslip(r, month))}>Payslip</button></div></td>
+                  <td><div className="acts">{r.payments ? <button className="btn small" disabled={!+r.net_pay} onClick={() => setPayFor(r)}>Pay</button> : <Link className="btn small" to={`/owner/record?employee=${r.employee_id}&month=${month}`}>Pay</Link>} <button className="btn small secondary" onClick={() => setBonusFor(r)}>Bonus</button> <button className="btn small secondary" onClick={() => setOpen(r)}>Details</button> <button className="btn small secondary" onClick={() => setHist(r)}>History</button> <button className="btn small secondary" onClick={() => setEditPay(r)}>Salary</button> <button className="btn small secondary" disabled={!+r.salary || busy} title={+r.salary ? "Download payslip" : "Set a salary first"} onClick={() => pdf(() => downloadPayslip(r, month))}>Payslip</button></div></td>
                 </tr>))}
               {shown!.length > 1 ? <tr><td><b>Total</b></td><td className="num"><b>{cedi(total("earned_salary"))}</b></td><td className="num"><b>+ {cedi(shown!.reduce((a, r) => a + grossOf(r) - +(r.earned_salary ?? r.salary), 0))}</b></td><td></td><td className="num"><b>− {cedi(total("total_deductions"))}</b></td><td className="num"><b>{cedi(shown!.reduce((a, r) => a + (r.pc?.gathered ?? 0), 0))}</b></td><td className="num"><b>{cedi(total("net_pay"))}</b></td><td className="num"><b>{cedi(paid.filter((x) => confirmed(x) && shown!.some((r) => r.employee_id === x.employee_id)).reduce((a, x) => a + +x.amount, 0))}</b></td><td></td><td></td></tr> : null}
             </tbody>
@@ -106,15 +107,19 @@ export default function Payroll() {
       )}
       {open ? <Modal title={`${open.name}: ${monthLabel(month)}`} onClose={() => setOpen(null)}>
         <AttendanceReview pay={open} month={month} onDone={load} />
+        {open.run?.status === "approved" ? <p className="muted">This month is approved, so adjustments are locked. Reopen it under Payroll approval below to change anything.</p> : <>
+          <AddAdjustment pay={open} month={month} onDone={load} />
+          <CancelSalary pay={open} month={month} onDone={load} />
+        </>}
         <PaySlip p={open} />
         {open.payments ? <PaymentsBox p={open} onDone={load} /> : <PaidList items={paid.filter((x) => x.employee_id === open.employee_id)} />}
         {open.payments ? <button className="btn small" style={{ marginTop: 6 }} disabled={!+open.net_pay} onClick={() => setPayFor(open)}>Record a payment…</button> : null}
         {open.payments ? <ApprovalBox p={open} month={month} onDone={load} /> : null}
-        {open.run?.status === "approved" ? <p className="muted">This month is approved, so adjustments are locked. Reopen it above to change anything.</p> : <>
-          <AddAdjustment pay={open} month={month} onDone={load} />
-          <CancelSalary pay={open} month={month} onDone={load} />
-        </>}
         <AuditTrail employeeId={open.employee_id} />
+      </Modal> : null}
+      {bonusFor ? <Modal title={`Bonus for ${bonusFor.name}: ${monthLabel(month)}`} onClose={() => setBonusFor(null)}>
+        {bonusFor.run?.status === "approved" ? <p className="muted">{monthLabel(month)} is approved, so it is locked. Open Details and reopen the payroll first, or pick the current month.</p>
+          : <AddAdjustment pay={bonusFor} month={month} initial="bonus" onDone={() => { setBonusFor(null); void load(); }} />}
       </Modal> : null}
       {payFor ? <RecordPayment p={payFor} month={month} onClose={() => setPayFor(null)} onDone={() => { setPayFor(null); void load(); }} /> : null}
       {hist ? <PayrollHistory employeeId={hist.employee_id} name={hist.name} onClose={() => setHist(null)} /> : null}
@@ -187,8 +192,8 @@ function CancelSalary({ pay, month, onDone }: { pay: Pay; month: string; onDone:
   );
 }
 
-function AddAdjustment({ pay, month, onDone }: { pay: Pay; month: string; onDone: () => void }) {
-  const [kind, setKind] = useState<PayAdj["kind"]>("excused_day");
+function AddAdjustment({ pay, month, onDone, initial = "excused_day" }: { pay: Pay; month: string; onDone: () => void; initial?: PayAdj["kind"] }) {
+  const [kind, setKind] = useState<PayAdj["kind"]>(initial);
   const [amount, setAmount] = useState(""); const [date, setDate] = useState(""); const [note, setNote] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const absentDays = pay.days.filter((d) => d.status === "absent" || d.status === "late");
