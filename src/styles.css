@@ -314,3 +314,11 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
   .pay-total { display: grid; grid-template-columns: 1fr 1fr; }
   .pay-total > b { grid-column: 1 / -1; }
 }
+/* Owners & shareholders */
+.owner-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.owner-row { border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.owner-row .or-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.or-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px 14px; }
+.or-grid > div { display: flex; flex-direction: column; gap: 2px; }
+.or-grid small { color: var(--muted, #667); font-size: 12px; }
+.or-grid b { font-size: 16px; }

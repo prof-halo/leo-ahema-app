@@ -85,6 +85,38 @@ Deno.serve(async (req) => {
       return json({ ok: true, id: data.user.id });
     }
 
+    // Shareholder login (read-only, one business). No staff profile is created, so staff screens stay closed to it.
+    if (action === "create_shareholder_login") {
+      const ownerId = String(body.owner_id ?? "");
+      const code = String(body.login_code ?? "").trim().toUpperCase();
+      if (!codeRe.test(code)) throw new Error("Login ID must be 2-20 letters/numbers.");
+      const password = checkPassword(body.password);
+      const { data: o, error: oErr } = await admin.from("business_owners").select("id, user_id, is_ceo, full_name").eq("id", ownerId).maybeSingle();
+      if (oErr || !o) throw new Error("Owner not found.");
+      if (o.is_ceo) throw new Error("The CEO already signs in with the CEO account.");
+      if (o.user_id) throw new Error("This shareholder already has a login. Use Reset password instead.");
+      const { count } = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("employee_code", code);
+      if ((count ?? 0) > 0) throw new Error("That ID is already used by an employee.");
+      const email = `${code.toLowerCase()}@${domain}`;
+      const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { login_code: code, shareholder: true } });
+      if (error) throw new Error(error.message.includes("already") ? "That login ID is already taken." : error.message);
+      const { error: uErr } = await admin.from("business_owners").update({ user_id: data.user.id, login_code: code, active: true }).eq("id", ownerId);
+      if (uErr) { await admin.auth.admin.deleteUser(data.user.id); throw uErr; }
+      return json({ ok: true, id: data.user.id });
+    }
+
+    if (action === "set_shareholder_active") {
+      const ownerId = String(body.owner_id ?? "");
+      const active = !!body.active;
+      const { data: o } = await admin.from("business_owners").select("user_id, is_ceo").eq("id", ownerId).maybeSingle();
+      if (!o?.user_id || o.is_ceo) throw new Error("This shareholder has no login.");
+      const { error } = await admin.from("business_owners").update({ active }).eq("id", ownerId);
+      if (error) throw error;
+      const { error: bErr } = await admin.auth.admin.updateUserById(o.user_id, { ban_duration: active ? "none" : "876000h" });
+      if (bErr) throw bErr;
+      return json({ ok: true });
+    }
+
     if (action === "reset_password") {
       const id = String(body.user_id ?? "");
       const password = checkPassword(body.password);

@@ -10,6 +10,7 @@ import AppDownload from "../AppDownload";
 import WifiSubscribers from "./WifiSubscribers";
 import OwnerStock from "./Stock";
 import CashUps from "./CashUps";
+import Owners from "./Owners";
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Bell } from "../../components";
@@ -99,6 +100,7 @@ export default function OwnerLayout() {
           <Item to="/owner/wifi" icon="wifi">Wifi subscribers</Item>
           <Item to="/owner/debts" icon="debt">Debtors &amp; creditors</Item>
           <Item to="/owner/projects" icon="proj">Project work</Item>
+          <Item to="/owner/owners" icon="users">Owners &amp; capital</Item>
           <div className="sec">Staff</div>
           <Item to="/owner/performance" icon="perf">Staff performance</Item>
           <Item to="/owner/attendance" icon="clock">Attendance</Item>
@@ -134,6 +136,7 @@ export default function OwnerLayout() {
           <Route path="cash-ups" element={<CashUps />} />
           <Route path="wifi" element={<WifiSubscribers />} />
           <Route path="debts" element={<Debts />} />
+          <Route path="owners" element={<Owners />} />
           <Route path="leave" element={<LeaveRequests />} />
           <Route path="backups" element={<ReportsBackups />} />
           <Route path="prices" element={<PriceList />} />

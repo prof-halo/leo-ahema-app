@@ -3,20 +3,31 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import type { Profile } from "./types";
 
-interface AuthState { session: Session | null; profile: Profile | null; loading: boolean; error: string | null; refresh: () => Promise<void> }
-const Ctx = createContext<AuthState>({ session: null, profile: null, loading: true, error: null, refresh: async () => {} });
+/** A business shareholder's login (read-only, one business, no staff profile). */
+export interface Shareholder { id: string; business_id: string; full_name: string; login_code: string | null; business_name?: string }
+interface AuthState { session: Session | null; profile: Profile | null; shareholder: Shareholder | null; loading: boolean; error: string | null; refresh: () => Promise<void> }
+const Ctx = createContext<AuthState>({ session: null, profile: null, shareholder: null, loading: true, error: null, refresh: async () => {} });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [shareholder, setShareholder] = useState<Shareholder | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   async function load(s: Session | null) {
     setSession(s); setError(null);
-    if (!s) { setProfile(null); setLoading(false); return; }
+    if (!s) { setProfile(null); setShareholder(null); setLoading(false); return; }
     const { data, error } = await supabase.from("profiles").select("*").eq("id", s.user.id).maybeSingle();
+    let sh: Shareholder | null = null;
+    if (!error && !data) {
+      const r = await supabase.from("business_owners").select("id, business_id, full_name, login_code, active, businesses(name)").eq("user_id", s.user.id).maybeSingle();
+      const row = r.data as (Shareholder & { active: boolean; businesses?: { name: string } | null }) | null;
+      if (row?.active) sh = { id: row.id, business_id: row.business_id, full_name: row.full_name, login_code: row.login_code, business_name: row.businesses?.name };
+    }
+    setShareholder(sh);
     if (error) setError(error.message);
+    else if (!data && sh) { /* shareholder login */ }
     else if (!data) setError("This login has no staff profile. Ask the owner to set up your account.");
     else if (!data.active) setError("Your account has been deactivated. Please contact the owner.");
     setProfile(data && data.active ? (data as Profile) : null);
@@ -29,7 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  return <Ctx.Provider value={{ session, profile, loading, error, refresh: async () => load((await supabase.auth.getSession()).data.session) }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ session, profile, shareholder, loading, error, refresh: async () => load((await supabase.auth.getSession()).data.session) }}>{children}</Ctx.Provider>;
 }
 export const useAuth = () => useContext(Ctx);
 export const signOut = async () => { try { const g = await import("./geofence"); await g.disableWifiClockIn(); } catch { /* ignore */ } localStorage.removeItem("la_last_activity"); return supabase.auth.signOut(); };

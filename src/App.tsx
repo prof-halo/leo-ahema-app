@@ -21,14 +21,17 @@ import OwnerLayout from "./pages/owner/OwnerLayout";
 import LocationGate from "./LocationGate";
 import StaffLayout from "./pages/staff/StaffLayout";
 import { MfaGate } from "./lib/mfa";
+import ShareholderApp from "./pages/shareholder/ShareholderApp";
 
 export default function App() {
   return <><UpdateBanner /><IdleWarning /><AppMain /></>;
 }
 
 function AppMain() {
-  const { session, profile, loading, error } = useAuth();
+  const { session, profile, shareholder, loading, error } = useAuth();
   if (loading) return <div className="page center muted" style={{ paddingTop: 80 }}>Loading…</div>;
+
+  if (session && !profile && shareholder) return <ShareholderApp />;
 
   if (!session || !profile) {
     return (
