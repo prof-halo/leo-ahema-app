@@ -220,3 +220,10 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .pl-item .qty button { width: 34px; height: 34px; border-radius: 10px; border: 1px solid #d6dde8; background: #fff; font-size: 18px; font-weight: 700; cursor: pointer; }
 .pl-item .qty input { width: 58px; text-align: center; padding: 6px; }
 .pl-total { display: flex; justify-content: space-between; font-weight: 800; font-size: 18px; padding-top: 10px; }
+.perf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+.perf-grid .card { margin: 0; }
+.perf-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 12px; margin: 12px 0 0; }
+.perf-stats dt { font-size: 11.5px; color: var(--muted, #64748b); }
+.perf-stats dd { margin: 2px 0 0; font-weight: 700; font-size: 16px; }
+.perf-stats dd small { font-weight: 500; font-size: 12px; color: var(--muted, #64748b); }
+.perf-stats dd.warn { color: #b26a00; } .perf-stats dd.bad { color: #b3261e; }
