@@ -12,6 +12,7 @@ export default defineConfig({
     { name: "build-id", generateBundle() { this.emitFile({ type: "asset", fileName: "build.json", source: JSON.stringify({ id: BUILD_ID }) }); } },
     VitePWA({
       registerType: "autoUpdate",
+      injectRegister: null, // registered in src/main.tsx, but not inside the Windows app
       includeAssets: ["icon.svg"],
       manifest: {
         name: "Leo-Ahema Ventures",

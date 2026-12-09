@@ -7,7 +7,9 @@ export const BUILD_ID: string = import.meta.env.VITE_BUILD_ID ?? "dev";
 export async function refreshApp() {
   try {
     const regs = (await navigator.serviceWorker?.getRegistrations?.()) ?? [];
-    await Promise.all(regs.map((r) => r.update().catch(() => undefined)));
+    const desktop = /LeoAhemaDesktop|Electron\//.test(navigator.userAgent);
+    // Windows app: drop the service worker entirely; elsewhere just fetch the newest one.
+    await Promise.all(regs.map((r) => (desktop ? r.unregister() : r.update()).catch(() => undefined)));
     if (typeof caches !== "undefined") for (const k of await caches.keys()) await caches.delete(k);
   } catch { /* reload anyway */ }
   location.reload();
