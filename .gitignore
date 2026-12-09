@@ -3,3 +3,5 @@ dist
 .env
 *.tsbuildinfo
 public/downloads/
+desktop/node_modules
+desktop/out

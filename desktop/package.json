@@ -1,0 +1,31 @@
+{
+  "name": "leo-ahema-desktop",
+  "productName": "Leo-Ahema Ventures",
+  "version": "1.0.0",
+  "description": "Leo-Ahema Ventures business app for Windows",
+  "author": "Leo-Ahema Ventures",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.6.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "app.leoahema.desktop",
+    "productName": "Leo-Ahema Ventures",
+    "files": ["main.js", "icon.png"],
+    "directories": { "output": "out" },
+    "win": { "target": "nsis", "icon": "icon.png" },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Leo-Ahema Ventures",
+      "artifactName": "Leo-Ahema-Ventures-Setup.exe"
+    }
+  }
+}
