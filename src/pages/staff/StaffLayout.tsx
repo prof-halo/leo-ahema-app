@@ -50,6 +50,7 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
             <Item to="/projects" icon="proj">My projects &amp; commission</Item>
             <Item to="/leave" icon="leave">Leave &amp; excuses</Item>
             <Item to="/notifications" icon="bell">Notifications</Item>
+            <Item to="/app" icon="dl">App &amp; updates</Item>
           </nav>
           <div className="sb-foot">
             <div className="me">

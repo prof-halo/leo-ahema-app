@@ -22,7 +22,7 @@ export function AppUpdateBanner() {
   if (!newer) return null;
   return (
     <div className="alert warn" style={{ margin: "8px 12px" }}>
-      <b>App update available</b> (version {newer.versionName}). <a href={newer.url} download>Download and install it</a>. If the phone says "App not installed", uninstall the old Leo-Ahema app first, then install.
+      <b>App update available</b> (version {newer.versionName}). <a href="/app">Update now</a>. If the phone says "App not installed", uninstall the old Leo-Ahema app first, then install.
     </div>
   );
 }

@@ -6,6 +6,7 @@ import Approvals from "./Approvals";
 import Performance from "./Performance";
 import Security from "./Security";
 import Projects from "./Projects";
+import AppDownload from "../AppDownload";
 import WifiSubscribers from "./WifiSubscribers";
 import OwnerStock from "./Stock";
 import CashUps from "./CashUps";
@@ -47,6 +48,7 @@ const P: Record<string, string> = {
   debt: "M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6",
   leave: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
   cloud: "M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9zM12 12v6M9 15l3 3 3-3",
+  dl: "M12 3v12M7 10l5 5 5-5M5 21h14",
   proj: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5",
   lock: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4",
   perf: "M3 3v18h18M7 15l4-4 3 3 6-6",
@@ -111,6 +113,7 @@ export default function OwnerLayout() {
           <Item to="/owner/backups" icon="cloud">Reports &amp; backups</Item>
           <Item to="/owner/audit" icon="audit">Audit trail</Item>
           <Item to="/owner/security" icon="lock">Account security</Item>
+          <Item to="/owner/app" icon="dl">App &amp; updates</Item>
         </nav>
         <div className="sb-foot">
           <PushToggle compact text="Get a pop-up on this device for staff clock-ins and other alerts." />
@@ -136,6 +139,7 @@ export default function OwnerLayout() {
           <Route path="performance" element={<Performance />} />
           <Route path="security" element={<Security />} />
           <Route path="projects" element={<Projects />} />
+          <Route path="app" element={<AppDownload />} />
           <Route path="stock" element={<OwnerStock />} />
           <Route path="corrections" element={<Corrections />} />
           <Route path="employees" element={<Employees />} />
