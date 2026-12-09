@@ -1,6 +1,6 @@
 // Windows app for Leo-Ahema Ventures. It opens the live website in its own window,
 // so every screen update arrives automatically; reinstall only for a new installer version.
-const { app, BrowserWindow, shell, Menu, Tray, ipcMain, nativeImage } = require("electron");
+const { app, BrowserWindow, shell, Menu, Tray, ipcMain, nativeImage, session } = require("electron");
 const path = require("path");
 
 const HOME = "https://leo-ahema-ventures.pages.dev/";
@@ -69,7 +69,9 @@ function createTray() {
 ipcMain.on("focus-window", show);
 app.on("second-instance", show);
 app.on("before-quit", () => { quitting = true; });
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  // Always load the newest screens: drop the website's offline copy (service worker + cache) on every start.
+  try { await session.defaultSession.clearStorageData({ storages: ["serviceworkers", "cachestorage"] }); } catch {}
   // First run: start with Windows (minimised to the tray) so notifications arrive; can be turned off in the tray menu.
   const fs = require("fs"); const flag = path.join(app.getPath("userData"), "first-run-done");
   if (!fs.existsSync(flag)) { app.setLoginItemSettings({ openAtLogin: true, args: ["--hidden"] }); try { fs.writeFileSync(flag, "1"); } catch {} }
