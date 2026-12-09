@@ -15,6 +15,7 @@ import MyPay from "./pages/staff/MyPay";
 import Notifications from "./pages/Notifications";
 import OwnerLayout from "./pages/owner/OwnerLayout";
 import LocationGate from "./LocationGate";
+import StaffLayout from "./pages/staff/StaffLayout";
 
 export default function App() {
   const { session, profile, loading, error } = useAuth();
@@ -41,7 +42,7 @@ export default function App() {
   }
 
   return (
-    <>
+    <StaffLayout>
     <LocationGate />
     <Routes>
       <Route path="/" element={<StaffHome />} />
@@ -57,6 +58,6 @@ export default function App() {
       <Route path="/privacy" element={<Privacy />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
-    </>
+    </StaffLayout>
   );
 }

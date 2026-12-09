@@ -208,3 +208,6 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .tbar { position: relative; height: 10px; background: #e9edf3; border-radius: 6px; margin: 6px 0 3px; overflow: visible; }
 .tbar .fill { height: 100%; border-radius: 6px; transition: width .4s; }
 .tbar .pace { position: absolute; top: -3px; width: 2px; height: 16px; background: var(--navy); border-radius: 1px; }
+.stock-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.stock-cols .card { margin: 0 0 12px; }
+@media (max-width: 760px) { .stock-cols { grid-template-columns: 1fr; } }

@@ -1,10 +1,14 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "./lib/supabase";
 import { Link } from "react-router-dom";
 import { useAuth, signOut } from "./lib/auth";
 
+/** True inside a layout that already has the left menu, so the old phone top bar is not drawn. */
+export const ShellContext = createContext(false);
 export function TopBar({ back }: { back?: string }) {
   const { profile } = useAuth();
+  const inShell = useContext(ShellContext);
+  if (inShell) return null;
   return (
     <div className="topbar">
       {back ? <Link to={back} style={{ color: "#fff", textDecoration: "none", fontSize: 20 }} aria-label="Back">←</Link> : null}

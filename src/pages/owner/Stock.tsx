@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ErrorBox, Modal } from "../../components";
 import { cedi, dateOnly } from "../../lib/format";
 import { monthLabel, monthStart } from "../../lib/payroll";
-import { isLow, KIND_LABEL, num, type StockItem, type StockMove } from "../../lib/stock";
+import { isLow, KIND_LABEL, num, useLiveRefresh, type StockItem, type StockMove } from "../../lib/stock";
 import { supabase } from "../../lib/supabase";
 import { useRefData } from "../../lib/useRef";
 import StockForm from "../StockForm";
@@ -15,12 +15,13 @@ export default function OwnerStock() {
   const [err, setErr] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const [edit, setEdit] = useState<Partial<StockItem> | null>(null); const [rec, setRec] = useState(false);
   const month = monthStart();
-  const load = () => {
+  const load = useCallback(() => {
     supabase.from("stock_levels").select("*").order("business_name").order("sort_order").then(({ data, error }) => (error ? setErr(error.message) : setItems(data as StockItem[])));
     supabase.from("stock_movements").select("*, stock_items(name, unit, business_id)").order("created_at", { ascending: false }).limit(300)
       .then(({ data }) => setMoves((data as typeof moves) ?? []));
-  };
-  useEffect(() => { load(); }, []);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load);
   const live = items.filter((i) => i.active);
   const value = live.reduce((a, i) => a + Math.max(0, +i.level) * +i.unit_cost, 0);
   const used = moves.filter((m) => m.moved_on >= month && ["used", "sold", "damaged"].includes(m.kind));
