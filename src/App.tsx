@@ -1,4 +1,5 @@
 import StaffLeave from "./pages/staff/Leave";
+import MyProjects from "./pages/staff/MyProjects";
 import StaffWifi from "./pages/staff/Wifi";
 import StaffStock from "./pages/staff/Stock";
 import CashUpPage from "./pages/staff/CashUp";
@@ -55,6 +56,7 @@ export default function App() {
       <Route path="/stock" element={<StaffStock />} />
       <Route path="/wifi" element={<StaffWifi />} />
       <Route path="/leave" element={<StaffLeave />} />
+      <Route path="/projects" element={<MyProjects />} />
       <Route path="/notifications" element={<Notifications />} />
       <Route path="/privacy" element={<Privacy />} />
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -46,6 +46,7 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
             <div className="sec">Me</div>
             <Item to="/attendance" icon="clock">Clock in / out</Item>
             <Item to="/my-pay" icon="pay">My pay</Item>
+            <Item to="/projects" icon="proj">My projects &amp; commission</Item>
             <Item to="/leave" icon="leave">Leave &amp; excuses</Item>
             <Item to="/notifications" icon="bell">Notifications</Item>
           </nav>

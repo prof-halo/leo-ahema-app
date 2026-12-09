@@ -32,6 +32,7 @@ export default function StaffHome() {
           <Link className="action plain" to="/attendance"><span className="ico">📅</span>My Attendance History</Link>
           <Link className="action plain" to="/cash-up"><span className="ico">🧮</span>Cash-up</Link>
           <Link className="action plain" to="/my-pay"><span className="ico">₵</span>My Pay This Month</Link>
+          <Link className="action plain" to="/projects"><span className="ico">📚</span>My Projects &amp; Commission</Link>
           <Link className="action plain" to="/stock"><span className="ico">📦</span>Stock</Link>
           <Link className="action plain" to="/wifi"><span className="ico">📶</span>Wifi Customers</Link>
           <Link className="action plain" to="/leave"><span className="ico">🗓</span>Leave &amp; Excuses</Link>
