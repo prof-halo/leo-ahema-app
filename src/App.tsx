@@ -5,7 +5,7 @@ import StaffWifi from "./pages/staff/Wifi";
 import StaffStock from "./pages/staff/Stock";
 import CashUpPage from "./pages/staff/CashUp";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { useAuth, signOut } from "./lib/auth";
+import { useAuth, signOut, useIdleLogout } from "./lib/auth";
 import Login from "./pages/Login";
 import OwnerSetup from "./pages/OwnerSetup";
 import Privacy from "./pages/Privacy";
@@ -22,6 +22,7 @@ import { MfaGate } from "./lib/mfa";
 
 export default function App() {
   const { session, profile, loading, error } = useAuth();
+  useIdleLogout(!!session);
   if (loading) return <div className="page center muted" style={{ paddingTop: 80 }}>Loading…</div>;
 
   if (!session || !profile) {

@@ -17,6 +17,7 @@ export default function Login({ notice, onSignOut }: { notice?: string | null; o
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setErr(null); setBusy(true);
     const email = isEmail ? id.trim() : staffEmail(id);
+    localStorage.setItem("la_last_activity", String(Date.now())); sessionStorage.removeItem("la_idle_out"); // fresh session starts the 15-minute idle timer
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     setBusy(false);
     if (error) {
@@ -34,6 +35,7 @@ export default function Login({ notice, onSignOut }: { notice?: string | null; o
         <h1 style={{ marginTop: 12 }}>Leo-Ahema Ventures</h1>
         <div className="muted">LeoPrints · LeoNet Wifi · Ahema Aqua</div>
       </div>
+      {!notice && sessionStorage.getItem("la_idle_out") ? <div className="alert info">You were signed out after 15 minutes without activity. Please sign in again.</div> : null}
       {notice ? <div className="alert warn">{notice} {onSignOut ? <button className="btn small secondary" onClick={onSignOut}>Sign out</button> : null}</div> : null}
       {needsOwner ? <div className="alert info">First-time setup: <Link to="/setup">create the owner account</Link>.</div> : null}
       <form className="card" onSubmit={submit}>
