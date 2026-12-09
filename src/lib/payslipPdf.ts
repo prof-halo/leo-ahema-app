@@ -4,7 +4,7 @@ import { BLACK, COMPANY, GOLD, pdfFooters, pdfLetterhead, pdfSignatures } from "
 // The built-in PDF fonts have no cedi sign, so PDFs use "GHS".
 const money = (v: number | string) => "GHS " + Number(v || 0).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const STATUS: Record<string, string> = { present: "On time", late: "Late", absent: "Absent", excused: "Excused", not_yet: "Today" };
-const KIND: Record<string, string> = { bonus: "Bonus", deduction: "Other deduction", excused_day: "Excused day" };
+const KIND: Record<string, string> = { bonus: "Bonus", deduction: "Other deduction", excused_day: "Excused day", cancelled: "Salary cancelled by CEO" };
 const fmtDay = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short", timeZone: "UTC" });
 
 type Doc = import("jspdf").jsPDF;
@@ -22,7 +22,9 @@ async function drawSlip(doc: Doc, autoTable: AT, p: Pay, month: string) {
       ["Attendance", `Present ${p.present}, late ${p.late_days}${p.late_minutes ? ` (${p.late_minutes} min)` : ""}, absent ${p.absent}, excused ${p.excused}`]],
   });
 
-  const earn: [string, string][] = [["Monthly salary", money(p.salary)]];
+  const earn: [string, string][] = p.earned_salary !== undefined && +p.earned_salary !== +p.salary
+    ? [[`Salary earned so far: ${p.days_counted} of ${p.working_days} working days x ${money(p.daily_rate)} (monthly salary ${money(p.salary)})`, money(p.earned_salary)]]
+    : [["Monthly salary", money(p.salary)]];
   if (+p.bonus) earn.push(["Bonus (at the CEO's discretion)", money(p.bonus)]);
   const ded: [string, string][] = [];
   const prop = +(p.proposed_attendance_deduction ?? 0), st = p.attendance_status ?? "none";
@@ -32,8 +34,9 @@ async function drawSlip(doc: Doc, autoTable: AT, p: Pay, month: string) {
     ded.push([label, money(p.attendance_deduction ?? 0)]);
   }
   if (+p.other_deductions) ded.push(["Other deductions (CEO)", money(p.other_deductions)]);
+  for (const a of p.adjustments.filter((x) => x.kind === "cancelled")) ded.push([`Salary cancelled by CEO${a.work_date ? ` (${fmtDay(a.work_date)})` : ""}: ${a.note ?? ""}`, money(a.amount)]);
   if (!ded.length) ded.push(["No deductions", money(0)]);
-  const grossTotal = +p.salary + +(p.bonus || 0);
+  const grossTotal = +(p.earned_salary ?? p.salary) + +(p.bonus || 0);
 
   autoTable(doc, {
     head: [["Earnings", "Amount"]], headStyles: { fillColor: BLACK, textColor: GOLD }, styles: { fontSize: 9.5, cellPadding: 3 }, columnStyles: { 1: { halign: "right", cellWidth: 120 } },

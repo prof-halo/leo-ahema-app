@@ -53,12 +53,12 @@ export default function Payroll() {
       {!rows ? <p className="muted">Loading…</p> : (
         <div className="card" style={{ overflowX: "auto" }}>
           <table className="data">
-            <thead><tr><th>Employee</th><th className="num">Salary</th><th className="num">Absent</th><th className="num">Late</th><th className="num">Deductions</th><th className="num">Bonus</th><th className="num">Commission (projects)</th><th className="num">Pay so far</th><th className="num">Paid</th><th></th></tr></thead>
+            <thead><tr><th>Employee</th><th className="num">Salary earned</th><th className="num">Absent</th><th className="num">Late</th><th className="num">Deductions</th><th className="num">Bonus</th><th className="num">Commission (projects)</th><th className="num">Pay so far</th><th className="num">Paid</th><th></th></tr></thead>
             <tbody>
               {rows.length === 0 ? <tr><td colSpan={10} className="muted">No employees yet.</td></tr> : rows.map((r) => (
                 <tr key={r.employee_id}>
                   <td>{r.name} <span className="muted">({r.code})</span>{!+r.salary ? <div><span className="badge warn">salary not set</span></div> : null}</td>
-                  <td className="num">{cedi(r.salary)}</td>
+                  <td className="num">{cedi(r.earned_salary ?? r.salary)}{r.earned_salary !== undefined && +r.earned_salary !== +r.salary ? <div className="muted" style={{ fontSize: 12 }}>of {cedi(r.salary)} ({r.days_counted}/{r.working_days} days)</div> : null}</td>
                   <td className="num">{r.absent}</td>
                   <td className="num">{r.late_days ? `${r.late_days} (${r.late_minutes} min)` : 0}</td>
                   <td className="num amt-out">{+r.total_deductions ? `− ${cedi(r.total_deductions)}` : cedi(0)}
@@ -80,6 +80,7 @@ export default function Payroll() {
         <PaySlip p={open} />
         <PaidList items={paid.filter((x) => x.employee_id === open.employee_id)} />
         <AddAdjustment pay={open} month={month} onDone={load} />
+        <CancelSalary pay={open} month={month} onDone={load} />
       </Modal> : null}
       {editPay ? <SalaryForm pay={editPay} onClose={() => setEditPay(null)} onDone={() => { setEditPay(null); void load(); }} /> : null}
       {rules ? <RulesForm onClose={() => setRules(false)} onDone={() => { setRules(false); void load(); }} /> : null}
@@ -119,6 +120,37 @@ function AttendanceReview({ pay, month, onDone }: { pay: Pay; month: string; onD
   );
 }
 
+/** CEO cancels part or all of the salary earned this month, with a reason the employee is told. */
+function CancelSalary({ pay, month, onDone }: { pay: Pay; month: string; onDone: () => void }) {
+  const max = Math.max(0, +pay.net_pay - +(pay.bonus || 0));
+  const [amount, setAmount] = useState(""); const [reason, setReason] = useState(""); const [day, setDay] = useState("");
+  const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [openForm, setOpenForm] = useState(false);
+  async function save() {
+    setErr(null);
+    if (!(+amount > 0) || +amount > max + 0.005) return setErr(`Enter an amount between 0 and ${cedi(max)}.`);
+    if (!reason.trim()) return setErr("Give the reason. The employee will see it.");
+    setBusy(true);
+    const { error } = await supabase.rpc("cancel_salary", { p_employee: pay.employee_id, p_month: month, p_amount: +amount, p_reason: reason.trim(), p_day: day || null });
+    setBusy(false); if (error) return setErr(error.message);
+    setAmount(""); setReason(""); setDay(""); setOpenForm(false); onDone();
+  }
+  if (!openForm) return <div style={{ marginTop: 12 }}><button className="btn small secondary" disabled={!max} onClick={() => setOpenForm(true)}>Cancel part of this salary…</button></div>;
+  return (
+    <div style={{ borderTop: "1px solid var(--line)", marginTop: 12, paddingTop: 10 }}>
+      <h2 style={{ fontSize: 16 }}>Cancel salary</h2>
+      <p className="muted" style={{ marginTop: 0 }}>Removes money from {pay.name}'s {monthLabel(month)} salary. Up to {cedi(max)} (earned so far, after deductions). {pay.name} is notified with your reason. To undo, remove it from the adjustments list above.</p>
+      <ErrorBox msg={err} />
+      <div className="row">
+        <div style={{ flex: 1 }}><label>Amount (GH₵)</label><input type="number" min="0" max={max} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <div className="chips" style={{ marginTop: 4 }}><button type="button" className="chip" onClick={() => setAmount(String(+pay.daily_rate))}>One day ({cedi(pay.daily_rate)})</button><button type="button" className="chip" onClick={() => setAmount(max.toFixed(2))}>All ({cedi(max)})</button></div></div>
+        <div style={{ flex: 1 }}><label>Day (optional)</label><input type="date" value={day} onChange={(e) => setDay(e.target.value)} min={month} max={month.slice(0, 8) + "31"} /></div>
+      </div>
+      <label>Reason</label><input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. left the shop unattended on 5 Dec" />
+      <div className="row" style={{ marginTop: 8, gap: 6 }}><button className="btn small" disabled={busy} onClick={save}>{busy ? "Saving…" : "Cancel this amount"}</button><button className="btn small secondary" onClick={() => setOpenForm(false)}>Close</button></div>
+    </div>
+  );
+}
+
 function AddAdjustment({ pay, month, onDone }: { pay: Pay; month: string; onDone: () => void }) {
   const [kind, setKind] = useState<PayAdj["kind"]>("excused_day");
   const [amount, setAmount] = useState(""); const [date, setDate] = useState(""); const [note, setNote] = useState("");
@@ -137,7 +169,7 @@ function AddAdjustment({ pay, month, onDone }: { pay: Pay; month: string; onDone
     <div style={{ borderTop: "1px solid var(--line)", marginTop: 12, paddingTop: 10 }}>
       <h2 style={{ fontSize: 16 }}>Add an adjustment</h2>
       <ErrorBox msg={err} />
-      <div className="chips">{(Object.keys(ADJ_LABEL) as PayAdj["kind"][]).map((k) => <button key={k} type="button" className={"chip" + (kind === k ? " on" : "")} onClick={() => setKind(k)}>{ADJ_LABEL[k]}</button>)}</div>
+      <div className="chips">{(Object.keys(ADJ_LABEL) as PayAdj["kind"][]).filter((k) => k !== "cancelled").map((k) => <button key={k} type="button" className={"chip" + (kind === k ? " on" : "")} onClick={() => setKind(k)}>{ADJ_LABEL[k]}</button>)}</div>
       {kind === "excused_day" ? <>
         <label>Day to excuse (no deduction)</label>
         <select value={date} onChange={(e) => setDate(e.target.value)}><option value="">Choose a day</option>{absentDays.map((d) => <option key={d.date} value={d.date}>{d.date} ({d.status})</option>)}</select>

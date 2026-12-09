@@ -4,7 +4,7 @@ import { supabase } from "./supabase";
 import type { PayCommission } from "./projects";
 
 export interface PayDay { date: string; status: "present" | "late" | "absent" | "excused" | "not_yet"; clock_in?: string; late_minutes?: number; deduction: number }
-export interface PayAdj { id: string; kind: "bonus" | "deduction" | "excused_day"; work_date: string | null; amount: number; note: string | null }
+export interface PayAdj { id: string; kind: "bonus" | "deduction" | "excused_day" | "cancelled"; work_date: string | null; amount: number; note: string | null }
 export interface Pay {
   employee_id: string; code: string; name: string; month: string; salary: number; working_days: number; daily_rate: number;
   present: number; late_days: number; late_minutes: number; absent: number; excused: number;
@@ -16,6 +16,8 @@ export interface Pay {
   attendance_review?: { approved_amount: number; proposed_amount: number; note: string | null; reviewed_at: string } | null;
   /** Project commission: paid separately from the Project work page, shown here for information. */
   project_commission_paid?: number; project_commission_owed?: number;
+  /** Salary built up day by day so far (daily rate x working days counted). */
+  earned_salary?: number; days_counted?: number; cancelled?: number;
   /** Filled in on the client by withCommission(). */
   pc?: PayCommission;
   adjustments: PayAdj[]; days: PayDay[];
@@ -23,7 +25,7 @@ export interface Pay {
 
 export const monthStart = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
 export const monthLabel = (m: string) => new Date(m + "T12:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
-export const ADJ_LABEL: Record<PayAdj["kind"], string> = { bonus: "Bonus (CEO's choice)", deduction: "Other deduction", excused_day: "Excused day" };
+export const ADJ_LABEL: Record<PayAdj["kind"], string> = { bonus: "Bonus (CEO's choice)", deduction: "Other deduction", excused_day: "Excused day", cancelled: "Salary cancelled by CEO" };
 export const ATT: Record<NonNullable<Pay["attendance_status"]>, [string, string]> = {
   none: ["No deduction", "ok"], pending: ["Waiting for CEO approval, not deducted yet", "warn"], approved: ["Approved by CEO", "bad"],
   waived: ["Waived by CEO", "ok"], changed: ["Approved earlier; new days since, CEO to re-check", "warn"],
@@ -42,6 +44,7 @@ export function PaySlip({ p, showDays = true }: { p: Pay; showDays?: boolean }) 
       <table className="data">
         <tbody>
           {line("Monthly salary", +p.salary)}
+          {p.earned_salary !== undefined && +p.earned_salary !== +p.salary ? <tr><td>Salary earned so far<div className="muted" style={{ fontSize: 12 }}>{p.days_counted} of {p.working_days} working days × {cedi(p.daily_rate)}</div></td><td className="num"><b>{cedi(p.earned_salary)}</b></td></tr> : null}
           {+(p.proposed_attendance_deduction ?? 0) || p.attendance_review ? <tr>
             <td>Attendance deduction<div className="muted" style={{ fontSize: 12 }}>
               {[+p.absence_deduction ? `absence ${p.absent} day${p.absent === 1 ? "" : "s"} × ${cedi(p.daily_rate)}` : "", +p.lateness_deduction ? `lateness ${p.late_days} day${p.late_days === 1 ? "" : "s"}, ${p.late_minutes} min` : ""].filter(Boolean).join(" + ")}
@@ -50,6 +53,7 @@ export function PaySlip({ p, showDays = true }: { p: Pay; showDays?: boolean }) 
               {p.attendance_review?.note ? <span className="muted" style={{ fontSize: 12 }}> {p.attendance_review.note}</span> : null}</td>
             <td className="num">{+(p.attendance_deduction ?? 0) ? `− ${cedi(p.attendance_deduction ?? 0)}` : cedi(0)}</td></tr> : null}
           {+p.other_deductions ? line("Other deductions (CEO)", +p.other_deductions, "−") : null}
+          {+(p.cancelled ?? 0) ? <tr><td>Salary cancelled by CEO{p.adjustments.filter((a) => a.kind === "cancelled").map((a) => <div key={a.id} className="muted" style={{ fontSize: 12 }}>{cedi(a.amount)}{a.work_date ? ` (${dateOnly(a.work_date)})` : ""}: {a.note}</div>)}</td><td className="num">− {cedi(p.cancelled ?? 0)}</td></tr> : null}
           {+p.bonus ? line("Bonus (CEO's choice)", +p.bonus, "+") : null}
           {line("Pay so far this month", +p.net_pay, "", true)}
         </tbody>
@@ -92,7 +96,7 @@ export function CommissionBox({ c, net }: { c: PayCommission; net: number }) {
   );
 }
 
-export const PAY_RULES = "Pay is the monthly salary, minus any deductions the CEO has approved, plus any bonus the CEO chooses to give. The app works out a proposed attendance deduction the same way for everyone: one working day is the salary divided by the working days in the month; a missed working day with no clock-in is one day's pay unless excused (leave, sickness, holiday); after the grace period each late minute is its share of a day's pay, never more than half a day. Nothing is deducted until the CEO checks and approves it, and the CEO can lower or waive it. Bonuses are at the CEO's discretion and are not based on attendance. Commission comes only from project work (30%) and is paid separately from the Project work page.";
+export const PAY_RULES = "Salary builds up day by day: each working day adds one day's pay (monthly salary divided by the working days in the month), so the current month shows only what has been earned so far. Pay is that salary, minus any deductions the CEO has approved, plus any bonus the CEO chooses to give. The app works out a proposed attendance deduction the same way for everyone: one working day is the salary divided by the working days in the month; a missed working day with no clock-in is one day's pay unless excused (leave, sickness, holiday); after the grace period each late minute is its share of a day's pay, never more than half a day. Nothing is deducted until the CEO checks and approves it, and the CEO can lower or waive it. Bonuses are at the CEO's discretion and are not based on attendance. The CEO may also cancel part of a salary, and must give a reason, which the employee sees. Commission comes only from project work (30%) and is paid separately from the Project work page.";
 
 export interface SalaryPayment { id: string; employee_id: string; month: string; amount: number; reference: string | null; payment_method: string | null; business_name: string | null; note: string | null; voided: boolean; paid_at: string }
 
