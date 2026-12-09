@@ -1,20 +1,31 @@
 // Windows app for Leo-Ahema Ventures. It opens the live website in its own window,
 // so every screen update arrives automatically; reinstall only for a new installer version.
-const { app, BrowserWindow, shell, Menu } = require("electron");
+const { app, BrowserWindow, shell, Menu, Tray, ipcMain, nativeImage } = require("electron");
+const path = require("path");
 
 const HOME = "https://leo-ahema-ventures.pages.dev/";
 const isOurs = (url) => url.startsWith(HOME) || url.startsWith("blob:") || url.startsWith("data:") || url === "about:blank";
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
+// Windows needs this id (same as the installer's appId) to show pop-up notifications.
+app.setAppUserModelId("app.leoahema.desktop");
+// Lets the website know it is inside the Windows app (it then shows its own pop-ups instead of web push).
+app.userAgentFallback = app.userAgentFallback + " LeoAhemaDesktop/" + app.getVersion();
+
+let tray = null;
+let quitting = false;
+function show() { if (!win) return createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 
 let win;
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 380, minHeight: 560,
     title: "Leo-Ahema Ventures", backgroundColor: "#0b2545", autoHideMenuBar: true,
-    icon: __dirname + "/icon.png",
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true },
+    icon: path.join(__dirname, "icon.png"),
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true, preload: path.join(__dirname, "preload.js") },
   });
+  // Closing the window keeps the app running in the tray so notifications still pop up.
+  win.on("close", (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });
   Menu.setApplicationMenu(null);
   win.loadURL(HOME);
 
@@ -42,6 +53,27 @@ function createWindow() {
   });
 }
 
-app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-app.whenReady().then(createWindow);
-app.on("window-all-closed", () => app.quit());
+function createTray() {
+  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "icon.png")).resize({ width: 16, height: 16 }));
+  tray.setToolTip("Leo-Ahema Ventures");
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: "Open Leo-Ahema Ventures", click: show },
+    { label: "Start when Windows starts", type: "checkbox", checked: app.getLoginItemSettings().openAtLogin,
+      click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked, args: ["--hidden"] }) },
+    { type: "separator" },
+    { label: "Quit (stop notifications)", click: () => { quitting = true; app.quit(); } },
+  ]));
+  tray.on("click", show);
+}
+
+ipcMain.on("focus-window", show);
+app.on("second-instance", show);
+app.on("before-quit", () => { quitting = true; });
+app.whenReady().then(() => {
+  // First run: start with Windows (minimised to the tray) so notifications arrive; can be turned off in the tray menu.
+  const fs = require("fs"); const flag = path.join(app.getPath("userData"), "first-run-done");
+  if (!fs.existsSync(flag)) { app.setLoginItemSettings({ openAtLogin: true, args: ["--hidden"] }); try { fs.writeFileSync(flag, "1"); } catch {} }
+  createWindow(); createTray();
+  if (process.argv.includes("--hidden")) win.hide();
+});
+app.on("window-all-closed", () => { /* stay in the tray */ });

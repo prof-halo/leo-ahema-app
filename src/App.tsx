@@ -6,6 +6,7 @@ import StaffStock from "./pages/staff/Stock";
 import CashUpPage from "./pages/staff/CashUp";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth, signOut, IdleWarning } from "./lib/auth";
+import { DesktopNotifier } from "./lib/desktopNotify";
 import Login from "./pages/Login";
 import OwnerSetup from "./pages/OwnerSetup";
 import Privacy from "./pages/Privacy";
@@ -40,16 +41,20 @@ function AppMain() {
 
   if (profile.role === "owner") {
     return (
+      <>
+      <DesktopNotifier fallback="/owner/notifications" />
       <Routes>
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/owner/*" element={<MfaGate><OwnerLayout /></MfaGate>} />
         <Route path="*" element={<Navigate to="/owner" replace />} />
       </Routes>
+      </>
     );
   }
 
   return (
     <StaffLayout>
+    <DesktopNotifier fallback="/notifications" />
     <LocationGate />
     <Routes>
       <Route path="/" element={<StaffHome />} />

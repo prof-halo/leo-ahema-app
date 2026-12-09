@@ -4,7 +4,7 @@ import { supabase } from "./supabase";
 
 const FN_URL = (import.meta.env.VITE_SUPABASE_URL as string) + "/functions/v1/push-dispatch";
 
-export type PushState = "unsupported" | "ios-needs-install" | "native-app" | "denied" | "off" | "on" | "busy";
+export type PushState = "desktop-app" | "unsupported" | "ios-needs-install" | "native-app" | "denied" | "off" | "on" | "busy";
 
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 const isStandalone = () => window.matchMedia?.("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
@@ -17,6 +17,7 @@ function b64urlToBytes(s: string) {
 
 async function currentState(): Promise<PushState> {
   if (Capacitor.isNativePlatform()) return "native-app";
+  if (/LeoAhemaDesktop|Electron\//.test(navigator.userAgent)) return "desktop-app";
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return isIos() && !isStandalone() ? "ios-needs-install" : "unsupported";
   if (Notification.permission === "denied") return "denied";
   const reg = await navigator.serviceWorker.getRegistration();
@@ -68,10 +69,11 @@ export function PushToggle({ compact = false, light = false, text }: { compact?:
   const msg: Partial<Record<PushState, string>> = {
     "ios-needs-install": "On iPhone, first add this app to your Home Screen (Share › Add to Home Screen), open it from there, then turn on notifications.",
     unsupported: "This browser cannot receive notifications. Use Chrome on Android, or the app added to the Home Screen on iPhone.",
+    "desktop-app": "🔔 On. In the Windows app, notifications pop up on this computer while the app is running (closing the window keeps it running in the tray, next to the clock).",
     "native-app": "Phone pop-up notifications work in the website version (Chrome). In this app, check the bell for messages.",
     denied: "Notifications are blocked for this site. Allow them in your browser's site settings, then come back here.",
   };
-  if (compact && (s === "on" || s === "busy")) return null;
+  if (compact && (s === "on" || s === "busy" || s === "desktop-app")) return null;
   return (
     <div className={compact ? "push-cta" + (light ? " light" : "") : "card"}>
       {!compact ? <h2 style={{ marginBottom: 6 }}>Phone notifications</h2> : null}
