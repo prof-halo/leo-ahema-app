@@ -10,6 +10,7 @@ export interface Profile {
   id: string; employee_code: string; full_name: string; position: string | null; employment_status: string;
   date_employed: string | null; phone: string | null; role: "owner" | "employee"; active: boolean; created_at: string;
   monthly_salary?: number | string; commission_percent?: number | string;
+  photo_updated_at?: string | null;
 }
 export interface Transaction {
   id: string; reference: string; client_key: string; employee_id: string | null; employee_code: string | null; employee_name: string | null;

@@ -4,6 +4,7 @@ import { ErrorBox, Modal } from "../../components";
 import { cedi, dateOnly, dateTime } from "../../lib/format";
 import { monthLabel, monthStart, paidStatus, usePaidThrough, type Pay, type SalaryPayment } from "../../lib/payroll";
 import { supabase } from "../../lib/supabase";
+import { PassportPhoto } from "../../lib/staffDash";
 import type { Wifi } from "../../lib/wifi";
 import type { AttendanceSession, Profile } from "../../lib/types";
 
@@ -44,6 +45,7 @@ export default function EmployeeProfile({ p, wifi, onClose, onEdit, onReset }: {
 
   return (
     <Modal title={p.full_name} onClose={onClose}>
+      {p.role === "employee" ? <div style={{ marginBottom: 8 }}><PassportPhoto id={p.id} version={p.photo_updated_at} size={90} /></div> : null}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
         <span className="badge">{p.employee_code}</span>
         {p.role === "owner" ? <span className="badge teal">CEO</span> : null}

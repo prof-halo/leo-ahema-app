@@ -36,7 +36,7 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
           </div>
           <NavLink to="/record/income" className="sb-cta"><Ico d="plus" /> Record income</NavLink>
           <nav>
-            <Item to="/" icon={HOME} end>Home</Item>
+            <Item to="/" icon={HOME} end>Dashboard</Item>
             <Item to="/record/expense" icon={MINUS}>Record expense</Item>
             <Item to="/my-transactions" icon="list">My transactions</Item>
             <div className="sec">Shop</div>
