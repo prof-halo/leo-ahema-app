@@ -16,7 +16,12 @@ export default function OwnerStock() {
   const [edit, setEdit] = useState<Partial<StockItem> | null>(null); const [rec, setRec] = useState(false);
   const month = monthStart();
   const load = useCallback(() => {
-    supabase.from("stock_levels").select("*").order("business_name").order("sort_order").then(({ data, error }) => (error ? setErr(error.message) : setItems(data as StockItem[])));
+    // Costs are CEO-only in the database, so they come from their own call and are merged in.
+    Promise.all([supabase.from("stock_levels").select("*").order("business_name").order("sort_order"), supabase.rpc("stock_costs")]).then(([lv, cs]) => {
+      if (lv.error || cs.error) return setErr((lv.error ?? cs.error)!.message);
+      const cost = new Map(((cs.data as { id: string; unit_cost: number }[]) ?? []).map((c) => [c.id, +c.unit_cost]));
+      setItems((lv.data as StockItem[]).map((i) => ({ ...i, unit_cost: cost.get(i.id) ?? 0 })));
+    });
     supabase.from("stock_movements").select("*, stock_items(name, unit, business_id)").order("created_at", { ascending: false }).limit(300)
       .then(({ data }) => setMoves((data as typeof moves) ?? []));
   }, []);
