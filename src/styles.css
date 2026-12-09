@@ -276,3 +276,9 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .pay-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .pay-filters select { width: auto; padding: 8px 10px; font-size: 14px; }
 .pay-filters select { flex: 0 0 auto; }
+.file-ready { position: fixed; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); margin: 0 auto; max-width: 520px; z-index: 1001; background: var(--navy); color: #fff; padding: 12px; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.3); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+.file-ready span { flex: 1 1 100%; }
+.file-ready .btn { flex: 1; text-align: center; text-decoration: none; padding: 10px; }
+.file-ready .btn:first-of-type { background: #d4a017; color: #111; border: 0; }
+.file-ready .btn:last-child { flex: 0 0 auto; }
+.file-ready a.btn { background: #fff; color: var(--navy); border: 0; }
