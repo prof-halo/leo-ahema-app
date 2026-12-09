@@ -45,7 +45,8 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
       - name: Version file
-        run: echo "{\"versionCode\": $GITHUB_RUN_NUMBER, \"versionName\": \"1.0.$GITHUB_RUN_NUMBER\", \"url\": \"/downloads/leo-ahema-staff.apk\"}" > android/app/build/outputs/apk/debug/version.json
+        run: |
+          printf '{"versionCode": %s, "versionName": "1.0.%s", "url": "/downloads/leo-ahema-staff.apk"}\n' "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_NUMBER" > android/app/build/outputs/apk/debug/version.json
       - uses: actions/upload-artifact@v4
         with:
           name: leo-ahema-staff-apk
