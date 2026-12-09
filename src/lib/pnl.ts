@@ -138,7 +138,7 @@ export async function pnlExcel(p: Pnl) {
   for (let i = 0; i < n; i++) { ws.getColumn(i + 2).numFmt = '#,##0.00;[Red](#,##0.00);"-"'; mr.getCell(i + 2).numFmt = "0.0%"; }
   ws.addRow([]); ws.addRow([]);
   ws.addRow(["Prepared by: ____________________", "", "Approved by: ____________________"]);
-  ws.addRow(["Chief Accountant", "", `${COMPANY.ceo}, CEO`]).font = { size: 9, color: { argb: "FF666666" } };
+  ws.addRow([`${COMPANY.accountant}, Chief Accountant`, "", `${COMPANY.ceo}, CEO`]).font = { size: 9, color: { argb: "FF666666" } };
   ws.addRow(["Date: ____ / ____ / ________", "", "Date: ____ / ____ / ________"]).font = { size: 9, color: { argb: "FF666666" } };
   ws.pageSetup = { orientation: n > 4 ? "landscape" : "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 };
   ws.headerFooter = { oddFooter: `&8${COMPANY.name}  |  ${contactLine.replace(/&/g, "&&")}  |  Page &P of &N` };

@@ -57,7 +57,7 @@ export function PayStatusBadge({ p }: { p: Pay }) {
   return <span className={"badge " + cls}>{label}{s === "partial" ? `, ${cedi(p.balance ?? 0)} left` : ""}</span>;
 }
 export function ApprovalBadge({ p, month }: { p: Pay; month: string }) {
-  if (approved(p)) return <span className="badge ok" title={`Approved by ${p.run?.approved_by ?? ""} ${p.run?.approved_at ? dateOnly(p.run.approved_at) : ""}`}>Approved</span>;
+  if (approved(p)) return <span className="badge ok" title={p.run?.approved_at ? dateOnly(p.run.approved_at) : ""}>Approved CEO</span>;
   if (p.run?.status === "reopened") return <span className="badge warn" title={p.run.reopen_reason ?? ""}>Reopened</span>;
   return <span className="badge">{month < monthStart() ? "Not approved" : "In progress"}</span>;
 }
@@ -83,7 +83,7 @@ export function ApprovalBox({ p, month, onDone }: { p: Pay; month: string; onDon
       <h2 style={{ fontSize: 16, marginTop: 0 }}>Payroll approval</h2>
       <ErrorBox msg={err} />
       {approved(p) ? <>
-        <p style={{ margin: "4px 0" }}>✅ Approved by <b>{p.run?.approved_by}</b> on {dateOnly(p.run!.approved_at!)}. Payslip {p.run?.payslip_no}. These figures are frozen; changes need the payroll reopened.</p>
+        <p style={{ margin: "4px 0" }}>✅ Approved CEO ({dateOnly(p.run!.approved_at!)}). Payslip {p.run?.payslip_no}. These figures are frozen; changes need the payroll reopened.</p>
         {reopening ? <div className="row" style={{ gap: 6 }}><input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for reopening (kept in the audit trail)" /><button className="btn small" disabled={busy} onClick={reopen}>Reopen</button></div>
           : <button className="btn small secondary" onClick={() => setReopening(true)}>Reopen this payroll…</button>}
       </> : <>
@@ -184,7 +184,7 @@ export function PayrollHistory({ employeeId, name, onClose }: { employeeId: stri
               <td className="num">{cedi(p.paid_total ?? 0)}</td>
               <td style={{ fontSize: 12 }}>{ok.length ? ok.map((x) => <div key={x.id}>{x.payment_method} · {dateOnly(x.paid_on)}{x.external_reference || x.reference ? ` · ${x.external_reference || x.reference}` : ""}</div>) : <span className="muted">-</span>}</td>
               <td><PayStatusBadge p={p} /></td>
-              <td style={{ fontSize: 12 }}>{approved(p) ? <>{p.run?.approved_by}<div className="muted">{dateOnly(p.run!.approved_at!)}</div></> : <ApprovalBadge p={p} month={p.month} />}</td>
+              <td style={{ fontSize: 12 }}>{approved(p) ? <>Approved CEO<div className="muted">{dateOnly(p.run!.approved_at!)}</div></> : <ApprovalBadge p={p} month={p.month} />}</td>
               <td><button className="btn small secondary" disabled={!!busy} onClick={async () => { setBusy(p.month); try { await downloadPayslip(p, p.month); } catch (e) { setErr((e as Error).message); } setBusy(""); }}>{busy === p.month ? "…" : "Payslip"}</button></td>
             </tr>;
           })}</tbody>
@@ -219,7 +219,7 @@ function rowOf(p: Pay) {
   const ok = (p.payments ?? []).filter((x) => x.status === "paid");
   return [p.code, p.name, p.department ?? "", p.position ?? "", p.business_unit ?? "All businesses", +(p.earned_salary ?? p.salary), allowancesOf(p), +(p.overtime ?? 0), +p.bonus, grossOf(p), +p.total_deductions, +p.net_pay,
     +(p.paid_total ?? 0), +(p.balance ?? 0), PAY_STATUS[statusOf(p)][0], [...new Set(ok.map((x) => x.payment_method))].join(", "), ok.map((x) => x.external_reference || x.reference).filter(Boolean).join(", "),
-    approved(p) ? "Approved" : p.run?.status === "reopened" ? "Reopened" : "Not approved", p.run?.approved_by ?? "", p.payslip_no ?? ""] as (string | number)[];
+    approved(p) ? "Approved CEO" : p.run?.status === "reopened" ? "Reopened" : "Not approved", approved(p) ? "CEO" : "", p.payslip_no ?? ""] as (string | number)[];
 }
 export async function exportPayrollExcel(rows: Pay[], month: string) {
   const ExcelJS = (await import("exceljs")).default;
@@ -246,7 +246,7 @@ export async function exportPayrollPdf(rows: Pay[], month: string) {
   autoTable(doc, {
     startY: y, head: [["ID", "Employee", "Department", "Gross", "Deductions", "Net pay", "Paid", "Balance", "Status", "Approval"]],
     headStyles: { fillColor: BLACK, textColor: GOLD }, styles: { fontSize: 8.5, cellPadding: 3 }, columnStyles: { 3: { halign: "right" }, 4: { halign: "right" }, 5: { halign: "right" }, 6: { halign: "right" }, 7: { halign: "right" } },
-    body: [...rows.map((p) => [p.code, p.name, p.department ?? "", m(grossOf(p)), m(+p.total_deductions), m(+p.net_pay), m(+(p.paid_total ?? 0)), m(+(p.balance ?? 0)), PAY_STATUS[statusOf(p)][0], approved(p) ? `Approved (${p.run?.approved_by ?? ""})` : "Not approved"]),
+    body: [...rows.map((p) => [p.code, p.name, p.department ?? "", m(grossOf(p)), m(+p.total_deductions), m(+p.net_pay), m(+(p.paid_total ?? 0)), m(+(p.balance ?? 0)), PAY_STATUS[statusOf(p)][0], approved(p) ? "Approved CEO" : "Not approved"]),
       [{ content: "TOTAL", colSpan: 3, styles: { fontStyle: "bold" } }, ...[sum(grossOf), sum((p) => +p.total_deductions), sum((p) => +p.net_pay), sum((p) => +(p.paid_total ?? 0)), sum((p) => +(p.balance ?? 0))].map((v) => ({ content: m(v), styles: { fontStyle: "bold" as const, halign: "right" as const } })), "", ""]],
   });
   pdfSignatures(doc, doc.internal.pageSize.getHeight() - 90);

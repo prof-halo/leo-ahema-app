@@ -19,7 +19,7 @@ async function drawSlip(doc: Doc, autoTable: AT, p: Pay, month: string, compact 
   const y0 = await pdfLetterhead(doc, "PAYSLIP", monthLabel(month));
   doc.setTextColor(30);
   const fs = compact ? 8.5 : 9.5, pad = compact ? 2 : 3;
-  const run = p.run?.status === "approved" ? `Approved by ${p.run.approved_by ?? "the CEO"} on ${fmtDate(p.run.approved_at)}` : finished ? "Not yet approved" : "Month in progress (figures so far)";
+  const run = p.run?.status === "approved" ? "Approved CEO" : finished ? "Not yet approved" : "Month in progress (figures so far)";
   // Employee information (from the employee's profile).
   autoTable(doc, {
     startY: y0, theme: "plain", styles: { fontSize: fs, cellPadding: compact ? 1.5 : 2 },
@@ -29,7 +29,7 @@ async function drawSlip(doc: Doc, autoTable: AT, p: Pay, month: string, compact 
       ["Department", p.department || "Not recorded", "Job title", p.position || "Not recorded"],
       ["Business unit", p.business_unit || "All businesses", "Payslip no.", p.payslip_no ?? `LAV-${month.slice(0, 4)}${month.slice(5, 7)}-${p.code}`],
       ["Pay period", monthLabel(month) + (finished ? "" : " (so far)"), "Payroll status", run],
-      ["Working days", `${p.working_days} (one day = ${money(p.daily_rate)})`, "Attendance", `Present ${p.present}, late ${p.late_days}${p.late_minutes ? ` (${p.late_minutes} min)` : ""}, absent ${p.absent}, excused ${p.excused}`],
+      ["Attendance", { content: `${p.working_days} working days (one day = ${money(p.daily_rate)})   |   Present ${p.present}   |   Late ${p.late_days}${p.late_minutes ? ` (${p.late_minutes} min)` : ""}   |   Absent ${p.absent}   |   Excused ${p.excused}`, colSpan: 3 }],
     ],
   });
 
