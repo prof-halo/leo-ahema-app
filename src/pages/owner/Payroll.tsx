@@ -58,7 +58,7 @@ export default function Payroll() {
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         <h1 style={{ margin: 0 }}>Payroll</h1>
-        <div className="row" style={{ alignItems: "center" }}>
+        <div className="row pay-head" style={{ alignItems: "center" }}>
           <button className="btn small secondary" onClick={() => shift(-1)}>‹</button>
           <b style={{ minWidth: 130, textAlign: "center" }}>{monthLabel(month)}</b>
           <button className="btn small secondary" onClick={() => shift(1)}>›</button>

@@ -301,3 +301,16 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .pay-card .pc-acts { display: flex; flex-wrap: wrap; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
 .pay-total { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-top: 12px; }
 @media (max-width: 420px) { .pay-cards { grid-template-columns: 1fr; } }
+/* Payroll on phones */
+@media (max-width: 600px) {
+  .pay-head { display: grid !important; grid-template-columns: 44px 1fr 44px; gap: 8px; width: 100%; }
+  .pay-head > b { min-width: 0 !important; }
+  .pay-head > .btn:nth-of-type(3), .pay-head > .btn:nth-of-type(4) { grid-column: 1 / -1; }
+  .pay-filters { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .pay-filters select { width: 100%; min-width: 0; }
+  .pay-card .pc-acts { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .pay-card .pc-acts .btn { min-height: 42px; padding: 8px 4px; text-align: center; justify-content: center; }
+  .pay-card .pc-net b { font-size: 22px; }
+  .pay-total { display: grid; grid-template-columns: 1fr 1fr; }
+  .pay-total > b { grid-column: 1 / -1; }
+}
