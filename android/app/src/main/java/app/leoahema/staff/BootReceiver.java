@@ -11,6 +11,7 @@ public class BootReceiver extends BroadcastReceiver {
     public void onReceive(Context c, Intent intent) {
         String a = intent.getAction();
         if (!Intent.ACTION_BOOT_COMPLETED.equals(a) && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) return;
+        if (WifiClockIn.config(c) != null) { try { WifiClockIn.register(c); } catch (Exception ignored) { } }
         JSONObject cfg = GeoStore.config(c);
         if (cfg == null) return;
         try { GeoRegistrar.register(c, cfg); } catch (SecurityException ignored) { /* permission removed */ }

@@ -28,7 +28,49 @@ import org.json.JSONObject;
 public class LeoGeofencePlugin extends Plugin {
 
     @Override
-    public void load() { GeoSender.schedule(getContext()); } // flush anything left from offline time
+    public void load() {
+        GeoSender.schedule(getContext()); // flush anything left from offline time
+        if (WifiClockIn.config(getContext()) != null) { try { WifiClockIn.register(getContext()); } catch (Exception ignored) { } }
+    }
+
+    /** Turn on automatic clock-in when this phone joins the shop Wi-Fi (needs location "Allow all the time"). */
+    @PluginMethod
+    public void enableWifiClockIn(PluginCall call) {
+        String token = call.getString("token"), url = call.getString("supabaseUrl"), key = call.getString("anonKey");
+        if (token == null || url == null || key == null) { call.reject("token, supabaseUrl and anonKey are required"); return; }
+        boolean bg = Build.VERSION.SDK_INT < 29 || getPermissionState("background") == PermissionState.GRANTED;
+        if (getPermissionState("location") != PermissionState.GRANTED || !bg) { call.reject("NO_BACKGROUND_PERMISSION"); return; }
+        try {
+            JSONObject cfg = new JSONObject();
+            cfg.put("token", token);
+            cfg.put("ssid", call.getString("ssid", "LeoNet Connect"));
+            cfg.put("supabaseUrl", url);
+            cfg.put("anonKey", key);
+            WifiClockIn.saveConfig(getContext(), cfg);
+            WifiClockIn.register(getContext());
+            JSObject r = new JSObject(); r.put("enabled", true); r.put("ssid", cfg.getString("ssid")); call.resolve(r);
+        } catch (Exception e) { call.reject(e.getMessage()); }
+    }
+
+    /** Turn it off; returns the old token so the app can revoke it on the server. */
+    @PluginMethod
+    public void disableWifiClockIn(PluginCall call) {
+        JSONObject cfg = WifiClockIn.config(getContext());
+        WifiClockIn.unregister(getContext());
+        WifiClockIn.clear(getContext());
+        JSObject r = new JSObject(); r.put("enabled", false); r.put("token", cfg != null ? cfg.optString("token") : null); call.resolve(r);
+    }
+
+    @PluginMethod
+    public void wifiStatus(PluginCall call) {
+        JSONObject cfg = WifiClockIn.config(getContext());
+        JSObject r = new JSObject();
+        r.put("enabled", cfg != null);
+        r.put("ssid", cfg != null ? cfg.optString("ssid") : null);
+        r.put("currentSsid", WifiClockIn.currentSsid(getContext()));
+        r.put("lastStatus", WifiClockIn.prefs(getContext()).getString("last_status", null));
+        call.resolve(r);
+    }
 
     private JSObject permState() {
         JSObject r = new JSObject();

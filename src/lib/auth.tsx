@@ -32,4 +32,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={{ session, profile, loading, error, refresh: async () => load((await supabase.auth.getSession()).data.session) }}>{children}</Ctx.Provider>;
 }
 export const useAuth = () => useContext(Ctx);
-export const signOut = () => supabase.auth.signOut();
+export const signOut = async () => { try { const g = await import("./geofence"); await g.disableWifiClockIn(); } catch { /* ignore */ } return supabase.auth.signOut(); };

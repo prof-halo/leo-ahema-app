@@ -3,7 +3,7 @@ import { ErrorBox, Modal, TopBar } from "../../components";
 import { deviceInfo } from "../../lib/device";
 import { dateOnly, FLAG_LABELS, hoursBetween, newKey, timeOnly } from "../../lib/format";
 import { getFix } from "../../lib/location";
-import { geofenceStatus, geofenceSupported, startGeofence, stopGeofence, type StartResult } from "../../lib/geofence";
+import { disableWifiClockIn, enableWifiClockIn, geofenceStatus, geofenceSupported, startGeofence, stopGeofence, wifiClockInStatus, type StartResult, type WifiState } from "../../lib/geofence";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import { useRefData } from "../../lib/useRef";
@@ -128,6 +128,7 @@ export default function Attendance() {
             <button className="btn block" onClick={clockIn} disabled={!!busy}>Clock In</button>
           </div>
         )}
+        <WifiCard native={native} />
         <div className="card">
           <h2>My attendance history</h2>
           {history.filter((h) => h.status !== "open").length === 0 ? <p className="muted">No completed days yet.</p> : history.filter((h) => h.status !== "open").map((h) => {
@@ -159,5 +160,37 @@ export default function Attendance() {
         </Modal>
       ) : null}
     </>
+  );
+}
+
+/** Automatic clock-in when the phone joins the shop Wi-Fi (Android app). */
+function WifiCard({ native }: { native: boolean }) {
+  const [st, setSt] = useState<WifiState | null>(null); const [busy, setBusy] = useState(false); const [note, setNote] = useState<string | null>(null);
+  const refresh = () => void wifiClockInStatus().then(setSt);
+  useEffect(refresh, []);
+  if (!native) return <div className="card"><h2 style={{ fontSize: 16 }}>Automatic clock-in on LeoNet Connect</h2><p className="muted" style={{ margin: 0 }}>Works only in the Leo-Ahema Android app. Browsers and iPhones cannot see which Wi-Fi a phone is on, so clock in with the button above.</p></div>;
+  async function on() {
+    setBusy(true); setNote(null);
+    const r = await enableWifiClockIn();
+    setBusy(false); refresh();
+    setNote(r === "enabled" ? "Turned on. When this phone joins the shop Wi-Fi during work hours, it checks your location once and clocks you in." :
+      r === "no_permission" ? "Location must be set to \"Allow all the time\" for this app, and Location must be on." :
+      r === "update_app" ? "Please install the latest version of the app first." : r);
+  }
+  async function off() { setBusy(true); await disableWifiClockIn(); setBusy(false); refresh(); setNote("Turned off."); }
+  const last = st?.lastStatus ?? null;
+  return (
+    <div className="card">
+      <h2 style={{ fontSize: 16 }}>Automatic clock-in on {st?.ssid || "LeoNet Connect"}</h2>
+      {st === null ? <p className="muted" style={{ margin: 0 }}>Update the app to the latest version to use this.</p> : st.enabled ? <>
+        <p className="muted" style={{ marginTop: 0 }}>On. When this phone joins the shop Wi-Fi between 5 am and closing time, it takes one location reading to confirm you are at the shop and clocks you in. Keep Wi-Fi and Location on.</p>
+        {last ? <p className="muted" style={{ fontSize: 13 }}>Last try: {last.replace("_", " ")}</p> : null}
+        <button className="btn small secondary" disabled={busy} onClick={off}>Turn off</button>
+      </> : <>
+        <p className="muted" style={{ marginTop: 0 }}>Turn this on and you will be clocked in automatically when your phone connects to the shop Wi-Fi. Your location is checked once at that moment only.</p>
+        <button className="btn small" disabled={busy} onClick={on}>{busy ? "Turning on…" : "Turn on automatic clock-in"}</button>
+      </>}
+      {note ? <div className="alert info" style={{ marginTop: 8 }}>{note}</div> : null}
+    </div>
   );
 }

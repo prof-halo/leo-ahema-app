@@ -204,13 +204,13 @@ function SalaryForm({ pay, onClose, onDone }: { pay: Pay; onClose: () => void; o
 }
 
 function RulesForm({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const [v, setV] = useState({ work_days: [1, 2, 3, 4, 5, 6] as number[], work_start: "08:00", work_end: "18:00", late_grace_minutes: 15, payroll_start_date: "" });
+  const [v, setV] = useState({ work_days: [1, 2, 3, 4, 5, 6] as number[], work_start: "08:00", work_end: "18:00", late_grace_minutes: 15, payroll_start_date: "", work_wifi_ssid: "LeoNet Connect" });
   const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { supabase.from("app_settings").select("key,value").in("key", ["work_days", "work_start", "work_end", "late_grace_minutes", "payroll_start_date"]).then(({ data }) => {
+  useEffect(() => { supabase.from("app_settings").select("key,value").in("key", ["work_days", "work_start", "work_end", "late_grace_minutes", "payroll_start_date", "work_wifi_ssid"]).then(({ data }) => {
     const m = Object.fromEntries((data ?? []).map((r: { key: string; value: unknown }) => [r.key, r.value])); setV((o) => ({ ...o, ...m }));
   }); }, []);
   async function save() {
-    const rows = Object.entries(v).filter(([k, val]) => k !== "payroll_start_date" || val).map(([key, value]) => ({ key, value }));
+    const rows = Object.entries(v).filter(([k, val]) => (k !== "payroll_start_date" && k !== "work_wifi_ssid") || val).map(([key, value]) => ({ key, value }));
     const { error } = await supabase.from("app_settings").upsert(rows);
     if (error) setErr(error.message); else onDone();
   }
@@ -226,6 +226,8 @@ function RulesForm({ onClose, onDone }: { onClose: () => void; onDone: () => voi
       <label>Grace period before lateness counts (minutes)</label><input type="number" min="0" max="120" value={v.late_grace_minutes} onChange={(e) => setV({ ...v, late_grace_minutes: +e.target.value })} />
       <label>Count attendance for pay from</label><input type="date" value={v.payroll_start_date} onChange={(e) => setV({ ...v, payroll_start_date: e.target.value })} />
       <p className="muted">Days before this date are never counted as absent or late.</p>
+      <label>Shop Wi-Fi name for automatic clock-in</label><input value={v.work_wifi_ssid} onChange={(e) => setV({ ...v, work_wifi_ssid: e.target.value })} placeholder="LeoNet Connect" />
+      <p className="muted">Staff with the Android app are clocked in when their phone joins this Wi-Fi during work hours and their location confirms they are at a shop. Type it exactly as it appears on the phone. Staff turn it on again after a name change.</p>
       <button className="btn block" onClick={save}>Save</button>
     </Modal>
   );
