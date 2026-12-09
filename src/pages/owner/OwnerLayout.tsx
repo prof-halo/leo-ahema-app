@@ -1,3 +1,4 @@
+import CashUps from "./CashUps";
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Bell } from "../../components";
@@ -31,6 +32,7 @@ const P: Record<string, string> = {
   audit: "M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
   out: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
   menu: "M3 6h18M3 12h18M3 18h18",
+  cash: "M2 6h20v12H2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 12h.01M18 12h.01",
 };
 export const Ico = ({ d, size = 18 }: { d: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[d] ?? d} /></svg>
@@ -67,6 +69,7 @@ export default function OwnerLayout() {
           <div className="sec">Finance</div>
           <Item to="/owner" icon="dash" end>CEO Dashboard</Item>
           <Item to="/owner/transactions" icon="list">Transactions</Item>
+          <Item to="/owner/cash-ups" icon="cash">Cash-ups</Item>
           <Item to="/owner/corrections" icon="fix">Corrections</Item>
           <div className="sec">Staff</div>
           <Item to="/owner/attendance" icon="clock">Attendance</Item>
@@ -93,6 +96,7 @@ export default function OwnerLayout() {
           <Route index element={<Overview />} />
           <Route path="record" element={<RecordEntry />} />
           <Route path="transactions" element={<Transactions />} />
+          <Route path="cash-ups" element={<CashUps />} />
           <Route path="corrections" element={<Corrections />} />
           <Route path="employees" element={<Employees />} />
           <Route path="businesses" element={<Businesses />} />

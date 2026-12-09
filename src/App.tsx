@@ -1,3 +1,4 @@
+import CashUpPage from "./pages/staff/CashUp";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth, signOut } from "./lib/auth";
 import Login from "./pages/Login";
@@ -45,6 +46,7 @@ export default function App() {
       <Route path="/my-transactions" element={<MyTransactions />} />
       <Route path="/attendance" element={<Attendance />} />
       <Route path="/my-pay" element={<MyPay />} />
+      <Route path="/cash-up" element={<CashUpPage />} />
       <Route path="/notifications" element={<Notifications />} />
       <Route path="/privacy" element={<Privacy />} />
       <Route path="*" element={<Navigate to="/" replace />} />
