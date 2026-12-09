@@ -3,18 +3,28 @@ import { cedi, dateOnly } from "./format";
 import { supabase } from "./supabase";
 
 export interface PayDay { date: string; status: "present" | "late" | "absent" | "excused" | "not_yet"; clock_in?: string; late_minutes?: number; deduction: number }
-export interface PayAdj { id: string; kind: "bonus" | "commission" | "deduction" | "excused_day"; work_date: string | null; amount: number; note: string | null }
+export interface PayAdj { id: string; kind: "bonus" | "deduction" | "excused_day"; work_date: string | null; amount: number; note: string | null }
 export interface Pay {
   employee_id: string; code: string; name: string; month: string; salary: number; working_days: number; daily_rate: number;
   present: number; late_days: number; late_minutes: number; absent: number; excused: number;
   absence_deduction: number; lateness_deduction: number; other_deductions: number; total_deductions: number;
   sales: number; commission_percent: number; commission: number; bonus: number; net_pay: number;
+  /** Attendance deductions are only proposed by the app; the CEO approves (or lowers / waives) them. */
+  proposed_attendance_deduction?: number; attendance_deduction?: number;
+  attendance_status?: "none" | "pending" | "approved" | "waived" | "changed";
+  attendance_review?: { approved_amount: number; proposed_amount: number; note: string | null; reviewed_at: string } | null;
+  /** Project commission: paid separately from the Project work page, shown here for information. */
+  project_commission_paid?: number; project_commission_owed?: number;
   adjustments: PayAdj[]; days: PayDay[];
 }
 
 export const monthStart = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
 export const monthLabel = (m: string) => new Date(m + "T12:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
-export const ADJ_LABEL: Record<PayAdj["kind"], string> = { bonus: "Bonus", commission: "Extra commission", deduction: "Deduction", excused_day: "Excused day" };
+export const ADJ_LABEL: Record<PayAdj["kind"], string> = { bonus: "Bonus (CEO's choice)", deduction: "Other deduction", excused_day: "Excused day" };
+export const ATT: Record<NonNullable<Pay["attendance_status"]>, [string, string]> = {
+  none: ["No deduction", "ok"], pending: ["Waiting for CEO approval, not deducted yet", "warn"], approved: ["Approved by CEO", "bad"],
+  waived: ["Waived by CEO", "ok"], changed: ["Approved earlier; new days since, CEO to re-check", "warn"],
+};
 const STATUS: Record<PayDay["status"], [string, string]> = {
   present: ["On time", "ok"], late: ["Late", "warn"], absent: ["Absent", "bad"], excused: ["Excused", "teal"], not_yet: ["Today", "teal"],
 };
@@ -29,14 +39,21 @@ export function PaySlip({ p, showDays = true }: { p: Pay; showDays?: boolean }) 
       <table className="data">
         <tbody>
           {line("Monthly salary", +p.salary)}
-          {+p.absence_deduction ? line(`Absence (${p.absent} day${p.absent === 1 ? "" : "s"} × ${cedi(p.daily_rate)})`, +p.absence_deduction, "−") : null}
-          {+p.lateness_deduction ? line(`Lateness (${p.late_days} day${p.late_days === 1 ? "" : "s"}, ${p.late_minutes} min)`, +p.lateness_deduction, "−") : null}
-          {+p.other_deductions ? line("Other deductions", +p.other_deductions, "−") : null}
-          {+p.commission ? line(`Commission${+p.commission_percent ? ` (${+p.commission_percent}% of ${cedi(p.sales)} sales)` : ""}`, +p.commission, "+") : null}
-          {+p.bonus ? line("Bonus", +p.bonus, "+") : null}
+          {+(p.proposed_attendance_deduction ?? 0) || p.attendance_review ? <tr>
+            <td>Attendance deduction<div className="muted" style={{ fontSize: 12 }}>
+              {[+p.absence_deduction ? `absence ${p.absent} day${p.absent === 1 ? "" : "s"} × ${cedi(p.daily_rate)}` : "", +p.lateness_deduction ? `lateness ${p.late_days} day${p.late_days === 1 ? "" : "s"}, ${p.late_minutes} min` : ""].filter(Boolean).join(" + ")}
+              {" "}= {cedi(p.proposed_attendance_deduction ?? 0)} proposed</div>
+              <span className={"badge " + ATT[p.attendance_status ?? "none"][1]}>{ATT[p.attendance_status ?? "none"][0]}</span>
+              {p.attendance_review?.note ? <span className="muted" style={{ fontSize: 12 }}> {p.attendance_review.note}</span> : null}</td>
+            <td className="num">{+(p.attendance_deduction ?? 0) ? `− ${cedi(p.attendance_deduction ?? 0)}` : cedi(0)}</td></tr> : null}
+          {+p.other_deductions ? line("Other deductions (CEO)", +p.other_deductions, "−") : null}
+          {+p.bonus ? line("Bonus (CEO's choice)", +p.bonus, "+") : null}
           {line("Pay so far this month", +p.net_pay, "", true)}
         </tbody>
       </table>
+      {+(p.project_commission_owed ?? 0) || +(p.project_commission_paid ?? 0) ? (
+        <div className="muted" style={{ marginTop: 6 }}>Project commission is paid separately{+(p.project_commission_paid ?? 0) ? `: ${cedi(p.project_commission_paid ?? 0)} paid this month` : ""}{+(p.project_commission_owed ?? 0) ? `, ${cedi(p.project_commission_owed ?? 0)} earned and still owed` : ""}.</div>
+      ) : null}
       <div className="muted" style={{ marginTop: 6 }}>
         {p.working_days} working days this month, so one day = {cedi(p.daily_rate)}. Present {p.present}, late {p.late_days}, absent {p.absent}, excused {p.excused}.
       </div>
@@ -57,7 +74,7 @@ export function PaySlip({ p, showDays = true }: { p: Pay; showDays?: boolean }) 
   );
 }
 
-export const PAY_RULES = "Pay is calculated fairly and the same way for everyone: one working day is the monthly salary divided by the working days in the month. A missed working day with no clock-in costs one day's pay, unless the owner marks it as excused (leave, sickness, holiday). Clocking in within the grace period after the start time costs nothing; after that, each late minute costs its share of a day's pay, and lateness never costs more than half a day. Deductions can never be more than the salary.";
+export const PAY_RULES = "Pay is the monthly salary, minus any deductions the CEO has approved, plus any bonus the CEO chooses to give. The app works out a proposed attendance deduction the same way for everyone: one working day is the salary divided by the working days in the month; a missed working day with no clock-in is one day's pay unless excused (leave, sickness, holiday); after the grace period each late minute is its share of a day's pay, never more than half a day. Nothing is deducted until the CEO checks and approves it, and the CEO can lower or waive it. Bonuses are at the CEO's discretion and are not based on attendance. Commission comes only from project work (30%) and is paid separately from the Project work page.";
 
 export interface SalaryPayment { id: string; employee_id: string; month: string; amount: number; reference: string | null; payment_method: string | null; business_name: string | null; note: string | null; voided: boolean; paid_at: string }
 

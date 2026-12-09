@@ -4,7 +4,7 @@ import { BLACK, COMPANY, GOLD, pdfFooters, pdfLetterhead, pdfSignatures } from "
 // The built-in PDF fonts have no cedi sign, so PDFs use "GHS".
 const money = (v: number | string) => "GHS " + Number(v || 0).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const STATUS: Record<string, string> = { present: "On time", late: "Late", absent: "Absent", excused: "Excused", not_yet: "Today" };
-const KIND: Record<string, string> = { bonus: "Bonus", commission: "Extra commission", deduction: "Deduction", excused_day: "Excused day" };
+const KIND: Record<string, string> = { bonus: "Bonus", deduction: "Other deduction", excused_day: "Excused day" };
 const fmtDay = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short", timeZone: "UTC" });
 
 type Doc = import("jspdf").jsPDF;
@@ -23,14 +23,17 @@ async function drawSlip(doc: Doc, autoTable: AT, p: Pay, month: string) {
   });
 
   const earn: [string, string][] = [["Monthly salary", money(p.salary)]];
-  if (+p.commission) earn.push([`Commission${+p.commission_percent ? ` (${+p.commission_percent}% of ${money(p.sales)} sales)` : ""}`, money(p.commission)]);
-  if (+p.bonus) earn.push(["Bonus", money(p.bonus)]);
+  if (+p.bonus) earn.push(["Bonus (at the CEO's discretion)", money(p.bonus)]);
   const ded: [string, string][] = [];
-  if (+p.absence_deduction) ded.push([`Absence (${p.absent} day${p.absent === 1 ? "" : "s"} x ${money(p.daily_rate)})`, money(p.absence_deduction)]);
-  if (+p.lateness_deduction) ded.push([`Lateness (${p.late_days} day${p.late_days === 1 ? "" : "s"}, ${p.late_minutes} min)`, money(p.lateness_deduction)]);
-  if (+p.other_deductions) ded.push(["Other deductions", money(p.other_deductions)]);
+  const prop = +(p.proposed_attendance_deduction ?? 0), st = p.attendance_status ?? "none";
+  if (prop || p.attendance_review) {
+    const why = [+p.absence_deduction ? `absence ${p.absent} day${p.absent === 1 ? "" : "s"}` : "", +p.lateness_deduction ? `lateness ${p.late_minutes} min` : ""].filter(Boolean).join(", ");
+    const label = st === "pending" ? `Attendance (${why}): proposed ${money(prop)}, awaiting CEO approval` : st === "waived" ? `Attendance (${why}): waived by CEO` : `Attendance (${why}), approved by CEO${p.attendance_review?.note ? `: ${p.attendance_review.note}` : ""}`;
+    ded.push([label, money(p.attendance_deduction ?? 0)]);
+  }
+  if (+p.other_deductions) ded.push(["Other deductions (CEO)", money(p.other_deductions)]);
   if (!ded.length) ded.push(["No deductions", money(0)]);
-  const grossTotal = +p.salary + +p.commission + +p.bonus;
+  const grossTotal = +p.salary + +p.bonus;
 
   autoTable(doc, {
     head: [["Earnings", "Amount"]], headStyles: { fillColor: BLACK, textColor: GOLD }, styles: { fontSize: 9.5, cellPadding: 3 }, columnStyles: { 1: { halign: "right", cellWidth: 120 } },

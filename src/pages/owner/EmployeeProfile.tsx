@@ -59,7 +59,7 @@ export default function EmployeeProfile({ p, wifi, onClose, onEdit, onReset }: {
       <Row k="Account created" v={dateOnly(p.created_at)} />
       {isStaff ? <>
         <Row k="Monthly salary" v={+(p.monthly_salary ?? 0) ? cedi(+(p.monthly_salary ?? 0)) : <span className="badge warn">not set</span>} />
-        <Row k="Commission" v={`${+(p.commission_percent ?? 0)}%`} />
+        <Row k="Commission" v="30% of project work (see Project work)" />
 
         <h2 style={{ fontSize: 16, margin: "14px 0 4px" }}>WiFi login</h2>
         {wifi?.username || wifi?.password ? <>
@@ -73,7 +73,7 @@ export default function EmployeeProfile({ p, wifi, onClose, onEdit, onReset }: {
         <Row k="Entries recorded" v={`${live.length} · income ${cedi(income)} · expenses ${cedi(expense)}`} />
         {pay ? <>
           <Row k="Pay so far this month" v={cedi(pay.net_pay)} />
-          <Row k="Deductions so far" v={cedi(pay.total_deductions)} />
+          <Row k="Approved deductions" v={cedi(pay.total_deductions)} />
           <Row k="Salary status" v={status ? <span className={"badge " + status.cls}>{status.label}</span> : null} />
         </> : null}
 

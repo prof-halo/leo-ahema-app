@@ -87,7 +87,7 @@ function AddEmployee({ existing, onClose, onDone }: { existing: Profile[]; onClo
         id = (data as { id: string } | null)?.id;
       }
       if (+salary > 0) {
-        const m = id ? await saveSalary(id, +salary, 0) : "account not found";
+        const m = id ? await saveSalary(id, +salary) : "account not found";
         note = m ? ` The salary was not saved (${m}); set it on the Dashboard.` : ` Salary ${cedi(+salary)} a month.`;
       }
       if (wu || wp) {
@@ -130,14 +130,13 @@ function AddEmployee({ existing, onClose, onDone }: { existing: Profile[]; onClo
 function EditEmployee({ p, wifi, onClose, onDone }: { p: Profile; wifi?: Wifi; onClose: () => void; onDone: () => void }) {
   const [v, setV] = useState({ full_name: p.full_name, position: p.position ?? "", phone: p.phone ?? "", date_employed: p.date_employed ?? "", employment_status: p.employment_status });
   const [salary, setSalary] = useState(+(p.monthly_salary ?? 0) ? String(+(p.monthly_salary ?? 0)) : "");
-  const [pct, setPct] = useState(+(p.commission_percent ?? 0) ? String(+(p.commission_percent ?? 0)) : "");
   const [wu, setWu] = useState(wifi?.username ?? ""); const [wp, setWp] = useState(wifi?.password ?? "");
   const [err, setErr] = useState<string | null>(null);
   async function save(e: React.FormEvent) {
     e.preventDefault();
     const { error } = await supabase.from("profiles").update({ ...v, position: v.position || null, phone: v.phone || null, date_employed: v.date_employed || null }).eq("id", p.id);
     if (error) return setErr(error.message);
-    if (p.role === "employee") { const m = await saveSalary(p.id, +salary || 0, +pct || 0); if (m) return setErr(m); }
+    if (p.role === "employee") { const m = await saveSalary(p.id, +salary || 0); if (m) return setErr(m); }
     if (p.role === "employee" && (wu !== (wifi?.username ?? "") || wp !== (wifi?.password ?? ""))) { const m = await saveWifi(p.id, wu, wp); if (m) return setErr(m); }
     onDone();
   }
@@ -155,7 +154,6 @@ function EditEmployee({ p, wifi, onClose, onDone }: { p: Profile; wifi?: Wifi; o
         </div>
         {p.role === "employee" ? <div className="row">
           <div><label>Monthly salary (GH₵)</label><input type="number" min="0" step="0.01" value={salary} onChange={(e) => setSalary(e.target.value)} placeholder="e.g. 200" /></div>
-          <div><label>Commission (%)</label><input type="number" min="0" max="100" step="0.1" value={pct} onChange={(e) => setPct(e.target.value)} placeholder="0" /></div>
         </div> : null}
         {p.role === "employee" ? <div className="row">
           <div><label>WiFi username</label><input value={wu} onChange={(e) => setWu(e.target.value)} autoComplete="off" /></div>
