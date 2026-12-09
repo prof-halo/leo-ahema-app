@@ -39,28 +39,52 @@ export const signOut = async () => { try { const g = await import("./geofence");
 export const IDLE_MINUTES = 15;
 const IDLE_KEY = "la_last_activity";
 export function useIdleLogout(enabled: boolean) {
+  const [warn, setWarn] = useState(false);
+  const [stay, setStay] = useState<() => void>(() => () => {});
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) { setWarn(false); return; }
     const limit = IDLE_MINUTES * 60_000;
+    const warnAt = limit - 60_000;
     const now = () => Date.now();
     const last = () => +(localStorage.getItem(IDLE_KEY) || 0);
     let ended = false;
     const end = () => {
       if (ended) return; ended = true;
+      setWarn(false);
       sessionStorage.setItem("la_idle_out", "1");
       localStorage.removeItem(IDLE_KEY);
       void supabase.auth.signOut();
     };
-    const check = () => { const l = last(); if (l && now() - l > limit) end(); };
+    const check = () => {
+      const l = last(); if (!l) return;
+      const idle = now() - l;
+      if (idle > limit) end(); else setWarn(idle > warnAt);
+    };
     check(); // reopened after a long break
-    if (!ended) localStorage.setItem(IDLE_KEY, String(now()));
     let lastWrite = 0;
-    const touch = () => { const t = now(); if (t - lastWrite > 15_000) { lastWrite = t; check(); if (!ended) localStorage.setItem(IDLE_KEY, String(t)); } };
+    const mark = (t: number) => { lastWrite = t; localStorage.setItem(IDLE_KEY, String(t)); setWarn(false); };
+    if (!ended) mark(now());
+    const touch = () => { const t = now(); if (t - lastWrite > 15_000) { check(); if (!ended) mark(t); } };
+    setStay(() => () => { check(); if (!ended) mark(now()); });
     const evs = ["pointerdown", "keydown", "touchstart", "scroll", "wheel"];
     evs.forEach((e) => window.addEventListener(e, touch, { passive: true }));
     const onVis = () => { if (document.visibilityState === "visible") check(); };
     document.addEventListener("visibilitychange", onVis);
-    const iv = window.setInterval(check, 30_000);
+    const iv = window.setInterval(check, 5_000);
     return () => { evs.forEach((e) => window.removeEventListener(e, touch)); document.removeEventListener("visibilitychange", onVis); clearInterval(iv); };
   }, [enabled]);
+  return { warn, stay };
+}
+
+/** "You'll be signed out in 1 minute" bar with a Stay signed in button. */
+export function IdleWarning() {
+  const { session } = useAuth();
+  const { warn, stay } = useIdleLogout(!!session);
+  if (!warn) return null;
+  return (
+    <div className="idle-warn" role="alertdialog" aria-live="assertive">
+      <span>You'll be signed out in 1 minute because there's been no activity.</span>
+      <button className="btn" onClick={() => stay()}>Stay signed in</button>
+    </div>
+  );
 }
