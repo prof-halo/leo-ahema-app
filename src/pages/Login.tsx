@@ -47,7 +47,7 @@ export default function Login({ notice, onSignOut }: { notice?: string | null; o
         <button className="btn block" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
         <p className="muted center" style={{ marginBottom: 0 }}>Forgot your password? Staff: ask the CEO to reset it.</p>
       </form>
-      <p className="center muted"><Link to="/privacy">Privacy and location notice</Link></p>
+      <p className="center muted"><a href="/downloads/leo-ahema-staff.apk" download>Download the Android staff app</a> · <Link to="/privacy">Privacy and location notice</Link></p>
     </div>
   );
 }
