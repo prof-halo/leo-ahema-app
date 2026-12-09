@@ -5,24 +5,51 @@ import { Capacitor } from "@capacitor/core";
  * - iPhone/iPad (Safari and the Home Screen app, where downloads of generated files fail): the share sheet
  *   (Save to Files, Print, WhatsApp...), with a tap-to-open fallback;
  * - other browsers and the Windows app: normal download;
- * - the Android app (its web view cannot download generated files): writes it to the phone,
- *   then opens the share sheet so it can be opened, saved to Files/Drive, or sent on WhatsApp.
+ * - the Android app (its web view cannot download generated files): writes it to the phone and opens the
+ *   share sheet; older app builds without that get a private 10-minute download link opened in Chrome;
+ * - Android browsers: normal download plus a tap-to-share/open backup bar.
  */
 export async function saveFile(blob: Blob, name: string): Promise<void> {
-  if (Capacitor.isNativePlatform()) {
-    if (!Capacitor.isPluginAvailable("Filesystem") || !Capacitor.isPluginAvailable("Share"))
-      throw new Error("This version of the app can't save files. Update it from the menu: App & updates. Or open the website in Chrome.");
-    const [{ Filesystem, Directory }, { Share }] = await Promise.all([import("@capacitor/filesystem"), import("@capacitor/share")]);
-    const data = await blobToBase64(blob);
-    const { uri } = await Filesystem.writeFile({ path: name, data, directory: Directory.Cache });
-    await Share.share({ title: name, files: [uri], dialogTitle: "Open or save " + name });
-    return;
-  }
+  if (Capacitor.isNativePlatform()) return nativeSave(blob, name);
   if (isIOS()) return iosSave(blob, name);
   const u = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(u), 10_000);
+  // Phone browsers (Chrome on Android, the Home Screen app) sometimes drop a download silently:
+  // offer a tap to share or open it as a backup.
+  if (/Android/i.test(navigator.userAgent)) readyPrompt(new File([blob], name, { type: blob.type || "application/octet-stream" }), name);
+}
+
+/** Android app: save to the phone and open the share sheet; if that isn't possible (older app builds), open a private download link in Chrome. */
+async function nativeSave(blob: Blob, name: string) {
+  if (Capacitor.isPluginAvailable("Filesystem") && Capacitor.isPluginAvailable("Share")) {
+    try {
+      const [{ Filesystem, Directory }, { Share }] = await Promise.all([import("@capacitor/filesystem"), import("@capacitor/share")]);
+      const data = await blobToBase64(blob);
+      const { uri } = await Filesystem.writeFile({ path: name, data, directory: Directory.Cache });
+      try { await Share.share({ title: name, files: [uri], dialogTitle: "Open or save " + name }); }
+      catch (e) { if (/cancel/i.test(String((e as Error)?.message ?? e))) return; throw e; }
+      return;
+    } catch (e) { console.warn("Native save failed, using a download link", e); }
+  }
+  await cloudLink(blob, name);
+}
+
+/** Uploads the file to the user's own private folder and opens a 10-minute download link (the app hands it to Chrome). */
+async function cloudLink(blob: Blob, name: string) {
+  const { supabase } = await import("./supabase");
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) throw new Error("Please sign in again, then retry.");
+  const dir = u.user.id;
+  const old = await supabase.storage.from("downloads").list(dir, { limit: 100 });
+  if (old.data?.length) await supabase.storage.from("downloads").remove(old.data.map((f) => `${dir}/${f.name}`));
+  const path = `${dir}/${Date.now()}-${name.replace(/[^\w.-]+/g, "_")}`;
+  const up = await supabase.storage.from("downloads").upload(path, blob, { contentType: blob.type || "application/octet-stream", upsert: true });
+  if (up.error) throw new Error("Could not prepare the download (" + up.error.message + "). Update the app from App & updates, or open the website in Chrome.");
+  const { data, error } = await supabase.storage.from("downloads").createSignedUrl(path, 600, { download: name });
+  if (error || !data) throw new Error("Could not prepare the download link. Please try again.");
+  location.href = data.signedUrl;
 }
 
 function blobToBase64(blob: Blob): Promise<string> {
