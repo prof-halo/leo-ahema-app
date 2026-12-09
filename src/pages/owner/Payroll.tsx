@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ErrorBox, Modal } from "../../components";
 import { cedi } from "../../lib/format";
-import { ADJ_LABEL, ATT, monthLabel, monthStart, PAY_RULES, PaidList, PaySlip, paidStatus, usePaidThrough, type Pay, type PayAdj, type SalaryPayment } from "../../lib/payroll";
+import { ADJ_LABEL, ATT, UnpaidSalaryReminder, monthLabel, monthStart, PAY_RULES, PaidList, PaySlip, paidStatus, usePaidThrough, type Pay, type PayAdj, type SalaryPayment } from "../../lib/payroll";
 import { supabase } from "../../lib/supabase";
 import { saveSalary } from "./StaffPay";
 import { downloadAllPayslips, downloadPayslip } from "../../lib/payslipPdf";
@@ -11,7 +11,8 @@ import { withCommission } from "../../lib/projects";
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export default function Payroll() {
-  const [month, setMonth] = useState(monthStart());
+  const [sp] = useSearchParams();
+  const [month, setMonth] = useState(/^\d{4}-\d{2}-01$/.test(sp.get("month") ?? "") ? sp.get("month")! : monthStart());
   const [rows, setRows] = useState<Pay[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<Pay | null>(null);
@@ -32,6 +33,7 @@ export default function Payroll() {
     if (open) setOpen(list.find((x) => x.employee_id === open.employee_id) ?? null);
   }
   useEffect(() => { setRows(null); void load(); }, [month]);
+  useEffect(() => { const m = sp.get("month"); if (m && /^\d{4}-\d{2}-01$/.test(m)) setMonth(m); }, [sp]);
 
   const total = (k: keyof Pay) => (rows ?? []).reduce((a, r) => a + Number(r[k] ?? 0), 0);
   const shift = (n: number) => { const d = new Date(month + "T12:00:00"); d.setMonth(d.getMonth() + n); setMonth(monthStart(d)); };
@@ -48,6 +50,7 @@ export default function Payroll() {
           <button className="btn small" disabled={!rows?.some((r) => +r.salary) || busy} onClick={() => pdf(() => downloadAllPayslips(rows!.filter((r) => +r.salary), month))}>{busy ? "Preparing PDF…" : "Download all payslips (PDF)"}</button>
         </div>
       </div>
+      {month === monthStart() ? <UnpaidSalaryReminder /> : null}
       <p className="muted">{PAY_RULES}</p>
       <ErrorBox msg={err} />
       {!rows ? <p className="muted">Loading…</p> : (

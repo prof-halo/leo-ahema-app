@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { cedi, dateOnly } from "./format";
 import { supabase } from "./supabase";
 import type { PayCommission } from "./projects";
@@ -126,7 +127,33 @@ export function PaidList({ items }: { items: SalaryPayment[] }) {
 
 /** Months up to and including this one were paid before salary payments were recorded in the app (app setting). */
 export function usePaidThrough() {
-  const [v, setV] = useState<string | null>(null);
+  const [v, setV] = useState<string | null | undefined>(undefined);
   useEffect(() => { void supabase.from("app_settings").select("value").eq("key", "salary_paid_through").maybeSingle().then(({ data }) => setV(data ? String((data as { value: unknown }).value) : null)); }, []);
   return v;
+}
+
+/** CEO reminder: last month's salaries that are not yet fully paid, with a link to pay them in Payroll. */
+export function UnpaidSalaryReminder({ compact = false }: { compact?: boolean }) {
+  const paidThrough = usePaidThrough();
+  const prev = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return monthStart(d); })();
+  const [list, setList] = useState<{ name: string; due: number }[] | null>(null);
+  useEffect(() => {
+    if (paidThrough === undefined) return;
+    void Promise.all([
+      supabase.rpc("payroll_month", { p_month: prev, p_employee: null }),
+      supabase.from("salary_payments").select("*").eq("month", prev),
+    ]).then(([a, b]) => {
+      const rows = (a.data as Pay[] | null) ?? []; const pays = (b.data as SalaryPayment[] | null) ?? [];
+      setList(rows.filter((r) => +r.net_pay > 0).map((r) => { const st = paidStatus(r, pays, paidThrough); return { name: r.name.split(" ")[0], due: Math.max(0, +r.net_pay - st.paid) }; }).filter((x) => x.due > 0.005));
+    });
+  }, [paidThrough]);
+  if (!list?.length) return null;
+  const total = list.reduce((a, x) => a + x.due, 0);
+  return (
+    <div className="alert warn" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: compact ? 0 : undefined }}>
+      <span style={{ flex: 1, minWidth: 200 }}>⏰ <b>{monthLabel(prev)} salaries not fully paid: {cedi(total)}</b>
+        <span style={{ display: "block", fontSize: 13 }}>{list.map((x) => `${x.name} ${cedi(x.due)}`).join(" · ")}</span></span>
+      <Link className="btn small" to={`/owner/payroll?month=${prev}`}>Pay in Payroll</Link>
+    </div>
+  );
 }

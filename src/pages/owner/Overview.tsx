@@ -6,6 +6,7 @@ import { cedi } from "../../lib/format";
 import { supabase } from "../../lib/supabase";
 import { useRefData } from "../../lib/useRef";
 import StaffPay from "./StaffPay";
+import { UnpaidSalaryReminder } from "../../lib/payroll";
 import { exportExcel, exportPdf, type Range, type Summary } from "../../lib/exporter";
 
 type Preset = "today" | "week" | "month" | "lastmonth" | "year" | "all" | "custom";
@@ -176,6 +177,7 @@ export default function Overview() {
         <label>From <input type="date" value={from} max={to} onChange={(e) => setRange([e.target.value, to])} /></label>
         <label>To <input type="date" value={to} min={from} onChange={(e) => setRange([from, e.target.value])} /></label>
       </div> : null}
+      <UnpaidSalaryReminder />
       <ErrorBox msg={err} />{busy ? <div className="alert info">{busy}</div> : null}
       {!s ? (err ? null : <p className="muted">Loading…</p>) : <>
         <div className="dash-hero">
