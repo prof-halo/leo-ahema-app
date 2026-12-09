@@ -168,7 +168,7 @@ function WifiCard({ native }: { native: boolean }) {
   const [st, setSt] = useState<WifiState | null>(null); const [busy, setBusy] = useState(false); const [note, setNote] = useState<string | null>(null);
   const refresh = () => void wifiClockInStatus().then(setSt);
   useEffect(refresh, []);
-  if (!native) return <div className="card"><h2 style={{ fontSize: 16 }}>Automatic clock-in on LeoNet Connect</h2><p className="muted" style={{ margin: 0 }}>Works only in the Leo-Ahema Android app. Browsers and iPhones cannot see which Wi-Fi a phone is on, so clock in with the button above. On an Android phone, <a href="/downloads/leo-ahema-staff.apk" download>download the app here</a> (allow "install unknown apps" when asked).</p></div>;
+  if (!native) return <div className="card"><h2 style={{ fontSize: 16 }}>Automatic clock-in on LeoNet Connect</h2><p className="muted" style={{ margin: 0 }}>Works only in the Leo-Ahema Android app. Browsers and iPhones cannot see which Wi-Fi a phone is on, so clock in with the button above. On an Android phone, <a href="https://github.com/prof-halo/leo-ahema-app/releases/download/latest-apk/leo-ahema-staff.apk">download the app here</a> (allow "install unknown apps" when asked).</p></div>;
   async function on() {
     setBusy(true); setNote(null);
     const r = await enableWifiClockIn();

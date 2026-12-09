@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 
-/** Android app only: shows a banner when a newer app version is published at /downloads/version.json. */
+/** Android app only: shows a banner when a newer app build is published as the GitHub release "latest-apk". */
 export function AppUpdateBanner() {
   const [newer, setNewer] = useState<{ versionName: string; url: string } | null>(null);
   useEffect(() => {
@@ -10,10 +10,12 @@ export function AppUpdateBanner() {
       try {
         const { App } = await import("@capacitor/app");
         const info = await App.getInfo();
-        const r = await fetch("/downloads/version.json", { cache: "no-store" });
+        // Public GitHub release "latest-apk" is rebuilt on every change; its title carries the build number.
+        const r = await fetch("https://api.github.com/repos/prof-halo/leo-ahema-app/releases/tags/latest-apk", { cache: "no-store" });
         if (!r.ok) return;
-        const v = (await r.json()) as { versionCode: number; versionName: string; url?: string };
-        if (+v.versionCode > +(info.build || 0)) setNewer({ versionName: v.versionName, url: v.url ?? "/downloads/leo-ahema-staff.apk" });
+        const rel = (await r.json()) as { name?: string };
+        const n = +((rel.name ?? "").match(/build (\d+)/)?.[1] ?? 0);
+        if (n > +(info.build || 0)) setNewer({ versionName: "1.0." + n, url: "https://github.com/prof-halo/leo-ahema-app/releases/download/latest-apk/leo-ahema-staff.apk" });
       } catch { /* no update info */ }
     })();
   }, []);
