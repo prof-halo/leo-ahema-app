@@ -31,3 +31,32 @@ export function projectStage(r: ProjectRow): { cls: string; label: string } {
   if (r.completion_date) return { cls: "warn", label: "Completed, awaiting full payment" };
   return { cls: "", label: "In progress" };
 }
+
+export interface PayCommission {
+  /** 30% of every project the employee has brought in or written, finished or not. */
+  gathered: number; earned: number; pending: number; paid_total: number; owed: number; projects: number;
+  /** Commission actually paid in the payslip month. */
+  paid_month: number; payments_month: CommissionPayment[];
+}
+
+/** Adds each employee's project commission to payroll rows (RLS: staff only get their own projects and payments). */
+export async function withCommission<T extends { employee_id: string; month?: string }>(rows: T[], month: string): Promise<(T & { pc: PayCommission })[]> {
+  const { supabase } = await import("./supabase");
+  const [ps, cp] = await Promise.all([
+    supabase.from("project_status").select("*"),
+    supabase.from("commission_payments").select("*").order("paid_on"),
+  ]);
+  const projects = (ps.data as ProjectRow[] | null) ?? []; const pays = (cp.data as CommissionPayment[] | null) ?? [];
+  const by = new Map(commissionByStaff(projects, pays).map((s) => [s.employee_id, s]));
+  const m0 = month.slice(0, 7);
+  return rows.map((r) => {
+    const s = by.get(r.employee_id);
+    const pm = pays.filter((p) => p.employee_id === r.employee_id && p.paid_on.slice(0, 7) === m0);
+    const paidTotal = pays.filter((p) => p.employee_id === r.employee_id).reduce((a, p) => a + +p.amount, 0);
+    return { ...r, pc: {
+      gathered: s ? s.earned + s.pending : 0, earned: s?.earned ?? 0, pending: s?.pending ?? 0, projects: s?.projects ?? 0,
+      paid_total: paidTotal, owed: Math.max(0, (s?.earned ?? 0) - paidTotal),
+      paid_month: pm.reduce((a, p) => a + +p.amount, 0), payments_month: pm,
+    } };
+  });
+}

@@ -6,6 +6,7 @@ import { monthLabel, monthStart, PAY_RULES, PaidList, PaySlip, paidStatus, usePa
 import { PushToggle } from "../../lib/push";
 import { supabase } from "../../lib/supabase";
 import { downloadPayslip } from "../../lib/payslipPdf";
+import { withCommission } from "../../lib/projects";
 
 export default function MyPay() {
   const { profile } = useAuth();
@@ -17,7 +18,7 @@ export default function MyPay() {
   const paidThrough = usePaidThrough();
   useEffect(() => {
     setP(null); setErr(null);
-    supabase.rpc("payroll_month", { p_month: month, p_employee: profile!.id }).then(({ data, error }) => (error ? setErr(error.message) : setP((data as Pay[])[0] ?? null)));
+    supabase.rpc("payroll_month", { p_month: month, p_employee: profile!.id }).then(async ({ data, error }) => { if (error) return setErr(error.message); const r = (data as Pay[])[0]; setP(r ? (await withCommission([r], month))[0] : null); });
     supabase.from("salary_payments").select("*").eq("month", month).order("paid_at").then(({ data, error }) => setPaid(error ? [] : (data as SalaryPayment[])));
   }, [month]);
   const shift = (n: number) => { const d = new Date(month + "T12:00:00"); d.setMonth(d.getMonth() + n); setMonth(monthStart(d)); };

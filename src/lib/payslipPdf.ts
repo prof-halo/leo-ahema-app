@@ -33,7 +33,7 @@ async function drawSlip(doc: Doc, autoTable: AT, p: Pay, month: string) {
   }
   if (+p.other_deductions) ded.push(["Other deductions (CEO)", money(p.other_deductions)]);
   if (!ded.length) ded.push(["No deductions", money(0)]);
-  const grossTotal = +p.salary + +p.bonus;
+  const grossTotal = +p.salary + +(p.bonus || 0);
 
   autoTable(doc, {
     head: [["Earnings", "Amount"]], headStyles: { fillColor: BLACK, textColor: GOLD }, styles: { fontSize: 9.5, cellPadding: 3 }, columnStyles: { 1: { halign: "right", cellWidth: 120 } },
@@ -48,6 +48,23 @@ async function drawSlip(doc: Doc, autoTable: AT, p: Pay, month: string) {
     body: [[finished ? "NET PAY" : "NET PAY SO FAR", money(p.net_pay)]],
   });
 
+  if (p.pc && (p.pc.gathered || p.pc.paid_total)) {
+    const c = p.pc;
+    autoTable(doc, {
+      head: [["Project commission (30% of project work)", "Amount"]], headStyles: { fillColor: [40, 110, 70] }, styles: { fontSize: 9.5, cellPadding: 3 }, columnStyles: { 1: { halign: "right", cellWidth: 120 } },
+      body: [
+        ...c.payments_month.map((x) => [`Paid ${fmtDay(x.paid_on)}${x.payment_method ? ` (${x.payment_method})` : ""}${x.note ? ` - ${x.note}` : ""}`, money(x.amount)]),
+        [{ content: "Commission paid this month", styles: { fontStyle: "bold" } }, { content: money(c.paid_month), styles: { fontStyle: "bold" } }],
+        [`Gathered so far: ${c.projects} project${c.projects === 1 ? "" : "s"} (${money(c.earned)} earned, ${money(c.pending)} awaiting completion)`, money(c.gathered)],
+        ["Commission paid to date / still owed", `${money(c.paid_total)} / ${money(c.owed)}`],
+      ],
+    });
+    if (c.paid_month) autoTable(doc, {
+      theme: "plain", styles: { fontSize: 12, fontStyle: "bold", cellPadding: 5, fillColor: [250, 243, 222] }, columnStyles: { 1: { halign: "right", cellWidth: 160 } },
+      body: [["TOTAL RECEIVED (SALARY + COMMISSION)", money(+p.net_pay + c.paid_month)]],
+    });
+  }
+
   const adj = p.adjustments.filter((a) => a.note || a.kind !== "excused_day");
   if (adj.length) autoTable(doc, {
     margin: { bottom: 180 }, head: [["Adjustment", "Date / amount", "Note"]], headStyles: { fillColor: [90, 100, 115] }, styles: { fontSize: 8.5, cellPadding: 2.5 },
@@ -61,7 +78,7 @@ async function drawSlip(doc: Doc, autoTable: AT, p: Pay, month: string) {
 
   const H = doc.internal.pageSize.getHeight();
   doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(110);
-  doc.text(doc.splitTextToSize("One working day = monthly salary / working days in the month. A missed working day costs one day's pay unless excused. Lateness after the grace period costs its share of a day's pay, capped at half a day. Deductions never exceed the salary.", W - 80), 40, H - 170);
+  doc.text(doc.splitTextToSize("Attendance deductions are proposed by the app (one day = monthly salary / working days; absence = one day unless excused; lateness after the grace period is pro-rated, at most half a day) and only apply once verified and approved by the CEO. Bonuses are at the CEO's discretion. Commission is 30% of project work only and is paid separately.", W - 80), 40, H - 170);
   pdfSignatures(doc, H - 102);
   doc.setFontSize(7.5); doc.setTextColor(110);
   doc.text(`Generated ${new Date().toLocaleString("en-GB")} from the ${COMPANY.name} app.`, 40, H - 44);

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ErrorBox } from "../../components";
 import { cedi } from "../../lib/format";
 import { monthLabel, monthStart, type Pay } from "../../lib/payroll";
+import { withCommission } from "../../lib/projects";
 import { supabase } from "../../lib/supabase";
 
 /** Saves salary (commission is project-only, so it is always 0 here) and confirms the row really changed (RLS can silently match 0 rows). */
@@ -26,7 +27,7 @@ export default function StaffPay() {
   async function load() {
     const { data, error } = await supabase.rpc("payroll_month", { p_month: month, p_employee: null });
     if (error) return setErr(error.message);
-    const list = data as Pay[]; setRows(list);
+    const list: Pay[] = await withCommission(data as Pay[], month); setRows(list);
     setEdit(Object.fromEntries(list.map((r) => [r.employee_id, { salary: +r.salary ? String(+r.salary) : "", pct: +r.commission_percent ? String(+r.commission_percent) : "" }])));
   }
   useEffect(() => { void load(); }, []);
@@ -50,7 +51,7 @@ export default function StaffPay() {
       {!rows ? <p className="muted">Loading…</p> : rows.length === 0 ? <p className="muted">No employees yet.</p> : (
         <div style={{ overflowX: "auto" }}>
           <table className="data salary-table">
-            <thead><tr><th>Employee</th><th>Monthly salary (GH₵)</th><th className="num">Approved deductions</th><th className="num">Pay so far</th><th></th></tr></thead>
+            <thead><tr><th>Employee</th><th>Monthly salary (GH₵)</th><th className="num">Approved deductions</th><th className="num">Pay so far</th><th className="num">Commission so far</th><th></th></tr></thead>
             <tbody>{rows.map((r) => {
               const e = edit[r.employee_id] ?? { salary: "", pct: "" };
               const dirty = +(e.salary || 0) !== +r.salary;
@@ -61,6 +62,7 @@ export default function StaffPay() {
                     onChange={(x) => setEdit({ ...edit, [r.employee_id]: { ...e, salary: x.target.value } })} /></td>
                   <td className="num amt-out" data-l="Approved deductions">{+r.total_deductions ? `− ${cedi(r.total_deductions)}` : cedi(0)}</td>
                   <td className="num" data-l="Pay so far" style={{ fontWeight: 800 }}>{cedi(r.net_pay)}</td>
+                  <td className="num" data-l="Commission so far">{cedi(r.pc?.gathered ?? 0)}{r.pc?.owed ? <div><span className="badge warn">{cedi(r.pc.owed)} owed</span></div> : null}</td>
                   <td><button className="btn small" disabled={!dirty || busy === r.employee_id} onClick={() => save(r)}>{busy === r.employee_id ? "Saving…" : "Save"}</button></td>
                 </tr>);
             })}</tbody>

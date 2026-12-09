@@ -6,6 +6,7 @@ import { ADJ_LABEL, ATT, monthLabel, monthStart, PAY_RULES, PaidList, PaySlip, p
 import { supabase } from "../../lib/supabase";
 import { saveSalary } from "./StaffPay";
 import { downloadAllPayslips, downloadPayslip } from "../../lib/payslipPdf";
+import { withCommission } from "../../lib/projects";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -25,7 +26,7 @@ export default function Payroll() {
     setErr(null);
     const { data, error } = await supabase.rpc("payroll_month", { p_month: month, p_employee: null });
     if (error) { setErr(error.message); return; }
-    const list = data as Pay[]; setRows(list);
+    const list: Pay[] = await withCommission(data as Pay[], month); setRows(list);
     const sp = await supabase.from("salary_payments").select("*").eq("month", month).order("paid_at");
     setPaid(sp.error ? [] : (sp.data as SalaryPayment[]));
     if (open) setOpen(list.find((x) => x.employee_id === open.employee_id) ?? null);
@@ -52,9 +53,9 @@ export default function Payroll() {
       {!rows ? <p className="muted">Loading…</p> : (
         <div className="card" style={{ overflowX: "auto" }}>
           <table className="data">
-            <thead><tr><th>Employee</th><th className="num">Salary</th><th className="num">Absent</th><th className="num">Late</th><th className="num">Deductions</th><th className="num">Bonus</th><th className="num">Pay so far</th><th className="num">Paid</th><th></th></tr></thead>
+            <thead><tr><th>Employee</th><th className="num">Salary</th><th className="num">Absent</th><th className="num">Late</th><th className="num">Deductions</th><th className="num">Bonus</th><th className="num">Commission (projects)</th><th className="num">Pay so far</th><th className="num">Paid</th><th></th></tr></thead>
             <tbody>
-              {rows.length === 0 ? <tr><td colSpan={9} className="muted">No employees yet.</td></tr> : rows.map((r) => (
+              {rows.length === 0 ? <tr><td colSpan={10} className="muted">No employees yet.</td></tr> : rows.map((r) => (
                 <tr key={r.employee_id}>
                   <td>{r.name} <span className="muted">({r.code})</span>{!+r.salary ? <div><span className="badge warn">salary not set</span></div> : null}</td>
                   <td className="num">{cedi(r.salary)}</td>
@@ -63,11 +64,13 @@ export default function Payroll() {
                   <td className="num amt-out">{+r.total_deductions ? `− ${cedi(r.total_deductions)}` : cedi(0)}
                     {r.attendance_status === "pending" || r.attendance_status === "changed" ? <div><button className="badge warn" style={{ border: 0, cursor: "pointer" }} onClick={() => setOpen(r)}>{cedi(r.proposed_attendance_deduction ?? 0)} to approve</button></div> : null}</td>
                   <td className="num amt-in">{+r.bonus ? `+ ${cedi(r.bonus)}` : cedi(0)}</td>
+                  <td className="num">{r.pc?.paid_month ? <div className="amt-in">+ {cedi(r.pc.paid_month)} paid</div> : null}<div><b>{cedi(r.pc?.gathered ?? 0)}</b> <span className="muted">so far</span></div>
+                    {r.pc?.owed ? <span className="badge warn">{cedi(r.pc.owed)} owed</span> : r.pc?.pending ? <span className="muted" style={{ fontSize: 12 }}>{cedi(r.pc.pending)} pending</span> : null}</td>
                   <td className="num" style={{ fontWeight: 800 }}>{cedi(r.net_pay)}</td>
                   <td className="num">{(() => { const st = paidStatus(r, paid, paidThrough); return <>{cedi(st.paid)}<div><span className={"badge " + st.cls}>{st.label}</span></div></>; })()}</td>
                   <td><div className="acts"><Link className="btn small" to={`/owner/record?employee=${r.employee_id}&month=${month}`}>Pay</Link> <button className="btn small secondary" onClick={() => setOpen(r)}>Details</button> <button className="btn small secondary" onClick={() => setEditPay(r)}>Salary</button> <button className="btn small secondary" disabled={!+r.salary || busy} title={+r.salary ? "Download payslip" : "Set a salary first"} onClick={() => pdf(() => downloadPayslip(r, month))}>Payslip</button></div></td>
                 </tr>))}
-              {rows.length > 1 ? <tr><td><b>Total</b></td><td className="num"><b>{cedi(total("salary"))}</b></td><td></td><td></td><td className="num"><b>− {cedi(total("total_deductions"))}</b></td><td className="num"><b>+ {cedi(total("bonus"))}</b></td><td className="num"><b>{cedi(total("net_pay"))}</b></td><td className="num"><b>{cedi(paid.filter((x) => !x.voided).reduce((a, x) => a + +x.amount, 0))}</b></td><td></td></tr> : null}
+              {rows.length > 1 ? <tr><td><b>Total</b></td><td className="num"><b>{cedi(total("salary"))}</b></td><td></td><td></td><td className="num"><b>− {cedi(total("total_deductions"))}</b></td><td className="num"><b>+ {cedi(total("bonus"))}</b></td><td className="num"><b>{cedi((rows ?? []).reduce((a, r) => a + (r.pc?.gathered ?? 0), 0))}</b></td><td className="num"><b>{cedi(total("net_pay"))}</b></td><td className="num"><b>{cedi(paid.filter((x) => !x.voided).reduce((a, x) => a + +x.amount, 0))}</b></td><td></td></tr> : null}
             </tbody>
           </table>
         </div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { cedi, dateOnly } from "./format";
 import { supabase } from "./supabase";
+import type { PayCommission } from "./projects";
 
 export interface PayDay { date: string; status: "present" | "late" | "absent" | "excused" | "not_yet"; clock_in?: string; late_minutes?: number; deduction: number }
 export interface PayAdj { id: string; kind: "bonus" | "deduction" | "excused_day"; work_date: string | null; amount: number; note: string | null }
@@ -15,6 +16,8 @@ export interface Pay {
   attendance_review?: { approved_amount: number; proposed_amount: number; note: string | null; reviewed_at: string } | null;
   /** Project commission: paid separately from the Project work page, shown here for information. */
   project_commission_paid?: number; project_commission_owed?: number;
+  /** Filled in on the client by withCommission(). */
+  pc?: PayCommission;
   adjustments: PayAdj[]; days: PayDay[];
 }
 
@@ -51,9 +54,7 @@ export function PaySlip({ p, showDays = true }: { p: Pay; showDays?: boolean }) 
           {line("Pay so far this month", +p.net_pay, "", true)}
         </tbody>
       </table>
-      {+(p.project_commission_owed ?? 0) || +(p.project_commission_paid ?? 0) ? (
-        <div className="muted" style={{ marginTop: 6 }}>Project commission is paid separately{+(p.project_commission_paid ?? 0) ? `: ${cedi(p.project_commission_paid ?? 0)} paid this month` : ""}{+(p.project_commission_owed ?? 0) ? `, ${cedi(p.project_commission_owed ?? 0)} earned and still owed` : ""}.</div>
-      ) : null}
+      {p.pc && (p.pc.gathered || p.pc.paid_total) ? <CommissionBox c={p.pc} net={+p.net_pay} /> : null}
       <div className="muted" style={{ marginTop: 6 }}>
         {p.working_days} working days this month, so one day = {cedi(p.daily_rate)}. Present {p.present}, late {p.late_days}, absent {p.absent}, excused {p.excused}.
       </div>
@@ -70,6 +71,23 @@ export function PaySlip({ p, showDays = true }: { p: Pay; showDays?: boolean }) 
                 <td>{d.clock_in ?? ""}</td><td className="num">{+d.deduction ? cedi(d.deduction) : ""}</td></tr>))}</tbody></table>
         </details>
       ) : null}
+    </div>
+  );
+}
+
+/** Project commission (30% of project work) for the payslip: what was paid this month, and the running totals. */
+export function CommissionBox({ c, net }: { c: PayCommission; net: number }) {
+  return (
+    <div className="card" style={{ background: "var(--bg)", marginTop: 10 }}>
+      <h2 style={{ fontSize: 15, margin: "0 0 6px" }}>Project commission (30%)</h2>
+      <table className="data"><tbody>
+        {c.payments_month.map((x) => <tr key={x.id}><td>Paid {dateOnly(x.paid_on)}{x.payment_method ? ` · ${x.payment_method}` : ""}{x.note ? ` · ${x.note}` : ""}</td><td className="num amt-in">+ {cedi(x.amount)}</td></tr>)}
+        <tr><td>Commission paid this month</td><td className="num"><b>{cedi(c.paid_month)}</b></td></tr>
+        {c.paid_month ? <tr><td><b>Total received this month (salary + commission)</b></td><td className="num"><b>{cedi(net + c.paid_month)}</b></td></tr> : null}
+      </tbody></table>
+      <div className="muted" style={{ marginTop: 6, fontSize: 13 }}>
+        Gathered so far: <b>{cedi(c.gathered)}</b> from {c.projects} project{c.projects === 1 ? "" : "s"} ({cedi(c.earned)} earned, {cedi(c.pending)} waiting for projects to finish). Paid so far {cedi(c.paid_total)}; owed now {cedi(c.owed)}.
+      </div>
     </div>
   );
 }
