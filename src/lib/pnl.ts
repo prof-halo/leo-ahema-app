@@ -1,6 +1,6 @@
 // Profit and loss statements per business and for all businesses together.
 import { fetchTransactions } from "./exporter";
-import { BLACK, COMPANY, contactLine, GOLD, logoDataUrl, pdfFooters, pdfLetterhead, pdfSignatures } from "./company";
+import { BLACK, COMPANY, contactLine, GOLD, logoDataUrl, pdfFooters, sheetWatermark, pdfLetterhead, pdfSignatures } from "./company";
 
 export type PeriodKind = "month" | "quarter" | "year" | "custom";
 export interface Period { kind: PeriodKind; from: string; to: string; label: string }
@@ -145,6 +145,7 @@ export async function pnlExcel(p: Pnl) {
   ws.addRow(["Date: ____ / ____ / ________", "", "Date: ____ / ____ / ________"]).font = { size: 9, color: { argb: "FF666666" } };
   ws.pageSetup = { orientation: n > 4 ? "landscape" : "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 };
   ws.headerFooter = { oddFooter: `&8${COMPANY.name}  |  ${contactLine.replace(/&/g, "&&")}  |  Page &P of &N` };
+  await sheetWatermark(wb);
   const buf = await wb.xlsx.writeBuffer();
   download(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), fileName(p, "xlsx"));
 }

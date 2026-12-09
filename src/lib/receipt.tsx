@@ -1,6 +1,6 @@
 // Customer receipts: a branded PDF the staff member shares to the customer on WhatsApp (or downloads).
 import { useState } from "react";
-import { BLACK, COMPANY, GOLD, logoDataUrl } from "./company";
+import { BLACK, COMPANY, GOLD, logoDataUrl, pdfWatermark, watermarkDataUrl } from "./company";
 import { cedi } from "./format";
 import type { Transaction } from "./types";
 
@@ -26,6 +26,7 @@ const fileName = (r: Receipt) => `Receipt_${r.reference}.pdf`;
 export async function receiptPdf(r: Receipt): Promise<Blob> {
   const [{ jsPDF }, { autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
   const doc = new jsPDF({ unit: "pt", format: "a5" });
+  try { await watermarkDataUrl(); } catch { /* optional */ }
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
   doc.setFillColor(...BLACK); doc.rect(0, 0, W, 70, "F"); doc.setFillColor(...GOLD); doc.rect(0, 70, W, 3, "F");
   try { doc.addImage(await logoDataUrl(), "PNG", 16, 6, 58, 58); } catch { /* logo optional */ }
@@ -54,6 +55,7 @@ export async function receiptPdf(r: Receipt): Promise<Blob> {
   doc.setDrawColor(...GOLD); doc.setLineWidth(0.8); doc.line(28, H - 46, W - 28, H - 46);
   doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(30); doc.text("Thank you for your business!", W / 2, H - 30, { align: "center" });
   doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(120); doc.text("This receipt was issued electronically by Leo-Ahema Ventures.", W / 2, H - 18, { align: "center" });
+  pdfWatermark(doc);
   return doc.output("blob");
 }
 

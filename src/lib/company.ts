@@ -21,8 +21,25 @@ export function logoDataUrl(): Promise<string> {
 
 type Doc = import("jspdf").jsPDF;
 
+// Faint lion-head watermark (gold, ~9% strength, transparent background) for every document.
+let wmCache: Promise<string> | null = null; let wmReady: string | null = null;
+export function watermarkDataUrl(): Promise<string> {
+  wmCache ??= fetch("/watermark.png").then((r) => r.blob()).then((b) => new Promise<string>((ok, bad) => {
+    const fr = new FileReader(); fr.onload = () => { wmReady = String(fr.result); ok(wmReady); }; fr.onerror = bad; fr.readAsDataURL(b);
+  }));
+  return wmCache;
+}
+/** Puts the faint lion head in the middle of every page. Uses the preloaded image, so call watermarkDataUrl() first (pdfLetterhead does). */
+export function pdfWatermark(doc: Doc) {
+  if (!wmReady) return;
+  const n = doc.getNumberOfPages(), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+  const size = Math.min(W, H) * 0.62;
+  for (let i = 1; i <= n; i++) { doc.setPage(i); try { doc.addImage(wmReady, "PNG", (W - size) / 2, (H - size) / 2 + 20, size, size, "lion-watermark", "FAST"); } catch { /* optional */ } }
+}
+
 /** Black letterhead band with the logo, company name, contacts and a document title on the right. Returns the y to start content at. */
 export async function pdfLetterhead(doc: Doc, title: string, subtitle: string): Promise<number> {
+  try { await watermarkDataUrl(); } catch { /* watermark optional */ }
   const W = doc.internal.pageSize.getWidth();
   doc.setFillColor(...BLACK); doc.rect(0, 0, W, 84, "F");
   doc.setFillColor(...GOLD); doc.rect(0, 84, W, 3, "F");
@@ -42,6 +59,7 @@ export async function pdfLetterhead(doc: Doc, title: string, subtitle: string): 
 
 /** Contact line and page numbers at the bottom of every page. Call once, after all content. */
 export function pdfFooters(doc: Doc) {
+  pdfWatermark(doc);
   const n = doc.getNumberOfPages(), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
   for (let i = 1; i <= n; i++) {
     doc.setPage(i);
@@ -66,4 +84,14 @@ export function pdfSignatures(doc: Doc, y: number) {
     doc.text(`${role}, ${COMPANY.name}`, x, y + 25);
     doc.text("Date: ____ / ____ / ________", x, y + 37);
   }
+}
+
+/** Faint lion head as the background of every sheet in an Excel workbook (Excel shows sheet backgrounds on screen). */
+export async function sheetWatermark(wb: import("exceljs").Workbook) {
+  try {
+    const b = await (await fetch("/watermark-sheet.png")).blob();
+    const url = await new Promise<string>((ok, bad) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = bad; fr.readAsDataURL(b); });
+    const id = wb.addImage({ base64: url.split(",")[1], extension: "png" });
+    wb.worksheets.forEach((ws) => ws.addBackgroundImage(id));
+  } catch { /* watermark optional */ }
 }

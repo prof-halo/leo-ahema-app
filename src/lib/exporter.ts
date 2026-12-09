@@ -1,7 +1,7 @@
 import { supabase } from "./supabase";
 import { FLAG_LABELS } from "./format";
 import type { AttendanceSession, Transaction } from "./types";
-import { BLACK, COMPANY, contactLine, GOLD, logoDataUrl, pdfFooters, pdfLetterhead, pdfSignatures } from "./company";
+import { BLACK, COMPANY, contactLine, GOLD, logoDataUrl, pdfFooters, sheetWatermark, pdfLetterhead, pdfSignatures } from "./company";
 
 export interface Summary {
   totals: { income: number; expense: number; count: number; flagged: number };
@@ -119,6 +119,7 @@ export async function exportExcel(r: Range, s: Summary) {
   head(wa);
   for (const sh of [sum, ws, wa]) sh.headerFooter = { oddFooter: `&8${COMPANY.name}  |  ${contactLine.replace(/&/g, "&&")}  |  Page &P of &N` };
 
+  await sheetWatermark(wb);
   const buf = await wb.xlsx.writeBuffer();
   download(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `LeoAhema_${fileTag(r)}.xlsx`);
   return { transactions: txns.length, attendance: att.length };

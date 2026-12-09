@@ -101,7 +101,9 @@ async function build(from: string, to: string) {
     doc.text(lines, 40, y); y += lines.length * 12 + 2;
   }
   const n = doc.getNumberOfPages();
-  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(110); doc.text(`Leo-Ahema Ventures  |  Generated ${new Date().toLocaleString("en-GB", { timeZone: "Africa/Accra" })}`, 30, H - 18); doc.text(`Page ${i} of ${n}`, W - 30, H - 18, { align: "right" }); }
+  let wm: Uint8Array | null = null; // faint lion-head watermark
+  try { wm = new Uint8Array(await (await fetch("https://leo-ahema-ventures.pages.dev/watermark.png")).arrayBuffer()); } catch { /* optional */ }
+  for (let i = 1; i <= n; i++) { doc.setPage(i); if (wm) { const sz = W * 0.62; try { doc.addImage(wm, "PNG", (W - sz) / 2, (H - sz) / 2 + 20, sz, sz, "lion-watermark", "FAST"); } catch { /* optional */ } } doc.setFontSize(8); doc.setTextColor(110); doc.text(`Leo-Ahema Ventures  |  Generated ${new Date().toLocaleString("en-GB", { timeZone: "Africa/Accra" })}`, 30, H - 18); doc.text(`Page ${i} of ${n}`, W - 30, H - 18, { align: "right" }); }
   const pdf = doc.output("arraybuffer");
   return { pdf: new Uint8Array(pdf), net, pnet, income: cur.all.income, expense: cur.all.expense, flags, staffCount: Object.keys(staff).length };
 }
