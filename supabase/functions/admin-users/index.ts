@@ -18,6 +18,13 @@ async function setting(key: string) {
   return data?.value;
 }
 const codeRe = /^[A-Za-z0-9_-]{2,20}$/;
+/** Asks the database whether this login has CEO rights right now (includes the two-step code check when it is on). */
+async function ownerByDb(token: string) {
+  const c = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: `Bearer ${token}` } } });
+  const { data, error } = await c.rpc("is_owner");
+  return !error && data === true;
+}
+
 function checkPassword(p: unknown) {
   if (typeof p !== "string" || p.length < 8) throw new Error("Password must be at least 8 characters.");
   return p;
@@ -56,8 +63,7 @@ Deno.serve(async (req) => {
     const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
     const { data: who } = await admin.auth.getUser(jwt);
     if (!who?.user) return json({ error: "Not signed in" }, 401);
-    const { data: me } = await admin.from("profiles").select("role,active").eq("id", who.user.id).maybeSingle();
-    if (!me || me.role !== "owner" || !me.active) return json({ error: "Owner only" }, 403);
+    if (!(await ownerByDb(jwt))) return json({ error: "CEO only. If two-step sign-in is on, sign in again and enter your code." }, 403);
 
     const domain = String((await setting("staff_login_domain")) ?? "staff.leoahema.app");
 

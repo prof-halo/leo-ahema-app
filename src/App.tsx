@@ -16,6 +16,7 @@ import Notifications from "./pages/Notifications";
 import OwnerLayout from "./pages/owner/OwnerLayout";
 import LocationGate from "./LocationGate";
 import StaffLayout from "./pages/staff/StaffLayout";
+import { MfaGate } from "./lib/mfa";
 
 export default function App() {
   const { session, profile, loading, error } = useAuth();
@@ -35,7 +36,7 @@ export default function App() {
     return (
       <Routes>
         <Route path="/privacy" element={<Privacy />} />
-        <Route path="/owner/*" element={<OwnerLayout />} />
+        <Route path="/owner/*" element={<MfaGate><OwnerLayout /></MfaGate>} />
         <Route path="*" element={<Navigate to="/owner" replace />} />
       </Routes>
     );
