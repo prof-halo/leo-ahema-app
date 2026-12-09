@@ -67,7 +67,8 @@ function createWindow() {
        <div><h2>${offline ? "No internet connection" : "Couldn't open Leo-Ahema Ventures"}</h2>
        <p>${offline ? "Leo-Ahema Ventures needs the internet. Check your connection, then try again." : "The page didn't load. Please try again."}</p>
        <p style="opacity:.6;font-size:12px">${String(desc).replace(/[<>&]/g, "")} (${code})</p>
-       <button onclick="location.href='${HOME}'" style="padding:10px 18px;border:0;border-radius:10px;background:#d4a017;font-weight:600;cursor:pointer">Try again</button></div></body>`));
+       <button onclick="location.href='${HOME}'" style="padding:10px 18px;border:0;border-radius:10px;background:#d4a017;font-weight:600;cursor:pointer">Try again</button></div>
+       <script>addEventListener("online", () => { location.href = "${HOME}"; });</script></body>`));
   });
 }
 
