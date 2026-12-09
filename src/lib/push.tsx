@@ -18,6 +18,7 @@ function b64urlToBytes(s: string) {
 async function currentState(): Promise<PushState> {
   if (Capacitor.isNativePlatform()) return "native-app";
   if (/LeoAhemaDesktop|Electron\//.test(navigator.userAgent)) return "desktop-app";
+  if (localStorage.getItem("la_poll_notify") === "1" && "Notification" in window && Notification.permission === "granted") return "desktop-app";
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return isIos() && !isStandalone() ? "ios-needs-install" : "unsupported";
   if (Notification.permission === "denied") return "denied";
   const reg = await navigator.serviceWorker.getRegistration();
@@ -34,7 +35,16 @@ export async function enablePush(): Promise<void> {
   if (!res.ok) throw new Error("The notification service is not ready yet. Try again later.");
   const { publicKey } = await res.json();
   let sub = await reg.pushManager.getSubscription();
-  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToBytes(publicKey) });
+  if (!sub) {
+    try { sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToBytes(publicKey) }); }
+    catch (e) {
+      // No push service here (e.g. the Windows app or a browser without one): show alerts while the app is open instead.
+      if (/push service|registration failed|AbortError/i.test(String((e as Error)?.message ?? e) + (e as Error)?.name)) {
+        localStorage.setItem("la_poll_notify", "1"); location.reload(); return;
+      }
+      throw e;
+    }
+  }
   const j = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
   const { error } = await supabase.rpc("save_push_subscription", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_user_agent: navigator.userAgent });
   if (error) throw new Error(error.message);
@@ -69,7 +79,7 @@ export function PushToggle({ compact = false, light = false, text }: { compact?:
   const msg: Partial<Record<PushState, string>> = {
     "ios-needs-install": "On iPhone, first add this app to your Home Screen (Share › Add to Home Screen), open it from there, then turn on notifications.",
     unsupported: "This browser cannot receive notifications. Use Chrome on Android, or the app added to the Home Screen on iPhone.",
-    "desktop-app": "🔔 On. In the Windows app, notifications pop up on this computer while the app is running (closing the window keeps it running in the tray, next to the clock).",
+    "desktop-app": "🔔 On. Notifications pop up on this computer while the app is open or running in the tray (next to the clock).",
     "native-app": "Phone pop-up notifications work in the website version (Chrome). In this app, check the bell for messages.",
     denied: "Notifications are blocked for this site. Allow them in your browser's site settings, then come back here.",
   };

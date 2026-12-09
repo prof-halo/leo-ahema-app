@@ -4,6 +4,9 @@ import { supabase } from "./supabase";
 
 /** True inside the Leo-Ahema Windows app (Electron), which cannot receive web push. */
 export const isDesktopApp = () => /LeoAhemaDesktop|Electron\//.test(navigator.userAgent);
+/** Browsers without a push service (Windows app, some Chromium builds) fall back to checking while open. */
+export const POLL_KEY = "la_poll_notify";
+export const usesInAppAlerts = () => isDesktopApp() || localStorage.getItem(POLL_KEY) === "1";
 
 type DesktopBridge = { focus?: () => void };
 const KEY = "la_desktop_notified_at";
@@ -15,7 +18,7 @@ const KEY = "la_desktop_notified_at";
 export function DesktopNotifier({ fallback }: { fallback: string }) {
   const navigate = useNavigate();
   useEffect(() => {
-    if (!isDesktopApp() || !("Notification" in window)) return;
+    if (!usesInAppAlerts() || !("Notification" in window)) return;
     if (Notification.permission === "default") void Notification.requestPermission();
     // Start from "now" the first time so old notifications don't all pop up at once.
     if (!localStorage.getItem(KEY)) localStorage.setItem(KEY, new Date().toISOString());
