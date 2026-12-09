@@ -118,7 +118,7 @@ export async function exportExcel(r: Range, s: Summary) {
 
   await sheetWatermark(wb);
   const buf = await wb.xlsx.writeBuffer();
-  download(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `LeoAhema_${fileTag(r)}.xlsx`);
+  await download(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `LeoAhema_${fileTag(r)}.xlsx`);
   return { transactions: txns.length, attendance: att.length };
 }
 

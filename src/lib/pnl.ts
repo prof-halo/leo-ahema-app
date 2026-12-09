@@ -144,5 +144,5 @@ export async function pnlExcel(p: Pnl) {
   ws.headerFooter = { oddFooter: `&8${COMPANY.name}  |  ${contactLine.replace(/&/g, "&&")}  |  Page &P of &N` };
   await sheetWatermark(wb);
   const buf = await wb.xlsx.writeBuffer();
-  download(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), fileName(p, "xlsx"));
+  await download(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), fileName(p, "xlsx"));
 }

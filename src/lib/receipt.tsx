@@ -77,14 +77,14 @@ export function ReceiptActions({ receipt }: { receipt: Receipt }) {
       const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
       if (nav.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: `Receipt ${r.reference}`, text }); setNote("Shared. In the list, choose WhatsApp and then the customer."); }
       else {
-        download(blob, fileName(r));
+        await download(blob, fileName(r));
         if (r.phone) window.open(`https://wa.me/${waNumber(r.phone)}?text=${encodeURIComponent(text)}`, "_blank");
         setNote(r.phone ? "The PDF has downloaded and WhatsApp is opening. Attach the PDF (📎 > Document) in the chat." : "The PDF has downloaded. Send it to the customer on WhatsApp (📎 > Document).");
       }
     } catch (e) { if ((e as Error).name !== "AbortError") setNote("Could not share: " + (e as Error).message); }
     finally { setBusy(false); }
   }
-  async function save() { setBusy(true); try { download(await receiptPdf(r), fileName(r)); } finally { setBusy(false); } }
+  async function save() { setBusy(true); setNote(null); try { await download(await receiptPdf(r), fileName(r)); } catch (e) { setNote("Could not download: " + (e as Error).message); } finally { setBusy(false); } }
   return (
     <div className="receipt-box">
       <div className="row">
