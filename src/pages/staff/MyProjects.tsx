@@ -32,11 +32,12 @@ export default function MyProjects() {
             <b>{r.student_name}</b> <span className="muted">· {r.project_code}</span>
             {r.topic ? <div className="muted" style={{ fontSize: 13 }}>{r.topic}</div> : null}
             <div style={{ marginTop: 6 }}><span className={"badge " + (r.payment_status === "Fully paid" ? "ok" : r.payment_status === "Part paid" ? "warn" : "bad")}>{r.payment_status}: {cedi(r.paid)} of {cedi(r.amount_charged)}</span> <span className={"badge " + st.cls}>{st.label}</span></div>
-            <div className="list-item" style={{ borderBottom: 0 }}><span className="muted">Agreed {dateOnly(r.date_agreed)}</span><span>Your commission <b>{cedi(r.commission_pool)}</b></span></div>
+            <div className="list-item" style={{ borderBottom: 0 }}><span className="muted">Agreed {dateOnly(r.date_agreed)}</span><span>Your commission <b>{cedi(r.commission_pool)}</b>{+r.commission_paid ? <><br /><span className="muted" style={{ fontSize: 13 }}>Paid {cedi(r.commission_paid)} · balance {cedi(Math.max(0, +r.commission_pool - +r.commission_paid))}</span></> : null}</span></div>
           </div>); })}
         {!rows.length ? <div className="card"><p className="muted" style={{ margin: 0 }}>No projects under your name yet. When you bring in a project, tell the CEO so it is added for you.</p></div> : null}
-        {comm.length ? <div className="card"><h2 style={{ fontSize: 16, marginTop: 0 }}>Commission paid to you</h2>
-          {comm.map((c) => <div key={c.id} className="list-item"><span>{dateOnly(c.paid_on)} · {c.payment_method}{c.note ? ` · ${c.note}` : ""}</span><b>{cedi(c.amount)}</b></div>)}</div> : null}
+        {comm.length ? <div className="card"><h2 style={{ fontSize: 16, marginTop: 0 }}>Commission paid to you (instalments)</h2>
+          {[...comm].reverse().map((c, i) => <div key={c.id} className="list-item"><span>Instalment {i + 1} · {dateOnly(c.paid_on)} · {c.payment_method}{c.note ? ` · ${c.note}` : ""}</span><b>{cedi(c.amount)}</b></div>).reverse()}
+          <div className="muted" style={{ marginTop: 6 }}>Paid so far {cedi(me.paid)} · owed now {cedi(me.outstanding)}{me.pending ? ` · ${cedi(me.pending)} still pending` : ""}</div></div> : null}
       </div>
     </>
   );

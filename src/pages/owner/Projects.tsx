@@ -14,7 +14,7 @@ export default function Projects() {
   const [staff, setStaff] = useState<Profile[]>([]);
   const [err, setErr] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const [edit, setEdit] = useState<Partial<ProjectRow> | null>(null); const [payFor, setPayFor] = useState<ProjectRow | null>(null);
-  const [commFor, setCommFor] = useState<StaffCommission | null>(null); const [open, setOpen] = useState<string | null>(null);
+  const [commFor, setCommFor] = useState<StaffCommission | null>(null); const [open, setOpen] = useState<string | null>(null); const [inst, setInst] = useState<string | null>(null);
   const load = () => {
     supabase.from("project_status").select("*").order("date_agreed", { ascending: false }).then(({ data, error }) => (error ? setErr(error.message) : setRows(data as ProjectRow[])));
     supabase.from("project_payments").select("*").order("paid_on").then(({ data }) => setPays((data as ProjectPayment[]) ?? []));
@@ -44,7 +44,15 @@ export default function Projects() {
         <thead><tr><th>Employee</th><th className="num">Projects</th><th className="num">Work brought in</th><th className="num">Pending</th><th className="num">Earned</th><th className="num">Paid</th><th className="num">Owed now</th><th></th></tr></thead>
         <tbody>{by.map((s) => <tr key={s.employee_id}><td><b>{s.name}</b> <span className="muted">{s.code}</span></td><td className="num">{s.projects}</td><td className="num">{cedi(s.brought)}</td>
           <td className="num">{cedi(s.pending)}</td><td className="num">{cedi(s.earned)}</td><td className="num">{cedi(s.paid)}</td><td className="num"><b>{cedi(s.outstanding)}</b></td>
-          <td><button className="btn small secondary" onClick={() => setCommFor(s)}>Pay commission</button></td></tr>)}
+          <td><div className="acts"><button className="btn small" onClick={() => setCommFor(s)}>Pay commission</button> <button className="btn small secondary" onClick={() => setInst(inst === s.employee_id ? null : s.employee_id)}>Instalments ({comm.filter((c) => c.employee_id === s.employee_id).length})</button></div></td></tr>)}
+          {by.filter((s) => s.employee_id === inst).map((s) => { const list = comm.filter((c) => c.employee_id === s.employee_id); let run = 0; return (
+            <tr key={"i" + s.employee_id}><td colSpan={8} style={{ background: "var(--bg)" }}>
+              <b>{s.name}: commission instalments</b>
+              {list.length ? <table className="data" style={{ marginTop: 6 }}><thead><tr><th>#</th><th>Date</th><th>For</th><th>Paid by</th><th>Note</th><th className="num">Amount</th><th className="num">Paid to date</th></tr></thead>
+                <tbody>{list.map((c, i) => { run += +c.amount; const pr = rows.find((r) => r.id === c.project_id); return <tr key={c.id}><td>{i + 1}</td><td>{dateOnly(c.paid_on)}</td><td>{pr ? `${pr.student_name} (${pr.project_code})` : "General"}</td><td>{c.payment_method}</td><td>{c.note}</td><td className="num">{cedi(c.amount)}</td><td className="num">{cedi(run)}</td></tr>; })}</tbody></table>
+                : <p className="muted" style={{ margin: "6px 0 0" }}>No commission paid yet.</p>}
+              <div className="muted" style={{ marginTop: 6 }}>Gathered {cedi(s.earned + s.pending)} · earned {cedi(s.earned)} · paid {cedi(s.paid)} · balance on earned {cedi(s.outstanding)} · balance on all work {cedi(Math.max(0, s.earned + s.pending - s.paid))}</div>
+            </td></tr>); })}
           {!by.length ? <tr><td colSpan={8} className="muted">No projects yet.</td></tr> : null}</tbody>
       </table></div>
 
@@ -56,7 +64,8 @@ export default function Projects() {
               <div className="muted" style={{ fontSize: 13 }}>{r.topic}</div>
               <div style={{ marginTop: 4 }}><span className="badge teal">{r.employee_name ?? "No employee"}</span> <span className={"badge " + (r.payment_status === "Fully paid" ? "ok" : r.payment_status === "Part paid" ? "warn" : "bad")}>{r.payment_status}</span> <span className={"badge " + st.cls}>{st.label}</span></div></div>
             <div style={{ flex: "0 0 auto", textAlign: "right" }}><div style={{ fontWeight: 800, fontSize: 18 }}>{cedi(r.paid)} <span className="muted" style={{ fontWeight: 500, fontSize: 13 }}>of {cedi(r.amount_charged)}</span></div>
-              <div className="muted" style={{ fontSize: 13 }}>Commission {cedi(r.commission_pool)} ({+r.commission_percent}%)</div></div>
+              <div className="muted" style={{ fontSize: 13 }}>Commission {cedi(r.commission_pool)} ({+r.commission_percent}%)</div>
+              {+r.commission_paid ? <div className="muted" style={{ fontSize: 13 }}>Commission paid {cedi(r.commission_paid)} · balance {cedi(Math.max(0, +r.commission_pool - +r.commission_paid))}</div> : null}</div>
           </div>
           <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>Agreed {dateOnly(r.date_agreed)}{r.completion_date ? ` · Completed ${dateOnly(r.completion_date)}` : ""}{r.verification_date ? ` · Verified ${dateOnly(r.verification_date)}` : ""}</div>
           {open === r.id ? <div style={{ marginTop: 8 }}>{pp.map((p) => <div key={p.id} className="list-item"><span>{dateOnly(p.paid_on)} · {p.payment_method ?? ""}{p.note ? ` · ${p.note}` : ""}</span><b>{cedi(p.amount)}</b></div>)}{!pp.length ? <p className="muted">No payments yet.</p> : null}</div> : null}
@@ -68,7 +77,7 @@ export default function Projects() {
         </div>); })}
       {edit ? <EditProject it={edit} staff={staff} onClose={() => setEdit(null)} onDone={(m) => { setEdit(null); setMsg(m); load(); }} /> : null}
       {payFor ? <RecordPayment p={payFor} onClose={() => setPayFor(null)} onDone={(m) => { setPayFor(null); setMsg(m); load(); }} /> : null}
-      {commFor ? <PayCommission s={commFor} projects={rows.filter((r) => r.employee_id === commFor.employee_id)} onClose={() => setCommFor(null)} onDone={(m) => { setCommFor(null); setMsg(m); load(); }} /> : null}
+      {commFor ? <PayCommission s={commFor} projects={rows.filter((r) => r.employee_id === commFor.employee_id)} paidCount={comm.filter((c) => c.employee_id === commFor.employee_id).length} onClose={() => setCommFor(null)} onDone={(m) => { setCommFor(null); setMsg(m); load(); }} /> : null}
     </div>
   );
 }
@@ -133,27 +142,35 @@ function RecordPayment({ p, onClose, onDone }: { p: ProjectRow; onClose: () => v
   );
 }
 
-function PayCommission({ s, projects, onClose, onDone }: { s: StaffCommission; projects: ProjectRow[]; onClose: () => void; onDone: (m: string) => void }) {
+function PayCommission({ s, projects, paidCount, onClose, onDone }: { s: StaffCommission; projects: ProjectRow[]; paidCount: number; onClose: () => void; onDone: (m: string) => void }) {
   const { methods } = useRefData();
-  const [amount, setAmount] = useState(s.outstanding ? String(s.outstanding) : ""); const [date, setDate] = useState(today()); const [method, setMethod] = useState("");
+  const [amount, setAmount] = useState(""); const [date, setDate] = useState(today()); const [method, setMethod] = useState("");
   const [project, setProject] = useState(""); const [note, setNote] = useState(""); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   async function save(e: React.FormEvent) {
     e.preventDefault(); setErr(null); setBusy(true);
     const { error } = await supabase.rpc("pay_commission", { p_employee: s.employee_id, p_amount: +amount, p_paid_on: date, p_method_id: method, p_project: project || null, p_note: note || null });
     setBusy(false); if (error) return setErr(error.message);
-    onDone(`Paid ${s.name} ${cedi(+amount)} commission. It is recorded as a LeoPrints expense and ${s.name} has been told.`);
+    onDone(`Paid ${s.name} ${cedi(+amount)} commission (instalment ${paidCount + 1}). It is recorded as a LeoPrints expense and ${s.name} has been told.`);
   }
   return (
     <Modal title={`Pay commission: ${s.name}`} onClose={onClose}>
       <form onSubmit={save}>
         <p className="muted" style={{ marginTop: 0 }}>Earned {cedi(s.earned)} · paid {cedi(s.paid)} · owed now <b>{cedi(s.outstanding)}</b> · pending {cedi(s.pending)}</p>
+        <label>For project (optional)</label><select value={project} onChange={(e) => { setProject(e.target.value); const p = projects.find((x) => x.id === e.target.value); if (p) setAmount(String(Math.max(0, +p.commission_pool - +p.commission_paid))); }}><option value="">General / several</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.student_name} ({p.project_code}): {cedi(Math.max(0, +p.commission_pool - +p.commission_paid))} left of {cedi(p.commission_pool)}</option>)}</select>
+        <label>How much now?</label>
+        <div className="chips">
+          {s.outstanding ? <button type="button" className="chip" onClick={() => setAmount(s.outstanding.toFixed(2))}>All owed ({cedi(s.outstanding)})</button> : null}
+          {s.outstanding ? <button type="button" className="chip" onClick={() => setAmount((s.outstanding / 2).toFixed(2))}>Half ({cedi(s.outstanding / 2)})</button> : null}
+          <button type="button" className="chip" onClick={() => setAmount("")}>Other amount</button>
+        </div>
+        <p className="muted" style={{ fontSize: 13, margin: "6px 0 0" }}>Commission can be paid in instalments. Pay any part now and the rest later; each payment is listed under Instalments.</p>
         {+amount > s.outstanding ? <div className="alert warn">This is more than the earned commission owed ({cedi(s.outstanding)}). It will count as an advance.</div> : null}
+        {+amount > 0 ? <p style={{ margin: "6px 0 0", fontSize: 14 }}>Instalment no. {paidCount + 1}. Balance after this payment: <b>{cedi(Math.max(0, s.outstanding - +amount))}</b> on earned commission{s.pending ? `, plus ${cedi(s.pending)} still pending` : ""}.</p> : null}
         <div className="row"><div><label>Amount (GH₵)</label><input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required /></div>
           <div><label>Date paid</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></div></div>
-        <label>For project (optional)</label><select value={project} onChange={(e) => setProject(e.target.value)}><option value="">General / several</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.student_name} ({p.project_code})</option>)}</select>
         <label>Paid by</label><div className="chips">{methods.map((m) => <button type="button" key={m.id} className={"chip" + (method === m.id ? " on" : "")} onClick={() => setMethod(m.id)}>{m.name}</button>)}</div>
-        <label>Note</label><input value={note} onChange={(e) => setNote(e.target.value)} />
-        <ErrorBox msg={err} /><button className="btn block" style={{ marginTop: 10 }} disabled={busy || !method}>{busy ? "Saving…" : "Pay and record"}</button>
+        <label>Note</label><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. first instalment" />
+        <ErrorBox msg={err} /><button className="btn block" style={{ marginTop: 10 }} disabled={busy || !method || !(+amount > 0)}>{busy ? "Saving…" : "Pay and record"}</button>
       </form>
     </Modal>
   );
