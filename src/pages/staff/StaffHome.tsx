@@ -5,6 +5,26 @@ import { useAuth } from "../../lib/auth";
 import { flush, onQueueChange, pending } from "../../lib/queue";
 import { PushToggle } from "../../lib/push";
 import { MyWifiCard } from "../../lib/wifi";
+import { cedi } from "../../lib/format";
+import { supabase } from "../../lib/supabase";
+import { commissionByStaff, type CommissionPayment, type ProjectRow, type StaffCommission } from "../../lib/projects";
+
+/** Home card: the employee's own project commission so far (RLS limits rows to their own projects). */
+function MyCommissionCard({ id }: { id?: string }) {
+  const [c, setC] = useState<StaffCommission | null>(null);
+  useEffect(() => { if (!id) return; void Promise.all([supabase.from("project_status").select("*"), supabase.from("commission_payments").select("*")]).then(([a, b]) => {
+    const paid = (b.data as CommissionPayment[] | null) ?? [];
+    setC(commissionByStaff((a.data as ProjectRow[] | null) ?? [], paid).find((s) => s.employee_id === id) ?? null);
+  }); }, [id]);
+  if (!c) return null;
+  return (
+    <Link to="/projects" className="card" style={{ display: "block", textDecoration: "none", color: "inherit" }}>
+      <b>📚 My project commission (30%)</b>
+      <div style={{ fontSize: 24, fontWeight: 800, margin: "4px 0" }}>{cedi(c.earned + c.pending)} <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>gathered from {c.projects} project{c.projects === 1 ? "" : "s"}</span></div>
+      <div className="muted" style={{ fontSize: 13 }}>Pending {cedi(c.pending)} · Earned {cedi(c.earned)} · Paid {cedi(c.paid)} · Owed to you {cedi(c.outstanding)}</div>
+    </Link>
+  );
+}
 
 export default function StaffHome() {
   const { profile } = useAuth();
@@ -38,7 +58,8 @@ export default function StaffHome() {
           <Link className="action plain" to="/leave"><span className="ico">🗓</span>Leave &amp; Excuses</Link>
           <Link className="action plain" to="/my-transactions"><span className="ico">☰</span>My Transactions</Link>
         </div>
-        <div style={{ marginTop: 14 }}><MyWifiCard /></div>
+        <div style={{ marginTop: 14 }}><MyCommissionCard id={profile?.id} />
+        <MyWifiCard /></div>
         <p className="muted center" style={{ marginTop: 24 }}><Link to="/privacy">Privacy and location notice</Link></p>
       </div>
     </>
