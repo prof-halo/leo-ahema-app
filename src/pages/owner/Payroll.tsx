@@ -118,7 +118,7 @@ export default function Payroll() {
         <AuditTrail employeeId={open.employee_id} />
       </Modal> : null}
       {bonusFor ? <Modal title={`Bonus for ${bonusFor.name}: ${monthLabel(month)}`} onClose={() => setBonusFor(null)}>
-        {bonusFor.run?.status === "approved" ? <p className="muted">{monthLabel(month)} is approved, so it is locked. Open Details and reopen the payroll first, or pick the current month.</p>
+        {bonusFor.run?.status === "approved" ? <><p className="muted" style={{ marginTop: 0 }}>{monthLabel(month)} is approved, so it is locked. Reopen it here (give a reason), then add the bonus.</p><ApprovalBox p={bonusFor} month={month} onDone={() => { setBonusFor(null); void load(); }} /></>
           : <AddAdjustment pay={bonusFor} month={month} initial="bonus" onDone={() => { setBonusFor(null); void load(); }} />}
       </Modal> : null}
       {payFor ? <RecordPayment p={payFor} month={month} onClose={() => setPayFor(null)} onDone={() => { setPayFor(null); void load(); }} /> : null}
