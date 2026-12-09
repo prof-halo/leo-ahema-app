@@ -1,3 +1,4 @@
+import TargetsCard from "./TargetsCard";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ErrorBox } from "../../components";
@@ -216,6 +217,7 @@ export default function Overview() {
           })}
         </div>
 
+        <TargetsCard businesses={businesses} />
         <StaffPay />
 
         <div className="card">

@@ -1,0 +1,3 @@
+export interface LeaveReq { id: string; employee_id: string; employee_name: string | null; kind: "leave" | "sick" | "emergency" | "other"; from_date: string; to_date: string; reason: string; status: "pending" | "approved" | "rejected" | "cancelled"; review_note: string | null; created_at: string }
+export const LEAVE_KIND: Record<LeaveReq["kind"], string> = { leave: "Leave", sick: "Sick", emergency: "Emergency", other: "Other" };
+export const LEAVE_BADGE: Record<LeaveReq["status"], [string, string]> = { pending: ["warn", "Waiting"], approved: ["ok", "Approved"], rejected: ["bad", "Not approved"], cancelled: ["", "Cancelled"] };

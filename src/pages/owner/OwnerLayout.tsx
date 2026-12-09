@@ -1,3 +1,6 @@
+import Debts from "./Debts";
+import LeaveRequests from "./LeaveRequests";
+import WifiSubscribers from "./WifiSubscribers";
 import OwnerStock from "./Stock";
 import CashUps from "./CashUps";
 import { useEffect, useState, type ReactNode } from "react";
@@ -34,6 +37,9 @@ const P: Record<string, string> = {
   out: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
   menu: "M3 6h18M3 12h18M3 18h18",
   box: "M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8",
+  wifi: "M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0M12 20h.01",
+  debt: "M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6",
+  leave: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
   cash: "M2 6h20v12H2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 12h.01M18 12h.01",
 };
 export const Ico = ({ d, size = 18 }: { d: string; size?: number }) => (
@@ -74,9 +80,12 @@ export default function OwnerLayout() {
           <Item to="/owner/cash-ups" icon="cash">Cash-ups</Item>
           <Item to="/owner/corrections" icon="fix">Corrections</Item>
           <Item to="/owner/stock" icon="box">Stock</Item>
+          <Item to="/owner/wifi" icon="wifi">Wifi subscribers</Item>
+          <Item to="/owner/debts" icon="debt">Debtors &amp; creditors</Item>
           <div className="sec">Staff</div>
           <Item to="/owner/attendance" icon="clock">Attendance</Item>
           <Item to="/owner/payroll" icon="pay">Payroll &amp; salaries</Item>
+          <Item to="/owner/leave" icon="leave">Leave requests</Item>
           <Item to="/owner/notifications" icon="bell">Notifications</Item>
           <div className="sec">Manage</div>
           <Item to="/owner/employees" icon="users">Employees</Item>
@@ -100,6 +109,9 @@ export default function OwnerLayout() {
           <Route path="record" element={<RecordEntry />} />
           <Route path="transactions" element={<Transactions />} />
           <Route path="cash-ups" element={<CashUps />} />
+          <Route path="wifi" element={<WifiSubscribers />} />
+          <Route path="debts" element={<Debts />} />
+          <Route path="leave" element={<LeaveRequests />} />
           <Route path="stock" element={<OwnerStock />} />
           <Route path="corrections" element={<Corrections />} />
           <Route path="employees" element={<Employees />} />

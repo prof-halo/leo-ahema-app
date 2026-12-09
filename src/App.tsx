@@ -1,3 +1,5 @@
+import StaffLeave from "./pages/staff/Leave";
+import StaffWifi from "./pages/staff/Wifi";
 import StaffStock from "./pages/staff/Stock";
 import CashUpPage from "./pages/staff/CashUp";
 import { Navigate, Route, Routes } from "react-router-dom";
@@ -49,6 +51,8 @@ export default function App() {
       <Route path="/my-pay" element={<MyPay />} />
       <Route path="/cash-up" element={<CashUpPage />} />
       <Route path="/stock" element={<StaffStock />} />
+      <Route path="/wifi" element={<StaffWifi />} />
+      <Route path="/leave" element={<StaffLeave />} />
       <Route path="/notifications" element={<Notifications />} />
       <Route path="/privacy" element={<Privacy />} />
       <Route path="*" element={<Navigate to="/" replace />} />
