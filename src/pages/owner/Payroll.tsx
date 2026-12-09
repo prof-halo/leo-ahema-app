@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ErrorBox, Modal } from "../../components";
 import { cedi } from "../../lib/format";
-import { ADJ_LABEL, ATT, UnpaidSalaryReminder, monthLabel, monthStart, PAY_RULES, PaidList, PaySlip, paidStatus, usePaidThrough, type Pay, type PayAdj, type SalaryPayment } from "../../lib/payroll";
+import { ADJ_LABEL, ATT, UnpaidSalaryReminder, allowancesOf, confirmed, grossOf, monthLabel, monthStart, PAY_RULES, PaidList, PaySlip, paidStatus, usePaidThrough, type Pay, type PayAdj, type SalaryPayment } from "../../lib/payroll";
+import { ApprovalBadge, ApprovalBox, AuditTrail, PaymentsBox, PayrollFilters, PayrollHistory, PayrollKpis, PayStatusBadge, RecordPayment, applyFilter, emptyFilter, exportPayrollExcel, exportPayrollPdf } from "../../lib/payrollExtras";
 import { supabase } from "../../lib/supabase";
 import { saveSalary } from "./StaffPay";
 import { downloadAllPayslips, downloadPayslip } from "../../lib/payslipPdf";
@@ -21,6 +22,20 @@ export default function Payroll() {
   const [busy, setBusy] = useState(false);
   const [paid, setPaid] = useState<SalaryPayment[]>([]);
   const paidThrough = usePaidThrough();
+  const [f, setF] = useState(emptyFilter);
+  const [payFor, setPayFor] = useState<Pay | null>(null);
+  const [hist, setHist] = useState<Pay | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const shown = rows ? applyFilter(rows, f) : null;
+  async function approveAll() {
+    setErr(null); setNote(null);
+    if (!confirm(`Approve ${monthLabel(month)} payroll for every employee who is ready? Approved figures are frozen until you reopen them.`)) return;
+    const { data, error } = await supabase.rpc("approve_payroll", { p_month: month, p_employee: null });
+    if (error) return setErr(error.message);
+    const d = data as { approved: number; skipped: { name: string; why: string }[] };
+    setNote(`Approved ${d.approved}.` + (d.skipped.length ? " Not approved: " + d.skipped.map((x) => `${x.name} (${x.why})`).join(", ") + "." : ""));
+    void load();
+  }
   async function pdf(fn: () => Promise<void>) { setBusy(true); setErr(null); try { await fn(); } catch (e) { setErr("Could not make the PDF: " + (e as Error).message); } setBusy(false); }
 
   async function load() {
@@ -35,7 +50,7 @@ export default function Payroll() {
   useEffect(() => { setRows(null); void load(); }, [month]);
   useEffect(() => { const m = sp.get("month"); if (m && /^\d{4}-\d{2}-01$/.test(m)) setMonth(m); }, [sp]);
 
-  const total = (k: keyof Pay) => (rows ?? []).reduce((a, r) => a + Number(r[k] ?? 0), 0);
+  const total = (k: keyof Pay) => (shown ?? []).reduce((a, r) => a + Number(r[k] ?? 0), 0);
   const shift = (n: number) => { const d = new Date(month + "T12:00:00"); d.setMonth(d.getMonth() + n); setMonth(monthStart(d)); };
 
   return (
@@ -47,33 +62,44 @@ export default function Payroll() {
           <b style={{ minWidth: 130, textAlign: "center" }}>{monthLabel(month)}</b>
           <button className="btn small secondary" onClick={() => shift(1)}>›</button>
           <button className="btn small secondary" onClick={() => setRules(true)}>Work hours and rules</button>
-          <button className="btn small" disabled={!rows?.some((r) => +r.salary) || busy} onClick={() => pdf(() => downloadAllPayslips(rows!.filter((r) => +r.salary), month))}>{busy ? "Preparing PDF…" : "Download all payslips (PDF)"}</button>
+          <button className="btn small" disabled={!rows?.some((r) => +r.salary) || busy} onClick={() => pdf(() => downloadAllPayslips(shown!.filter((r) => +r.salary), month))}>{busy ? "Preparing PDF…" : "Download all payslips (PDF)"}</button>
         </div>
       </div>
       {month === monthStart() ? <UnpaidSalaryReminder /> : null}
-      <p className="muted">{PAY_RULES}</p>
       <ErrorBox msg={err} />
+      {note ? <div className="alert ok">{note}</div> : null}
+      {rows ? <>
+        <PayrollKpis rows={shown!} month={month} />
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", margin: "8px 0" }}>
+          <PayrollFilters rows={rows} f={f} setF={setF} />
+          <span style={{ flex: 1 }} />
+          {month < monthStart() ? <button className="btn small" onClick={approveAll}>Approve {monthLabel(month)} payroll</button> : null}
+          <button className="btn small secondary" disabled={busy} onClick={() => pdf(() => exportPayrollExcel(shown!, month))}>Export Excel</button>
+          <button className="btn small secondary" disabled={busy} onClick={() => pdf(() => exportPayrollPdf(shown!, month))}>Export PDF</button>
+        </div>
+      </> : null}
+      <details className="tbl"><summary className="muted">How pay is worked out</summary><p className="muted">{PAY_RULES} Allowances (transport, communication, other) are set per employee on the Employees page and build up daily like the salary. Overtime, one-off allowances and salary advance repayments are added under Details. Once a month has ended, check it and approve it: approval freezes the figures and numbers the payslip.</p></details>
       {!rows ? <p className="muted">Loading…</p> : (
         <div className="card" style={{ overflowX: "auto" }}>
           <table className="data">
-            <thead><tr><th>Employee</th><th className="num">Salary earned</th><th className="num">Absent</th><th className="num">Late</th><th className="num">Deductions</th><th className="num">Bonus</th><th className="num">Commission (projects)</th><th className="num">Pay so far</th><th className="num">Paid</th><th></th></tr></thead>
+            <thead><tr><th>Employee</th><th className="num">Salary earned</th><th className="num">Allowances, overtime, bonus</th><th className="num">Attendance</th><th className="num">Deductions</th><th className="num">Commission (projects)</th><th className="num">Net pay</th><th className="num">Paid</th><th>Approval</th><th></th></tr></thead>
             <tbody>
-              {rows.length === 0 ? <tr><td colSpan={10} className="muted">No employees yet.</td></tr> : rows.map((r) => (
+              {shown!.length === 0 ? <tr><td colSpan={10} className="muted">{rows.length ? "No employees match the filters." : "No employees yet."}</td></tr> : shown!.map((r) => (
                 <tr key={r.employee_id}>
-                  <td>{r.name} <span className="muted">({r.code})</span>{!+r.salary ? <div><span className="badge warn">salary not set</span></div> : null}</td>
+                  <td>{r.name} <span className="muted">({r.code})</span>{r.department || r.position ? <div className="muted" style={{ fontSize: 12 }}>{[r.position, r.department].filter(Boolean).join(" · ")}</div> : null}{!+r.salary ? <div><span className="badge warn">salary not set</span></div> : null}</td>
                   <td className="num">{cedi(r.earned_salary ?? r.salary)}{r.earned_salary !== undefined && +r.earned_salary !== +r.salary ? <div className="muted" style={{ fontSize: 12 }}>of {cedi(r.salary)} ({r.days_counted}/{r.working_days} days)</div> : null}</td>
-                  <td className="num">{r.absent}</td>
-                  <td className="num">{r.late_days ? `${r.late_days} (${r.late_minutes} min)` : 0}</td>
+                  <td className="num amt-in">{grossOf(r) - +(r.earned_salary ?? r.salary) ? `+ ${cedi(grossOf(r) - +(r.earned_salary ?? r.salary))}` : cedi(0)}{allowancesOf(r) ? <div className="muted" style={{ fontSize: 12 }}>allowances {cedi(allowancesOf(r))}</div> : null}</td>
+                  <td className="num" style={{ fontSize: 13 }}>{r.absent} absent<div className="muted">{r.late_days ? `${r.late_days} late (${r.late_minutes} min)` : "0 late"}</div></td>
                   <td className="num amt-out">{+r.total_deductions ? `− ${cedi(r.total_deductions)}` : cedi(0)}
                     {r.attendance_status === "pending" || r.attendance_status === "changed" ? <div><button className="badge warn" style={{ border: 0, cursor: "pointer" }} onClick={() => setOpen(r)}>{cedi(r.proposed_attendance_deduction ?? 0)} to approve</button></div> : null}</td>
-                  <td className="num amt-in">{+r.bonus ? `+ ${cedi(r.bonus)}` : cedi(0)}</td>
                   <td className="num">{r.pc?.paid_month ? <div className="amt-in">+ {cedi(r.pc.paid_month)} paid</div> : null}<div><b>{cedi(r.pc?.gathered ?? 0)}</b> <span className="muted">so far</span></div>
                     {r.pc?.owed ? <span className="badge warn">{cedi(r.pc.owed)} owed</span> : r.pc?.pending ? <span className="muted" style={{ fontSize: 12 }}>{cedi(r.pc.pending)} pending</span> : null}</td>
                   <td className="num" style={{ fontWeight: 800 }}>{cedi(r.net_pay)}</td>
-                  <td className="num">{(() => { const st = paidStatus(r, paid, paidThrough); return <>{cedi(st.paid)}<div><span className={"badge " + st.cls}>{st.label}</span></div></>; })()}</td>
-                  <td><div className="acts"><Link className="btn small" to={`/owner/record?employee=${r.employee_id}&month=${month}`}>Pay</Link> <button className="btn small secondary" onClick={() => setOpen(r)}>Details</button> <button className="btn small secondary" onClick={() => setEditPay(r)}>Salary</button> <button className="btn small secondary" disabled={!+r.salary || busy} title={+r.salary ? "Download payslip" : "Set a salary first"} onClick={() => pdf(() => downloadPayslip(r, month))}>Payslip</button></div></td>
+                  <td className="num">{(() => { const st = paidStatus(r, paid, paidThrough); return <>{cedi(st.paid)}<div>{r.payment_status && !(st.label.startsWith("Paid (before")) ? <PayStatusBadge p={r} /> : <span className={"badge " + st.cls}>{st.label}</span>}</div></>; })()}</td>
+                  <td><ApprovalBadge p={r} month={month} /></td>
+                  <td><div className="acts">{r.payments ? <button className="btn small" disabled={!+r.net_pay} onClick={() => setPayFor(r)}>Pay</button> : <Link className="btn small" to={`/owner/record?employee=${r.employee_id}&month=${month}`}>Pay</Link>} <button className="btn small secondary" onClick={() => setOpen(r)}>Details</button> <button className="btn small secondary" onClick={() => setHist(r)}>History</button> <button className="btn small secondary" onClick={() => setEditPay(r)}>Salary</button> <button className="btn small secondary" disabled={!+r.salary || busy} title={+r.salary ? "Download payslip" : "Set a salary first"} onClick={() => pdf(() => downloadPayslip(r, month))}>Payslip</button></div></td>
                 </tr>))}
-              {rows.length > 1 ? <tr><td><b>Total</b></td><td className="num"><b>{cedi(total("salary"))}</b></td><td></td><td></td><td className="num"><b>− {cedi(total("total_deductions"))}</b></td><td className="num"><b>+ {cedi(total("bonus"))}</b></td><td className="num"><b>{cedi((rows ?? []).reduce((a, r) => a + (r.pc?.gathered ?? 0), 0))}</b></td><td className="num"><b>{cedi(total("net_pay"))}</b></td><td className="num"><b>{cedi(paid.filter((x) => !x.voided).reduce((a, x) => a + +x.amount, 0))}</b></td><td></td></tr> : null}
+              {shown!.length > 1 ? <tr><td><b>Total</b></td><td className="num"><b>{cedi(total("earned_salary"))}</b></td><td className="num"><b>+ {cedi(shown!.reduce((a, r) => a + grossOf(r) - +(r.earned_salary ?? r.salary), 0))}</b></td><td></td><td className="num"><b>− {cedi(total("total_deductions"))}</b></td><td className="num"><b>{cedi(shown!.reduce((a, r) => a + (r.pc?.gathered ?? 0), 0))}</b></td><td className="num"><b>{cedi(total("net_pay"))}</b></td><td className="num"><b>{cedi(paid.filter((x) => confirmed(x) && shown!.some((r) => r.employee_id === x.employee_id)).reduce((a, x) => a + +x.amount, 0))}</b></td><td></td><td></td></tr> : null}
             </tbody>
           </table>
         </div>
@@ -81,10 +107,17 @@ export default function Payroll() {
       {open ? <Modal title={`${open.name}: ${monthLabel(month)}`} onClose={() => setOpen(null)}>
         <AttendanceReview pay={open} month={month} onDone={load} />
         <PaySlip p={open} />
-        <PaidList items={paid.filter((x) => x.employee_id === open.employee_id)} />
-        <AddAdjustment pay={open} month={month} onDone={load} />
-        <CancelSalary pay={open} month={month} onDone={load} />
+        {open.payments ? <PaymentsBox p={open} onDone={load} /> : <PaidList items={paid.filter((x) => x.employee_id === open.employee_id)} />}
+        {open.payments ? <button className="btn small" style={{ marginTop: 6 }} disabled={!+open.net_pay} onClick={() => setPayFor(open)}>Record a payment…</button> : null}
+        {open.payments ? <ApprovalBox p={open} month={month} onDone={load} /> : null}
+        {open.run?.status === "approved" ? <p className="muted">This month is approved, so adjustments are locked. Reopen it above to change anything.</p> : <>
+          <AddAdjustment pay={open} month={month} onDone={load} />
+          <CancelSalary pay={open} month={month} onDone={load} />
+        </>}
+        <AuditTrail employeeId={open.employee_id} />
       </Modal> : null}
+      {payFor ? <RecordPayment p={payFor} month={month} onClose={() => setPayFor(null)} onDone={() => { setPayFor(null); void load(); }} /> : null}
+      {hist ? <PayrollHistory employeeId={hist.employee_id} name={hist.name} onClose={() => setHist(null)} /> : null}
       {editPay ? <SalaryForm pay={editPay} onClose={() => setEditPay(null)} onDone={() => { setEditPay(null); void load(); }} /> : null}
       {rules ? <RulesForm onClose={() => setRules(false)} onDone={() => { setRules(false); void load(); }} /> : null}
     </div>
@@ -177,7 +210,7 @@ function AddAdjustment({ pay, month, onDone }: { pay: Pay; month: string; onDone
         <label>Day to excuse (no deduction)</label>
         <select value={date} onChange={(e) => setDate(e.target.value)}><option value="">Choose a day</option>{absentDays.map((d) => <option key={d.date} value={d.date}>{d.date} ({d.status})</option>)}</select>
       </> : <><label>Amount (GH₵)</label><input type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></>}
-      <label>Note</label><input value={note} onChange={(e) => setNote(e.target.value)} placeholder={kind === "excused_day" ? "e.g. sick, approved leave, public holiday" : kind === "bonus" ? "e.g. good work this month" : "e.g. damaged item"} />
+      <label>Note</label><input value={note} onChange={(e) => setNote(e.target.value)} placeholder={kind === "excused_day" ? "e.g. sick, approved leave, public holiday" : kind === "bonus" ? "e.g. good work this month" : kind === "overtime" ? "e.g. Saturday 14 Dec, 5 hours" : kind === "advance" ? "e.g. advance given on 3 Dec" : kind === "allowance" ? "e.g. travel to supplier" : "e.g. damaged item"} />
       <button className="btn block" onClick={save}>Save</button>
       {pay.adjustments.length ? <div style={{ marginTop: 10 }}>{pay.adjustments.map((a) => (
         <div key={a.id} className="list-item"><span>{ADJ_LABEL[a.kind]} {a.work_date ?? cedi(a.amount)} {a.note ? <span className="muted">· {a.note}</span> : null}</span><button className="btn small secondary" onClick={() => remove(a.id)}>Remove</button></div>

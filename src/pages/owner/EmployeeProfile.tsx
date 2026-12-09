@@ -56,6 +56,8 @@ export default function EmployeeProfile({ p, wifi, onClose, onEdit, onReset }: {
 
       <h2 style={{ fontSize: 16, marginBottom: 4 }}>Details</h2>
       <Row k="Position" v={p.position} />
+      <Row k="Department" v={p.department ?? null} />
+      {+(p.transport_allowance ?? 0) + +(p.communication_allowance ?? 0) + +(p.other_allowance ?? 0) ? <Row k="Allowances (monthly)" v={[+(p.transport_allowance ?? 0) ? `transport GH₵${p.transport_allowance}` : "", +(p.communication_allowance ?? 0) ? `communication GH₵${p.communication_allowance}` : "", +(p.other_allowance ?? 0) ? `other GH₵${p.other_allowance}` : ""].filter(Boolean).join(", ")} /> : null}
       <Row k="Phone" v={p.phone ? <a href={`tel:${p.phone}`}>{p.phone}</a> : null} />
       <Row k="Date employed" v={dateOnly(p.date_employed)} />
       <Row k="Account created" v={dateOnly(p.created_at)} />

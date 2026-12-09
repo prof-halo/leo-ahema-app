@@ -3,7 +3,7 @@ import { ReceiptActions, receiptFromTxn } from "../../lib/receipt";
 import { Link, useSearchParams } from "react-router-dom";
 import { ErrorBox } from "../../components";
 import { cedi, newKey } from "../../lib/format";
-import { monthLabel, monthStart, usePaidThrough, type Pay } from "../../lib/payroll";
+import { confirmed, monthLabel, monthStart, usePaidThrough, type Pay, type SalaryPayment } from "../../lib/payroll";
 import { supabase } from "../../lib/supabase";
 import { useRefData } from "../../lib/useRef";
 import type { Transaction, TxnType } from "../../lib/types";
@@ -47,8 +47,8 @@ export default function RecordEntry() {
     if (!isSalary) return;
     setPay(null);
     void supabase.rpc("payroll_month", { p_month: month, p_employee: null }).then(({ data }) => setPay((data as Pay[]) ?? []));
-    void supabase.from("salary_payments").select("employee_id,amount").eq("month", month).eq("voided", false).then(({ data }) => {
-      const m: Record<string, number> = {}; for (const r of (data ?? []) as { employee_id: string; amount: number }[]) m[r.employee_id] = (m[r.employee_id] ?? 0) + +r.amount; setPaid(m);
+    void supabase.from("salary_payments").select("*").eq("month", month).eq("voided", false).then(({ data }) => {
+      const m: Record<string, number> = {}; for (const r of ((data ?? []) as SalaryPayment[]).filter(confirmed)) m[r.employee_id] = (m[r.employee_id] ?? 0) + +r.amount; setPaid(m);
     });
   }, [isSalary, month]);
   const emp = pay?.find((p) => p.employee_id === employeeId);

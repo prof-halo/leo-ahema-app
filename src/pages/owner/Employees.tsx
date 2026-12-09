@@ -132,10 +132,19 @@ function EditEmployee({ p, wifi, onClose, onDone }: { p: Profile; wifi?: Wifi; o
   const [salary, setSalary] = useState(+(p.monthly_salary ?? 0) ? String(+(p.monthly_salary ?? 0)) : "");
   const [wu, setWu] = useState(wifi?.username ?? ""); const [wp, setWp] = useState(wifi?.password ?? "");
   const [err, setErr] = useState<string | null>(null);
+  const [pay, setPay] = useState({ department: p.department ?? "", business_unit_id: p.business_unit_id ?? "", transport_allowance: +(p.transport_allowance ?? 0) ? String(+(p.transport_allowance ?? 0)) : "",
+    communication_allowance: +(p.communication_allowance ?? 0) ? String(+(p.communication_allowance ?? 0)) : "", other_allowance: +(p.other_allowance ?? 0) ? String(+(p.other_allowance ?? 0)) : "" });
+  const [units, setUnits] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => { void supabase.from("businesses").select("id,name").eq("active", true).order("sort_order").then(({ data }) => setUnits((data ?? []) as { id: string; name: string }[])); }, []);
   async function save(e: React.FormEvent) {
     e.preventDefault();
     const { error } = await supabase.from("profiles").update({ ...v, position: v.position || null, phone: v.phone || null, date_employed: v.date_employed || null }).eq("id", p.id);
     if (error) return setErr(error.message);
+    if (p.role === "employee") {
+      const r = await supabase.from("profiles").update({ department: pay.department.trim() || null, business_unit_id: pay.business_unit_id || null, transport_allowance: +pay.transport_allowance || 0,
+        communication_allowance: +pay.communication_allowance || 0, other_allowance: +pay.other_allowance || 0 }).eq("id", p.id);
+      if (r.error) return setErr(r.error.message);
+    }
     if (p.role === "employee") { const m = await saveSalary(p.id, +salary || 0); if (m) return setErr(m); }
     if (p.role === "employee" && (wu !== (wifi?.username ?? "") || wp !== (wifi?.password ?? ""))) { const m = await saveWifi(p.id, wu, wp); if (m) return setErr(m); }
     onDone();
@@ -154,7 +163,18 @@ function EditEmployee({ p, wifi, onClose, onDone }: { p: Profile; wifi?: Wifi; o
         </div>
         {p.role === "employee" ? <div className="row">
           <div><label>Monthly salary (GH₵)</label><input type="number" min="0" step="0.01" value={salary} onChange={(e) => setSalary(e.target.value)} placeholder="e.g. 200" /></div>
+          <div><label>Department</label><input value={pay.department} onChange={(e) => setPay({ ...pay, department: e.target.value })} placeholder="e.g. Operations" /></div>
         </div> : null}
+        {p.role === "employee" ? <>
+          <label>Business unit (shown on the payslip)</label>
+          <select value={pay.business_unit_id} onChange={(e) => setPay({ ...pay, business_unit_id: e.target.value })}><option value="">All businesses</option>{units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
+          <div className="row">
+            <div><label>Transport allowance (GH₵/month)</label><input type="number" min="0" step="0.01" value={pay.transport_allowance} onChange={(e) => setPay({ ...pay, transport_allowance: e.target.value })} placeholder="0" /></div>
+            <div><label>Communication allowance</label><input type="number" min="0" step="0.01" value={pay.communication_allowance} onChange={(e) => setPay({ ...pay, communication_allowance: e.target.value })} placeholder="0" /></div>
+            <div><label>Other allowance</label><input type="number" min="0" step="0.01" value={pay.other_allowance} onChange={(e) => setPay({ ...pay, other_allowance: e.target.value })} placeholder="0" /></div>
+          </div>
+          <p className="muted" style={{ marginTop: 2 }}>Leave allowances at 0 if the pay is basic salary only. They are added on top of the salary, never carved out of it.</p>
+        </> : null}
         {p.role === "employee" ? <div className="row">
           <div><label>WiFi username</label><input value={wu} onChange={(e) => setWu(e.target.value)} autoComplete="off" /></div>
           <div><label>WiFi password</label><input value={wp} onChange={(e) => setWp(e.target.value)} autoComplete="off" /></div>

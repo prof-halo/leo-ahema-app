@@ -268,3 +268,11 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .pw-wrap input { padding-right: 84px; width: 100%; }
 .pw-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 4px; background: none; border: 0; color: var(--navy); font-size: 13px; font-weight: 600; padding: 6px 8px; cursor: pointer; border-radius: 8px; }
 .pw-toggle:hover { background: rgba(11,37,69,.06); }
+.pay-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 10px 0; }
+.pay-kpi { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.pay-kpi span { font-size: 12px; color: var(--muted, #667); }
+.pay-kpi b { font-size: 18px; color: var(--navy); }
+.pay-kpi.ok b { color: #1b7f5a; } .pay-kpi.warn b { color: #b7791f; } .pay-kpi.bad b { color: #c0392b; }
+.pay-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pay-filters select { width: auto; padding: 8px 10px; font-size: 14px; }
+.pay-filters select { flex: 0 0 auto; }

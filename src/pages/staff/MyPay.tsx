@@ -7,6 +7,7 @@ import { PushToggle } from "../../lib/push";
 import { supabase } from "../../lib/supabase";
 import { downloadPayslip } from "../../lib/payslipPdf";
 import { withCommission } from "../../lib/projects";
+import { PaymentsBox, PayrollHistory } from "../../lib/payrollExtras";
 
 export default function MyPay() {
   const { profile } = useAuth();
@@ -36,10 +37,11 @@ export default function MyPay() {
         {p ? <div className="card">{+p.salary ? <>
           {(() => { const st = paidStatus(p, paid, paidThrough); return <div className={"alert " + (st.cls === "ok" ? "ok" : st.cls === "warn" ? "warn" : "info")} style={{ marginTop: 0 }}><b>{st.label === "Not paid" ? "Salary not paid yet" : st.label}</b>{st.paid ? ` · ${cedi(st.paid)} received` : ""}</div>; })()}
           <PaySlip p={p} />
-          <PaidList items={paid} />
+          {p.payments ? <PaymentsBox p={p} readOnly /> : <PaidList items={paid} />}
           <button className="btn block" style={{ marginTop: 12 }} disabled={busy} onClick={async () => { setBusy(true); try { await downloadPayslip(p, month); } catch (e) { setErr("Could not make the PDF: " + (e as Error).message); } setBusy(false); }}>
             {busy ? "Preparing PDF…" : `Download payslip (PDF) for ${monthLabel(month)}`}</button>
         </> : <p className="muted">Your salary has not been set in the app yet.</p>}</div> : err ? null : <p className="muted">Loading…</p>}
+        {profile ? <div className="card"><h2 style={{ fontSize: 16, marginTop: 0 }}>My payroll history</h2><PayrollHistory employeeId={profile.id} name={profile.full_name} /></div> : null}
         <PushToggle />
         <p className="muted">{PAY_RULES} If a day is wrong, send an explanation from My Attendance.</p>
       </div>

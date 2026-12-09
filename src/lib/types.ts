@@ -11,6 +11,8 @@ export interface Profile {
   date_employed: string | null; phone: string | null; role: "owner" | "employee"; active: boolean; created_at: string;
   monthly_salary?: number | string; commission_percent?: number | string;
   photo_updated_at?: string | null;
+  department?: string | null; business_unit_id?: string | null;
+  transport_allowance?: number | string; communication_allowance?: number | string; other_allowance?: number | string;
 }
 export interface Transaction {
   id: string; reference: string; client_key: string; employee_id: string | null; employee_code: string | null; employee_name: string | null;

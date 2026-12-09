@@ -5,7 +5,7 @@ import { supabase } from "./supabase";
 import type { PayCommission } from "./projects";
 
 export interface PayDay { date: string; status: "present" | "late" | "absent" | "excused" | "not_yet"; clock_in?: string; late_minutes?: number; deduction: number }
-export interface PayAdj { id: string; kind: "bonus" | "deduction" | "excused_day" | "cancelled"; work_date: string | null; amount: number; note: string | null }
+export interface PayAdj { id: string; kind: "bonus" | "deduction" | "excused_day" | "cancelled" | "overtime" | "allowance" | "advance"; work_date: string | null; amount: number; note: string | null }
 export interface Pay {
   employee_id: string; code: string; name: string; month: string; salary: number; working_days: number; daily_rate: number;
   present: number; late_days: number; late_minutes: number; absent: number; excused: number;
@@ -22,11 +22,27 @@ export interface Pay {
   /** Filled in on the client by withCommission(). */
   pc?: PayCommission;
   adjustments: PayAdj[]; days: PayDay[];
+  /** From the employee's profile (payroll upgrade). */
+  department?: string | null; position?: string | null; business_unit?: string | null; date_employed?: string | null;
+  transport_allowance?: number; communication_allowance?: number; other_allowance?: number; overtime?: number; advance_deduction?: number;
+  gross_earnings?: number;
+  /** Salary payments for the month (confirmed, pending and failed) and where that leaves the employee. */
+  payments?: PayRecord[]; paid_total?: number; balance?: number; payment_status?: "paid" | "partial" | "pending" | "failed" | "none";
+  run?: { status: "approved" | "reopened"; payslip_no: string; revision: number; approved_by: string | null; approved_at: string | null; reopened_at: string | null; reopen_reason: string | null } | null;
+  payslip_no?: string;
 }
+export interface PayRecord { id: string; amount: number; status: "paid" | "pending" | "failed"; payment_method: string | null; paid_on: string; reference: string | null; external_reference: string | null; acknowledgement: string | null; business_name: string | null; note: string | null }
+
+export const PAY_STATUS: Record<NonNullable<Pay["payment_status"]>, [string, string]> = {
+  paid: ["Paid", "ok"], partial: ["Partially paid", "warn"], pending: ["Pending", ""], failed: ["Failed", "bad"], none: ["Nothing due", ""],
+};
+/** Gross earnings: salary earned + allowances + overtime + bonus (falls back to the older fields). */
+export const grossOf = (p: Pay) => +(p.gross_earnings ?? (+(p.earned_salary ?? p.salary) + +(p.bonus || 0)));
+export const allowancesOf = (p: Pay) => +(p.transport_allowance ?? 0) + +(p.communication_allowance ?? 0) + +(p.other_allowance ?? 0);
 
 export const monthStart = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
 export const monthLabel = (m: string) => new Date(m + "T12:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
-export const ADJ_LABEL: Record<PayAdj["kind"], string> = { bonus: "Bonus (CEO's choice)", deduction: "Other deduction", excused_day: "Excused day", cancelled: "Salary cancelled by CEO" };
+export const ADJ_LABEL: Record<PayAdj["kind"], string> = { bonus: "Bonus (CEO's choice)", overtime: "Overtime", allowance: "Allowance (one-off)", advance: "Salary advance repaid", deduction: "Other deduction", excused_day: "Excused day", cancelled: "Salary cancelled by CEO" };
 export const ATT: Record<NonNullable<Pay["attendance_status"]>, [string, string]> = {
   none: ["No deduction", "ok"], pending: ["Waiting for CEO approval, not deducted yet", "warn"], approved: ["Approved by CEO", "bad"],
   waived: ["Waived by CEO", "ok"], changed: ["Approved earlier; new days since, CEO to re-check", "warn"],
@@ -55,8 +71,14 @@ export function PaySlip({ p, showDays = true }: { p: Pay; showDays?: boolean }) 
             <td className="num">{+(p.attendance_deduction ?? 0) ? `− ${cedi(p.attendance_deduction ?? 0)}` : cedi(0)}</td></tr> : null}
           {+p.other_deductions ? line("Other deductions (CEO)", +p.other_deductions, "−") : null}
           {+(p.cancelled ?? 0) ? <tr><td>Salary cancelled by CEO{p.adjustments.filter((a) => a.kind === "cancelled").map((a) => <div key={a.id} className="muted" style={{ fontSize: 12 }}>{cedi(a.amount)}{a.work_date ? ` (${dateOnly(a.work_date)})` : ""}: {a.note}</div>)}</td><td className="num">− {cedi(p.cancelled ?? 0)}</td></tr> : null}
+          {+(p.transport_allowance ?? 0) ? line("Transport allowance", +p.transport_allowance!, "+") : null}
+          {+(p.communication_allowance ?? 0) ? line("Communication allowance", +p.communication_allowance!, "+") : null}
+          {+(p.other_allowance ?? 0) ? line("Other allowances", +p.other_allowance!, "+") : null}
+          {+(p.overtime ?? 0) ? line("Overtime", +p.overtime!, "+") : null}
           {+p.bonus ? line("Bonus (CEO's choice)", +p.bonus, "+") : null}
-          {line("Pay so far this month", +p.net_pay, "", true)}
+          {+(p.advance_deduction ?? 0) ? line("Salary advance repaid", +p.advance_deduction!, "−") : null}
+          {p.gross_earnings !== undefined ? <tr><td className="muted">Gross earnings / total deductions</td><td className="num muted">{cedi(p.gross_earnings)} / {cedi(p.total_deductions)}</td></tr> : null}
+          {line(p.month < monthStart() ? "Net pay" : "Pay so far this month", +p.net_pay, "", true)}
         </tbody>
       </table>
       {p.pc && (p.pc.gathered || p.pc.paid_total) ? <CommissionBox c={p.pc} net={+p.net_pay} /> : null}
@@ -99,11 +121,14 @@ export function CommissionBox({ c, net }: { c: PayCommission; net: number }) {
 
 export const PAY_RULES = "Salary builds up day by day: each working day adds one day's pay (monthly salary divided by the working days in the month), so the current month shows only what has been earned so far. Pay is that salary, minus any deductions the CEO has approved, plus any bonus the CEO chooses to give. The app works out a proposed attendance deduction the same way for everyone: one working day is the salary divided by the working days in the month; a missed working day with no clock-in is one day's pay unless excused (leave, sickness, holiday); after the grace period each late minute is its share of a day's pay, never more than half a day. Nothing is deducted until the CEO checks and approves it, and the CEO can lower or waive it. Bonuses are at the CEO's discretion and are not based on attendance. The CEO may also cancel part of a salary, and must give a reason, which the employee sees. Commission comes only from project work (30%) and is paid separately from the Project work page.";
 
-export interface SalaryPayment { id: string; employee_id: string; month: string; amount: number; reference: string | null; payment_method: string | null; business_name: string | null; note: string | null; voided: boolean; paid_at: string }
+export interface SalaryPayment { id: string; employee_id: string; month: string; amount: number; reference: string | null; payment_method: string | null; business_name: string | null; note: string | null; voided: boolean; paid_at: string;
+  status?: "paid" | "pending" | "failed"; paid_on?: string | null; external_reference?: string | null; acknowledgement?: string | null }
+/** Confirmed payments only (pending/failed entries and voided ones do not count). */
+export const confirmed = (x: SalaryPayment) => !x.voided && (x.status ?? "paid") === "paid";
 
 /** How much of the month's pay has been paid out (voided payments do not count). */
 export function paidStatus(p: Pay, all: SalaryPayment[], paidThrough?: string | null) {
-  const paid = all.filter((x) => x.employee_id === p.employee_id && !x.voided).reduce((a, x) => a + +x.amount, 0);
+  const paid = all.filter((x) => x.employee_id === p.employee_id && confirmed(x)).reduce((a, x) => a + +x.amount, 0);
   const due = +p.net_pay;
   if (paidThrough && p.month.slice(0, 10) <= paidThrough && !paid) return { paid: due, label: "Paid (before the app)", cls: "ok" };
   if (!paid) return { paid, label: "Not paid", cls: "" };
@@ -118,8 +143,10 @@ export function PaidList({ items }: { items: SalaryPayment[] }) {
       <h2 style={{ fontSize: 16, marginBottom: 4 }}>Salary payments</h2>
       {items.map((x) => (
         <div key={x.id} className="list-item" style={x.voided ? { opacity: .5, textDecoration: "line-through" } : undefined}>
-          <span>{dateOnly(x.paid_at)} · {x.payment_method}{x.note ? ` · ${x.note}` : ""}<br /><span className="muted">Ref {x.reference}{x.voided ? " (voided)" : ""}</span></span>
-          <b className="amt-in">{cedi(x.amount)}</b>
+          <span>{dateOnly(x.paid_on ?? x.paid_at)} · {x.payment_method}{x.note ? ` · ${x.note}` : ""}
+            {x.status && x.status !== "paid" ? <> <span className={"badge " + (x.status === "failed" ? "bad" : "")}>{x.status === "failed" ? "Failed" : "Pending"}</span></> : null}<br />
+            <span className="muted">{x.external_reference ? `Transaction ref ${x.external_reference} · ` : ""}{x.reference ? `App ref ${x.reference}` : ""}{x.acknowledgement ? ` · Received by: ${x.acknowledgement}` : ""}{x.voided ? " (voided)" : ""}</span></span>
+          <b className={x.status && x.status !== "paid" ? "muted" : "amt-in"}>{cedi(x.amount)}</b>
         </div>))}
     </div>
   );
