@@ -288,3 +288,16 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .update-bar span { flex: 1; }
 .update-bar .btn { background: #111; color: #fff; border: 0; }
 .sb-foot .refresh-app { margin-bottom: 8px; background: transparent; color: inherit; border: 1px solid rgba(255,255,255,.25); font-size: 12px; }
+/* Payroll employee cards */
+.pay-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+.pay-card { margin: 0; display: flex; flex-direction: column; }
+.pay-card .pc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.pay-card .pc-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 14px; margin: 10px 0; flex: 1; }
+.pay-card .pc-grid > div { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.pay-card .pc-grid small { color: var(--muted, #667); font-size: 12px; }
+.pay-card .pc-grid b { font-size: 16px; }
+.pay-card .pc-grid em { font-style: normal; font-size: 12px; color: var(--muted, #667); }
+.pay-card .pc-net b { font-size: 20px; }
+.pay-card .pc-acts { display: flex; flex-wrap: wrap; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.pay-total { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-top: 12px; }
+@media (max-width: 420px) { .pay-cards { grid-template-columns: 1fr; } }

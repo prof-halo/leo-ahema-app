@@ -81,29 +81,48 @@ export default function Payroll() {
       </> : null}
       <details className="tbl"><summary className="muted">How pay is worked out</summary><p className="muted">{PAY_RULES} Allowances (transport, communication, other) are set per employee on the Employees page and build up daily like the salary. Overtime, one-off allowances and salary advance repayments are added under Details. Once a month has ended, check it and approve it: approval freezes the figures and numbers the payslip.</p></details>
       {!rows ? <p className="muted">Loading…</p> : (
-        <div className="card" style={{ overflowX: "auto" }}>
-          <table className="data">
-            <thead><tr><th>Employee</th><th className="num">Salary earned</th><th className="num">Allowances, overtime, bonus</th><th className="num">Attendance</th><th className="num">Deductions</th><th className="num">Commission (projects)</th><th className="num">Net pay</th><th className="num">Paid</th><th>Approval</th><th></th></tr></thead>
-            <tbody>
-              {shown!.length === 0 ? <tr><td colSpan={10} className="muted">{rows.length ? "No employees match the filters." : "No employees yet."}</td></tr> : shown!.map((r) => (
-                <tr key={r.employee_id}>
-                  <td>{r.name} <span className="muted">({r.code})</span>{r.department || r.position ? <div className="muted" style={{ fontSize: 12 }}>{[r.position, r.department].filter(Boolean).join(" · ")}</div> : null}{!+r.salary ? <div><span className="badge warn">salary not set</span></div> : null}<div className="pay-quick"><button className="btn small" onClick={() => setBonusFor(r)}>Bonus</button><button className="btn small secondary" onClick={() => setOpen(r)}>Details</button><button className="btn small secondary" disabled={!+r.salary || busy} onClick={() => pdf(() => downloadPayslip(r, month))}>Payslip</button></div></td>
-                  <td className="num">{cedi(r.earned_salary ?? r.salary)}{r.earned_salary !== undefined && +r.earned_salary !== +r.salary ? <div className="muted" style={{ fontSize: 12 }}>of {cedi(r.salary)} ({r.days_counted}/{r.working_days} days)</div> : null}</td>
-                  <td className="num amt-in">{grossOf(r) - +(r.earned_salary ?? r.salary) ? `+ ${cedi(grossOf(r) - +(r.earned_salary ?? r.salary))}` : cedi(0)}{allowancesOf(r) ? <div className="muted" style={{ fontSize: 12 }}>allowances {cedi(allowancesOf(r))}</div> : null}</td>
-                  <td className="num" style={{ fontSize: 13 }}>{r.absent} absent<div className="muted">{r.late_days ? `${r.late_days} late (${r.late_minutes} min)` : "0 late"}</div></td>
-                  <td className="num amt-out">{+r.total_deductions ? `− ${cedi(r.total_deductions)}` : cedi(0)}
-                    {r.attendance_status === "pending" || r.attendance_status === "changed" ? <div><button className="badge warn" style={{ border: 0, cursor: "pointer" }} onClick={() => setOpen(r)}>{cedi(r.proposed_attendance_deduction ?? 0)} to approve</button></div> : null}</td>
-                  <td className="num">{r.pc?.paid_month ? <div className="amt-in">+ {cedi(r.pc.paid_month)} paid</div> : null}<div><b>{cedi(r.pc?.gathered ?? 0)}</b> <span className="muted">so far</span></div>
-                    {r.pc?.owed ? <span className="badge warn">{cedi(r.pc.owed)} owed</span> : r.pc?.pending ? <span className="muted" style={{ fontSize: 12 }}>{cedi(r.pc.pending)} pending</span> : null}</td>
-                  <td className="num" style={{ fontWeight: 800 }}>{cedi(r.net_pay)}</td>
-                  <td className="num">{(() => { const st = paidStatus(r, paid, paidThrough); return <>{cedi(st.paid)}<div>{r.payment_status && !(st.label.startsWith("Paid (before")) ? <PayStatusBadge p={r} /> : <span className={"badge " + st.cls}>{st.label}</span>}</div></>; })()}</td>
-                  <td><ApprovalBadge p={r} month={month} /></td>
-                  <td><div className="acts">{r.payments ? <button className="btn small" disabled={!+r.net_pay} onClick={() => setPayFor(r)}>Pay</button> : <Link className="btn small" to={`/owner/record?employee=${r.employee_id}&month=${month}`}>Pay</Link>} <button className="btn small secondary" onClick={() => setBonusFor(r)}>Bonus</button> <button className="btn small secondary" onClick={() => setOpen(r)}>Details</button> <button className="btn small secondary" onClick={() => setHist(r)}>History</button> <button className="btn small secondary" onClick={() => setEditPay(r)}>Salary</button> <button className="btn small secondary" disabled={!+r.salary || busy} title={+r.salary ? "Download payslip" : "Set a salary first"} onClick={() => pdf(() => downloadPayslip(r, month))}>Payslip</button></div></td>
-                </tr>))}
-              {shown!.length > 1 ? <tr><td><b>Total</b></td><td className="num"><b>{cedi(total("earned_salary"))}</b></td><td className="num"><b>+ {cedi(shown!.reduce((a, r) => a + grossOf(r) - +(r.earned_salary ?? r.salary), 0))}</b></td><td></td><td className="num"><b>− {cedi(total("total_deductions"))}</b></td><td className="num"><b>{cedi(shown!.reduce((a, r) => a + (r.pc?.gathered ?? 0), 0))}</b></td><td className="num"><b>{cedi(total("net_pay"))}</b></td><td className="num"><b>{cedi(paid.filter((x) => confirmed(x) && shown!.some((r) => r.employee_id === x.employee_id)).reduce((a, x) => a + +x.amount, 0))}</b></td><td></td><td></td></tr> : null}
-            </tbody>
-          </table>
-        </div>
+        shown!.length === 0 ? <div className="card muted">{rows.length ? "No employees match the filters." : "No employees yet."}</div> : <>
+          <div className="pay-cards">
+            {shown!.map((r) => {
+              const earned = +(r.earned_salary ?? r.salary), extra = grossOf(r) - earned, st = paidStatus(r, paid, paidThrough);
+              return (
+                <div key={r.employee_id} className="card pay-card">
+                  <div className="pc-head">
+                    <div><b>{r.name}</b> <span className="muted">({r.code})</span>
+                      <div className="muted" style={{ fontSize: 12 }}>{[r.position, r.department].filter(Boolean).join(" · ") || "\u00a0"}</div></div>
+                    <ApprovalBadge p={r} month={month} />
+                  </div>
+                  {!+r.salary ? <div className="muted" style={{ fontSize: 13, margin: "6px 0" }}><span className="badge warn">No salary</span> Waived or not set. Use Salary to change.</div> : null}
+                  <div className="pc-grid">
+                    <div><small>Salary earned</small><b>{cedi(earned)}</b>{r.earned_salary !== undefined && +r.earned_salary !== +r.salary ? <em>of {cedi(r.salary)} · {r.days_counted}/{r.working_days} days</em> : null}</div>
+                    <div><small>Bonus &amp; extras</small><b className="amt-in">{extra ? "+ " + cedi(extra) : cedi(0)}</b>{+r.bonus ? <em>bonus {cedi(r.bonus)}</em> : allowancesOf(r) ? <em>allowances {cedi(allowancesOf(r))}</em> : null}</div>
+                    <div><small>Deductions</small><b className="amt-out">{+r.total_deductions ? "− " + cedi(r.total_deductions) : cedi(0)}</b>
+                      {r.attendance_status === "pending" || r.attendance_status === "changed" ? <button className="badge warn" style={{ border: 0, cursor: "pointer" }} onClick={() => setOpen(r)}>{cedi(r.proposed_attendance_deduction ?? 0)} to approve</button> : null}</div>
+                    <div className="pc-net"><small>Net pay</small><b>{cedi(r.net_pay)}</b></div>
+                    <div><small>Paid</small><b>{cedi(st.paid)}</b>{r.payment_status && !st.label.startsWith("Paid (before") ? <PayStatusBadge p={r} /> : <span className={"badge " + st.cls}>{st.label}</span>}</div>
+                    <div><small>Attendance</small><b style={{ fontSize: 14 }}>{r.absent} absent · {r.late_days} late</b>{r.late_minutes ? <em>{r.late_minutes} min late in total</em> : null}</div>
+                    <div><small>Commission (projects)</small><b style={{ fontSize: 14 }}>{cedi(r.pc?.gathered ?? 0)}</b>{r.pc?.owed ? <span className="badge warn">{cedi(r.pc.owed)} owed</span> : r.pc?.paid_month ? <em>{cedi(r.pc.paid_month)} paid</em> : null}</div>
+                  </div>
+                  <div className="pc-acts">
+                    {r.payments ? <button className="btn small" disabled={!+r.net_pay} onClick={() => setPayFor(r)}>Pay</button> : <Link className="btn small" to={`/owner/record?employee=${r.employee_id}&month=${month}`}>Pay</Link>}
+                    <button className="btn small" onClick={() => setBonusFor(r)}>Bonus</button>
+                    <button className="btn small secondary" onClick={() => setOpen(r)}>Details</button>
+                    <button className="btn small secondary" disabled={!+r.salary || busy} onClick={() => pdf(() => downloadPayslip(r, month))}>Payslip</button>
+                    <button className="btn small secondary" onClick={() => setHist(r)}>History</button>
+                    <button className="btn small secondary" onClick={() => setEditPay(r)}>Salary</button>
+                  </div>
+                </div>);
+            })}
+          </div>
+          {shown!.length > 1 ? <div className="card pay-total">
+            <b>Total ({shown!.length})</b>
+            <span>Salary {cedi(total("earned_salary"))}</span>
+            <span className="amt-in">+ {cedi(shown!.reduce((a, r) => a + grossOf(r) - +(r.earned_salary ?? r.salary), 0))}</span>
+            <span className="amt-out">− {cedi(total("total_deductions"))}</span>
+            <span>Net <b>{cedi(total("net_pay"))}</b></span>
+            <span>Paid {cedi(paid.filter((x) => confirmed(x) && shown!.some((r) => r.employee_id === x.employee_id)).reduce((a, x) => a + +x.amount, 0))}</span>
+          </div> : null}
+        </>
       )}
       {open ? <Modal title={`${open.name}: ${monthLabel(month)}`} onClose={() => setOpen(null)}>
         <AttendanceReview pay={open} month={month} onDone={load} />
@@ -206,6 +225,14 @@ function AddAdjustment({ pay, month, onDone, initial = "excused_day" }: { pay: P
     setAmount(""); setDate(""); setNote(""); onDone();
   }
   async function remove(id: string) { const { error } = await supabase.from("payroll_adjustments").delete().eq("id", id); if (error) setErr(error.message); else onDone(); }
+  const [edit, setEdit] = useState<{ id: string; amount: string; note: string } | null>(null);
+  async function saveEdit() {
+    if (!edit) return; setErr(null);
+    if (!(+edit.amount > 0)) return setErr("Enter an amount above 0, or remove it instead.");
+    const { error } = await supabase.from("payroll_adjustments").update({ amount: +edit.amount, note: edit.note.trim() || null }).eq("id", edit.id);
+    if (error) return setErr(error.message);
+    setEdit(null); onDone();
+  }
   return (
     <div style={{ borderTop: "1px solid var(--line)", marginTop: 12, paddingTop: 10 }}>
       <h2 style={{ fontSize: 16 }}>Add an adjustment</h2>
@@ -217,8 +244,14 @@ function AddAdjustment({ pay, month, onDone, initial = "excused_day" }: { pay: P
       </> : <><label>Amount (GH₵)</label><input type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></>}
       <label>Note</label><input value={note} onChange={(e) => setNote(e.target.value)} placeholder={kind === "excused_day" ? "e.g. sick, approved leave, public holiday" : kind === "bonus" ? "e.g. good work this month" : kind === "overtime" ? "e.g. Saturday 14 Dec, 5 hours" : kind === "advance" ? "e.g. advance given on 3 Dec" : kind === "allowance" ? "e.g. travel to supplier" : "e.g. damaged item"} />
       <button className="btn block" onClick={save}>Save</button>
-      {pay.adjustments.length ? <div style={{ marginTop: 10 }}>{pay.adjustments.map((a) => (
-        <div key={a.id} className="list-item"><span>{ADJ_LABEL[a.kind]} {a.work_date ?? cedi(a.amount)} {a.note ? <span className="muted">· {a.note}</span> : null}</span><button className="btn small secondary" onClick={() => remove(a.id)}>Remove</button></div>
+      {pay.adjustments.length ? <div style={{ marginTop: 10 }}><b style={{ fontSize: 14 }}>Added this month (tap Edit to change)</b>{pay.adjustments.map((a) => (
+        edit?.id === a.id ? <div key={a.id} className="list-item" style={{ flexWrap: "wrap", gap: 6 }}>
+          <b style={{ flex: "1 0 100%" }}>Change {ADJ_LABEL[a.kind]}</b>
+          <input type="number" min="0" step="0.01" style={{ width: 110 }} value={edit.amount} onChange={(e) => setEdit({ ...edit, amount: e.target.value })} aria-label="Amount" />
+          <input style={{ flex: 1, minWidth: 140 }} value={edit.note} onChange={(e) => setEdit({ ...edit, note: e.target.value })} placeholder="Note" aria-label="Note" />
+          <button className="btn small" onClick={saveEdit}>Save</button><button className="btn small secondary" onClick={() => setEdit(null)}>Cancel</button>
+        </div> :
+        <div key={a.id} className="list-item"><span>{ADJ_LABEL[a.kind]} {a.work_date ?? cedi(a.amount)} {a.note ? <span className="muted">· {a.note}</span> : null}</span><span className="acts">{a.kind !== "excused_day" ? <button className="btn small secondary" onClick={() => setEdit({ id: a.id, amount: String(+a.amount), note: a.note ?? "" })}>Edit</button> : null} <button className="btn small secondary" onClick={() => remove(a.id)}>Remove</button></span></div>
       ))}</div> : null}
     </div>
   );
