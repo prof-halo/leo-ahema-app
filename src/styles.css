@@ -227,3 +227,36 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .perf-stats dd { margin: 2px 0 0; font-weight: 700; font-size: 16px; }
 .perf-stats dd small { font-weight: 500; font-size: 12px; color: var(--muted, #64748b); }
 .perf-stats dd.warn { color: #b26a00; } .perf-stats dd.bad { color: #b3261e; }
+
+/* Staff dashboard */
+.sd-hero { background: linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 70%, #1d4a7a 100%); color: #fff; border-radius: 18px; padding: 18px; margin-bottom: 14px; position: relative; overflow: hidden; box-shadow: 0 8px 24px rgba(11,37,69,.18); }
+.sd-hero::after { content: ""; position: absolute; right: -40px; top: -40px; width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(circle, rgba(201,162,39,.35), transparent 70%); pointer-events: none; }
+.sd-hero-top { display: flex; gap: 14px; align-items: flex-start; }
+.sd-hero .btn.secondary { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.3); font-size: 12px; padding: 4px 8px; }
+.sd-greet { font-size: 14px; opacity: .8; margin-top: 4px; }
+.sd-name { font-size: 22px; font-weight: 800; line-height: 1.2; }
+.sd-sub { font-size: 13px; opacity: .75; margin-top: 2px; }
+.sd-due { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.15); }
+.sd-due-k { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; opacity: .75; }
+.sd-due-v { font-size: 34px; font-weight: 800; color: #e9c46a; font-variant-numeric: tabular-nums; margin: 2px 0 8px; }
+.sd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sd-chips span { background: rgba(255,255,255,.12); border-radius: 999px; padding: 4px 10px; font-size: 12px; }
+.sd-card { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 12px; text-decoration: none; color: var(--ink); box-shadow: 0 1px 3px rgba(11,37,69,.05); transition: transform .12s, box-shadow .12s; }
+.sd-card:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(11,37,69,.08); }
+.sd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sd-grid .sd-card { margin-bottom: 12px; }
+.sd-row { display: flex; gap: 12px; align-items: center; }
+.sd-ico { width: 38px; height: 38px; border-radius: 12px; display: inline-grid; place-items: center; font-size: 18px; font-weight: 800; margin-bottom: 6px; flex: none; }
+.sd-row .sd-ico { margin-bottom: 0; }
+.sd-k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.sd-v { font-size: 22px; font-weight: 800; color: var(--navy); font-variant-numeric: tabular-nums; }
+.sd-v small { font-size: 13px; font-weight: 500; color: var(--muted); }
+.sd-s { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.sd-note { font-size: 12px; color: var(--warn); background: var(--warn-soft); border-radius: 8px; padding: 6px 8px; margin-top: 8px; }
+.sd-bar { height: 8px; background: var(--line); border-radius: 999px; overflow: hidden; margin-top: 12px; }
+.sd-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--teal), var(--income)); border-radius: 999px; }
+.sd-stack { display: flex; gap: 2px; height: 10px; border-radius: 999px; overflow: hidden; margin-top: 12px; }
+.sd-stack i { display: block; height: 100%; }
+.sd-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.sd-legend b { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+@media (max-width: 360px) { .sd-grid { grid-template-columns: 1fr; } }

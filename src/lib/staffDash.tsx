@@ -66,7 +66,7 @@ export function PassportPhoto({ id, version, size = 96, editable = false, onChan
 
 interface Sess { clock_in_server_at: string; clock_out_server_at: string | null }
 
-/** Employee dashboard summary: what is due to them today (salary, commission, bonus) and their attendance. */
+/** Employee dashboard: what is due to them today (salary, commission, bonus), attendance and their photo. */
 export function MyDashboard({ profile }: { profile: { id: string; full_name: string; employee_code: string; position: string | null; photo_updated_at?: string | null } }) {
   const month = monthStart();
   const prev = (() => { const d = new Date(month + "T12:00:00"); d.setMonth(d.getMonth() - 1); return monthStart(d); })();
@@ -98,41 +98,71 @@ export function MyDashboard({ profile }: { profile: { id: string; full_name: str
   const totalDue = salaryDue + lastDue + (c?.owed ?? 0);
   const days = new Set(sess.map((s) => new Date(s.clock_in_server_at).toLocaleDateString("en-CA", { timeZone: "Africa/Accra" }))).size;
   const hours = sess.reduce((a, s) => a + (s.clock_out_server_at ? (new Date(s.clock_out_server_at).getTime() - new Date(s.clock_in_server_at).getTime()) / 3.6e6 : 0), 0);
-  const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const now = new Date();
+  const today = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  const hr = +now.toLocaleString("en-GB", { hour: "numeric", hour12: false, timeZone: "Africa/Accra" });
+  const greet = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
+  const mon = monthLabel(month).split(" ")[0];
+  const earned = +(cur?.earned_salary ?? cur?.salary ?? 0), full = +(cur?.salary ?? 0);
+  const pctEarned = full ? Math.min(100, (earned / full) * 100) : 0;
+  const onTime = cur ? Math.max(0, cur.present - cur.late_days) : 0;
+  const att = cur ? [
+    { k: "On time", v: onTime, c: "var(--income)" }, { k: "Late", v: cur.late_days, c: "#d69e2e" },
+    { k: "Absent", v: cur.absent, c: "var(--expense)" }, { k: "Excused", v: cur.excused, c: "var(--teal)" },
+  ] : [];
+  const attTotal = att.reduce((a, x) => a + x.v, 0);
 
   return (
-    <div>
-      <div className="card" style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
-        <PassportPhoto id={profile.id} version={photo} size={84} editable onChange={setPhoto} />
-        <div style={{ flex: 1, minWidth: 160 }}>
-          <div style={{ fontSize: 20, fontWeight: 800 }}>{profile.full_name}</div>
-          <div className="muted">{profile.employee_code}{profile.position ? ` · ${profile.position}` : ""}</div>
-          <div style={{ marginTop: 8 }}><span className="muted">Due to you as at {today}</span><div style={{ fontSize: 26, fontWeight: 800 }}>{cedi(totalDue)}</div>
-            <span className="muted" style={{ fontSize: 12 }}>salary + commission owed{bonus ? ", bonus included in salary" : ""}</span></div>
+    <div className="sd">
+      <section className="sd-hero">
+        <div className="sd-hero-top">
+          <PassportPhoto id={profile.id} version={photo} size={76} editable onChange={setPhoto} />
+          <div style={{ minWidth: 0 }}>
+            <div className="sd-greet">{greet},</div>
+            <div className="sd-name">{profile.full_name}</div>
+            <div className="sd-sub">{profile.employee_code}{profile.position ? ` · ${profile.position}` : ""}</div>
+          </div>
         </div>
-      </div>
+        <div className="sd-due">
+          <div className="sd-due-k">Due to you as at {today}</div>
+          <div className="sd-due-v">{cur ? cedi(totalDue) : "…"}</div>
+          <div className="sd-chips">
+            <span>Salary {cedi(salaryDue + lastDue)}</span><span>Commission {cedi(c?.owed ?? 0)}</span>{bonus ? <span>Bonus {cedi(bonus)} incl.</span> : null}
+          </div>
+        </div>
+      </section>
       <ErrorBox msg={err} />
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, margin: "10px 0" }}>
-        <Link to="/my-pay" className="kpi" style={{ textDecoration: "none", color: "inherit" }}>
-          <div className="k">Salary due ({monthLabel(month).split(" ")[0]} so far)</div><div className="v">{cedi(salaryDue)}</div>
-          <div className="s">{cur ? `Pay so far ${cedi(cur.net_pay)}${st?.paid ? `, ${cedi(st.paid)} paid` : ""}` : "…"}</div>
-          {cur && cur.attendance_status === "pending" ? <div className="s">{cedi(cur.proposed_attendance_deduction ?? 0)} deduction awaiting CEO</div> : null}
+
+      <Link to="/my-pay" className="sd-card">
+        <div className="sd-row"><span className="sd-ico" style={{ background: "#e7f5ed", color: "var(--income)" }}>₵</span>
+          <div style={{ flex: 1 }}><div className="sd-k">{mon} salary earned so far</div><div className="sd-v">{cedi(earned)} <small>of {cedi(full)}</small></div></div></div>
+        <div className="sd-bar"><i style={{ width: pctEarned + "%" }} /></div>
+        <div className="sd-s">{cur ? `${cur.days_counted ?? 0} of ${cur.working_days} working days · ${cedi(cur.daily_rate)} a day` : ""}
+          {st?.paid ? ` · ${cedi(st.paid)} paid` : ""}{cur && +cur.total_deductions ? ` · ${cedi(cur.total_deductions)} deducted` : ""}</div>
+        {cur?.attendance_status === "pending" ? <div className="sd-note">{cedi(cur.proposed_attendance_deduction ?? 0)} attendance deduction is waiting for the CEO's review</div> : null}
+        {lastDue ? <div className="sd-note">{monthLabel(prev)}: {cedi(lastDue)} still due ({lastSt?.label})</div> : null}
+      </Link>
+
+      <div className="sd-grid">
+        <Link to="/projects" className="sd-card">
+          <span className="sd-ico" style={{ background: "#efe9fb", color: "#6b46c1" }}>📚</span>
+          <div className="sd-k">Commission owed</div><div className="sd-v">{cedi(c?.owed ?? 0)}</div>
+          <div className="sd-s">{cedi(c?.gathered ?? 0)} gathered · {cedi(c?.pending ?? 0)} pending · {cedi(c?.paid_total ?? 0)} paid</div>
         </Link>
-        {lastDue ? <Link to="/my-pay" className="kpi" style={{ textDecoration: "none", color: "inherit" }}>
-          <div className="k">{monthLabel(prev)} still due</div><div className="v">{cedi(lastDue)}</div><div className="s">{lastSt?.label}</div></Link> : null}
-        <Link to="/projects" className="kpi" style={{ textDecoration: "none", color: "inherit" }}>
-          <div className="k">Commission owed now</div><div className="v">{cedi(c?.owed ?? 0)}</div>
-          <div className="s">{cedi(c?.gathered ?? 0)} gathered · {cedi(c?.pending ?? 0)} pending · {cedi(c?.paid_total ?? 0)} paid</div></Link>
-        <Link to="/my-pay" className="kpi" style={{ textDecoration: "none", color: "inherit" }}>
-          <div className="k">Bonus this month</div><div className="v">{cedi(bonus)}</div><div className="s">{bonus ? "Given by the CEO" : "At the CEO's discretion"}</div></Link>
-        <Link to="/attendance" className="kpi" style={{ textDecoration: "none", color: "inherit" }}>
-          <div className="k">Attendance ({monthLabel(month).split(" ")[0]})</div>
-          <div className="v">{cur ? cur.present : "…"} <span style={{ fontSize: 14, fontWeight: 500 }}>day{cur?.present === 1 ? "" : "s"} present</span></div>
-          <div className="s">{cur ? `Late ${cur.late_days} · Absent ${cur.absent} · Excused ${cur.excused}` : ""}</div></Link>
-        <Link to="/attendance" className="kpi" style={{ textDecoration: "none", color: "inherit" }}>
-          <div className="k">Total attendance (all time)</div><div className="v">{days} <span style={{ fontSize: 14, fontWeight: 500 }}>days</span></div>
-          <div className="s">{Math.round(hours * 10) / 10} hours clocked</div></Link>
+        <Link to="/my-pay" className="sd-card">
+          <span className="sd-ico" style={{ background: "#fdf3d7", color: "#9a6200" }}>★</span>
+          <div className="sd-k">Bonus this month</div><div className="sd-v">{cedi(bonus)}</div>
+          <div className="sd-s">{bonus ? "Given by the CEO" : "At the CEO's discretion"}</div>
+        </Link>
       </div>
+
+      <Link to="/attendance" className="sd-card">
+        <div className="sd-row"><span className="sd-ico" style={{ background: "var(--teal-soft)", color: "var(--teal)" }}>⏱</span>
+          <div style={{ flex: 1 }}><div className="sd-k">Attendance in {mon}</div><div className="sd-v">{cur ? cur.present : "…"} <small>day{cur?.present === 1 ? "" : "s"} present</small></div></div>
+          <div style={{ textAlign: "right" }}><div className="sd-k">All time</div><div className="sd-v" style={{ fontSize: 18 }}>{days} <small>days</small></div><div className="sd-s">{Math.round(hours * 10) / 10} h clocked</div></div></div>
+        {attTotal ? <div className="sd-stack">{att.filter((x) => x.v).map((x) => <i key={x.k} style={{ flex: x.v, background: x.c }} title={`${x.k}: ${x.v}`} />)}</div> : <div className="sd-bar" />}
+        <div className="sd-legend">{att.map((x) => <span key={x.k}><b style={{ background: x.c }} />{x.k} {x.v}</span>)}</div>
+      </Link>
     </div>
   );
 }
