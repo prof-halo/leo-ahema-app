@@ -1,18 +1,40 @@
 import { useEffect, useState } from "react";
+import { Capacitor } from "@capacitor/core";
 
 /** Id of the build this page is running (set at build time). */
 export const BUILD_ID: string = import.meta.env.VITE_BUILD_ID ?? "dev";
 
-/** Fetch the newest version from the server and reload. Keeps the service worker registered (so pop-up alerts keep working). */
+const noServiceWorker = () => /LeoAhemaDesktop|Electron\//.test(navigator.userAgent) || Capacitor.isNativePlatform();
+
+/** Wait until a service worker that is installing/waiting has taken over (or give up after a few seconds). */
+function settled(reg: ServiceWorkerRegistration, ms = 8000) {
+  const w = reg.installing ?? reg.waiting;
+  if (!w) return Promise.resolve();
+  return new Promise<void>((res) => {
+    const t = setTimeout(res, ms);
+    w.addEventListener("statechange", () => { if (w.state === "activated" || w.state === "redundant") { clearTimeout(t); res(); } });
+  });
+}
+
+/**
+ * Get the newest version and reload.
+ * Windows/Android apps: remove any service worker and its copies, then load fresh from the internet.
+ * Browsers/phone home-screen: let the service worker fetch the new version and finish switching over BEFORE reloading
+ * (deleting its files mid-switch is what caused the "no internet" page). Push alerts keep working.
+ */
 export async function refreshApp() {
   try {
     const regs = (await navigator.serviceWorker?.getRegistrations?.()) ?? [];
-    const desktop = /LeoAhemaDesktop|Electron\//.test(navigator.userAgent);
-    // Windows app: drop the service worker entirely; elsewhere just fetch the newest one.
-    await Promise.all(regs.map((r) => (desktop ? r.unregister() : r.update()).catch(() => undefined)));
-    if (typeof caches !== "undefined") for (const k of await caches.keys()) await caches.delete(k);
+    if (noServiceWorker()) {
+      await Promise.all(regs.map((r) => r.unregister().catch(() => false)));
+      if (typeof caches !== "undefined") for (const k of await caches.keys()) await caches.delete(k);
+    } else {
+      for (const r of regs) { await r.update().catch(() => undefined); await settled(r); }
+      // Old runtime copies only; the service worker's own files stay so the page can always open.
+      if (typeof caches !== "undefined") for (const k of await caches.keys()) if (!k.startsWith("workbox-precache")) await caches.delete(k);
+    }
   } catch { /* reload anyway */ }
-  location.reload();
+  location.replace(location.href);
 }
 
 async function latestBuild(): Promise<string | null> {

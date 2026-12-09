@@ -44,3 +44,8 @@ export function Bell({ to }: { to: string }) {
     🔔{n ? <span style={{ position: "absolute", top: -6, right: -10, background: "#2ec4b6", color: "#0b2545", borderRadius: 999, fontSize: 11, padding: "1px 5px", fontWeight: 700 }}>{n > 99 ? "99+" : n}</span> : null}
   </Link>;
 }
+
+/** Credit line shown at the bottom of every screen. */
+export function CreatedBy() {
+  return <footer className="created-by">Created by sae</footer>;
+}

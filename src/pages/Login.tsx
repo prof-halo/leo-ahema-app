@@ -2,7 +2,7 @@ import PasswordInput from "../lib/PasswordInput";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase, staffEmail, adminCall } from "../lib/supabase";
-import { ErrorBox } from "../components";
+import { ErrorBox, CreatedBy } from "../components";
 
 export default function Login({ notice, onSignOut }: { notice?: string | null; onSignOut?: () => void }) {
   const [id, setId] = useState(() => localStorage.getItem("la_last_code") || "");
@@ -51,6 +51,7 @@ export default function Login({ notice, onSignOut }: { notice?: string | null; o
         <p className="muted center" style={{ marginBottom: 0 }}>Forgot your password? Staff: ask the CEO to reset it.</p>
       </form>
       <p className="center muted"><a href="https://github.com/prof-halo/leo-ahema-app/releases/download/latest-apk/leo-ahema-staff.apk">Download the Android staff app</a> · <a href="https://github.com/prof-halo/leo-ahema-app/releases/download/latest-windows/Leo-Ahema-Ventures-Setup.exe">Windows app</a> · <Link to="/privacy">Privacy and location notice</Link></p>
+      <CreatedBy />
     </div>
   );
 }

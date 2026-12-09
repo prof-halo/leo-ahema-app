@@ -13,7 +13,7 @@ import CashUps from "./CashUps";
 import Owners from "./Owners";
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { Bell } from "../../components";
+import { Bell, CreatedBy } from "../../components";
 import { signOut, useAuth } from "../../lib/auth";
 import { RefreshAppButton } from "../../lib/webUpdate";
 import { PushToggle } from "../../lib/push";
@@ -157,6 +157,7 @@ export default function OwnerLayout() {
           <Route path="notifications" element={<Notifications />} />
           <Route path="*" element={<Navigate to="/owner" replace />} />
         </Routes>
+        <CreatedBy />
       </main>
     </div>
   );

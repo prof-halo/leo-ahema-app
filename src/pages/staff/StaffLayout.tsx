@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { Bell, ShellContext } from "../../components";
+import { Bell, ShellContext, CreatedBy } from "../../components";
 import { signOut, useAuth } from "../../lib/auth";
 import { RefreshAppButton } from "../../lib/webUpdate";
 import { AppUpdateBanner } from "../../lib/appUpdate";
@@ -62,7 +62,7 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
             </div>
           </div>
         </aside>
-        <main className="content"><AppUpdateBanner />{children}</main>
+        <main className="content"><AppUpdateBanner />{children}<CreatedBy /></main>
       </div>
     </ShellContext.Provider>
   );

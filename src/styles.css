@@ -398,3 +398,4 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .sh-bar-val .short { display: none; }
 @media (max-width: 600px) { .sh-bar-val .full { display: none; } .sh-bar-val .short { display: inline; } .sh-bar-val { font-size: 11px; } .sh-bars { gap: 4px; } }
 .sh-tile b.amt-in { color: var(--income); } .sh-tile b.amt-out { color: var(--expense); }
+.created-by { text-align: center; color: var(--muted); font-size: 12px; margin: 28px 0 4px; opacity: .8; letter-spacing: .02em; }

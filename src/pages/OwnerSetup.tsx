@@ -2,7 +2,7 @@ import PasswordInput from "../lib/PasswordInput";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { adminCall, supabase } from "../lib/supabase";
-import { ErrorBox } from "../components";
+import { ErrorBox, CreatedBy } from "../components";
 
 export default function OwnerSetup() {
   const [status, setStatus] = useState<{ needsOwner: boolean; ownerEmailConfigured: boolean } | null>(null);
@@ -37,6 +37,7 @@ export default function OwnerSetup() {
         <ErrorBox msg={err} />
         <button className="btn block" disabled={busy || !status.ownerEmailConfigured}>{busy ? "Creating…" : "Create owner account"}</button>
       </form>
+      <CreatedBy />
     </div>
   );
 }

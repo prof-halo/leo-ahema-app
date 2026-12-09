@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { ShellContext, ErrorBox } from "../../components";
+import { ShellContext, ErrorBox, CreatedBy } from "../../components";
 import { signOut, useAuth } from "../../lib/auth";
 import { RefreshAppButton } from "../../lib/webUpdate";
 import { Ico } from "../owner/OwnerLayout";
@@ -61,6 +61,7 @@ export default function ShareholderApp() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           )}
+          <CreatedBy />
         </main>
       </div>
     </ShellContext.Provider>
