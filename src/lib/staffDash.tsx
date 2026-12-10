@@ -35,6 +35,7 @@ export function PassportPhoto({ id, version, size = 96, editable = false, onChan
   const url = usePhotoUrl(id, version);
   const inp = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const [view, setView] = useState(false);
   async function pick(f?: File) {
     if (!f) return;
     setErr(null); setBusy(true);
@@ -53,8 +54,17 @@ export function PassportPhoto({ id, version, size = 96, editable = false, onChan
   return (
     <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
       <div style={{ width: size, height: h, borderRadius: 10, overflow: "hidden", background: "var(--line)", display: "grid", placeItems: "center", border: "2px solid var(--gold, #c9a227)" }}>
-        {url ? <img src={url} alt="Passport photo" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <span className="muted" style={{ fontSize: 12, textAlign: "center", padding: 4 }}>No photo</span>}
+        {url ? <img src={url} alt="Passport photo" title="View photo" onClick={() => setView(true)} style={{ width: "100%", height: "100%", objectFit: "cover", cursor: "zoom-in" }} /> : <span className="muted" style={{ fontSize: 12, textAlign: "center", padding: 4 }}>No photo</span>}
       </div>
+      {url ? <button type="button" className="btn small secondary" onClick={() => setView(true)}>View photo</button> : null}
+      {view && url ? (
+        <div className="modal-bg" onClick={() => setView(false)} role="dialog" aria-label="Photo" style={{ zIndex: 1000 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, padding: 12, maxWidth: "100%" }}>
+            <img src={url} alt="Passport photo, full size" style={{ maxWidth: "min(92vw, 420px)", maxHeight: "80vh", width: "auto", height: "auto", borderRadius: 12, border: "3px solid var(--gold, #c9a227)", background: "#fff" }} />
+            <button type="button" className="btn small" onClick={() => setView(false)}>Close</button>
+          </div>
+        </div>
+      ) : null}
       {editable ? <>
         <input ref={inp} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => void pick(e.target.files?.[0])} />
         <button className="btn small secondary" disabled={busy} onClick={() => inp.current?.click()}>{busy ? "Uploading…" : url ? "Change photo" : "Upload passport photo"}</button>

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { cedi, dateOnly } from "./format";
 import { supabase } from "./supabase";
 import type { PayCommission } from "./projects";
+import { EarlyLeaveList, useEarlyLeaves } from "./earlyLeave";
 
 export interface PayDay { date: string; status: "present" | "late" | "absent" | "excused" | "not_yet"; clock_in?: string; late_minutes?: number; deduction: number }
 export interface PayAdj { id: string; kind: "bonus" | "deduction" | "excused_day" | "cancelled" | "overtime" | "allowance" | "advance"; work_date: string | null; amount: number; note: string | null }
@@ -53,6 +54,7 @@ const STATUS: Record<PayDay["status"], [string, string]> = {
 
 /** Payslip breakdown shared by the owner's Payroll page and the employee's My Pay page. */
 export function PaySlip({ p, showDays = true }: { p: Pay; showDays?: boolean }) {
+  const early = useEarlyLeaves(p.month.slice(0, 10), p.employee_id);
   const line = (label: string, v: number, sign: "+" | "−" | "" = "", strong = false) => (
     <tr><td style={{ fontWeight: strong ? 700 : 400 }}>{label}</td><td className="num" style={{ fontWeight: strong ? 800 : 400 }}>{sign && v ? `${sign} ` : ""}{cedi(v)}</td></tr>
   );
@@ -85,6 +87,7 @@ export function PaySlip({ p, showDays = true }: { p: Pay; showDays?: boolean }) 
       <div className="muted" style={{ marginTop: 6 }}>
         {p.working_days} working days this month, so one day = {cedi(p.daily_rate)}. Present {p.present}, late {p.late_days}, absent {p.absent}, excused {p.excused}.
       </div>
+      <EarlyLeaveList rows={early} title="Left work early (clocked out automatically)" />
       {p.adjustments.filter((a) => a.note || a.kind !== "excused_day").length ? (
         <div style={{ marginTop: 8 }}>{p.adjustments.map((a) => (
           <div key={a.id} className="muted">{ADJ_LABEL[a.kind]}{a.work_date ? ` ${dateOnly(a.work_date)}` : ""}{a.kind !== "excused_day" ? ` ${cedi(a.amount)}` : ""}{a.note ? `: ${a.note}` : ""}</div>

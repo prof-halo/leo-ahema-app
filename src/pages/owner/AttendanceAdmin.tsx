@@ -39,6 +39,7 @@ export default function AttendanceAdmin() {
   const pendingCorr = corr.filter((c) => c.status === "pending");
   const today = date === accraToday() && !f.employee && !f.business && !f.status;
   const notReported = useMemo(() => staff.filter((p) => p.active && !rows.some((r) => r.employee_id === p.id)), [staff, rows]);
+  const early = rows.filter((r) => r.left_early_at);
   const exceptions = rows.filter((r) => r.status === "auto_closed" || r.flags.some((x) => ["outside_workplace", "no_location", "late_arrival", "early_departure", "late_upload"].includes(x)));
 
   return (
@@ -57,6 +58,7 @@ export default function AttendanceAdmin() {
         <div className="card"><div className="muted">Clocked out</div><div style={{ fontSize: 24, fontWeight: 700 }}>{rows.filter((r) => r.status !== "open").length}</div></div>
         {today ? <div className="card"><div className="muted">Not reported today</div><div style={{ fontSize: 24, fontWeight: 700 }}>{notReported.length}</div><div className="muted">{notReported.map((p) => p.full_name).join(", ")}</div></div> : null}
         <div className="card"><div className="muted">Exceptions</div><div style={{ fontSize: 24, fontWeight: 700, color: exceptions.length ? "var(--warn)" : undefined }}>{exceptions.length}</div></div>
+        <div className="card"><div className="muted">Left early</div><div style={{ fontSize: 24, fontWeight: 700, color: early.length ? "var(--warn)" : undefined }}>{early.length}</div>{early.some((r) => !r.early_leave_reason) ? <div className="muted">{early.filter((r) => !r.early_leave_reason).length} without a reason yet</div> : null}</div>
         <div className="card"><div className="muted">Explanations waiting</div><div style={{ fontSize: 24, fontWeight: 700, color: pendingCorr.length ? "var(--warn)" : undefined }}>{pendingCorr.length}</div></div>
       </div>
       {pendingCorr.length ? (
@@ -69,6 +71,18 @@ export default function AttendanceAdmin() {
             </div>); })}
         </div>
       ) : null}
+      {early.length ? (
+        <div className="card">
+          <h2>Left work early</h2>
+          <p className="muted" style={{ marginTop: 0 }}>Staff who left the premises before closing time (6 pm, Monday to Saturday) and were clocked out automatically. The app asks each of them why; check the reason before approving any attendance deduction in Payroll.</p>
+          {early.map((r) => (
+            <div className="list-item" key={r.id}>
+              <div><b>{r.employee_name}</b> · {dateOnly(localDate(r.left_early_at!))}, left at {timeOnly(r.left_early_at)} (clocked in {timeOnly(r.clock_in_device_at)})
+                <div>{r.early_leave_reason ? <>Reason: "{r.early_leave_reason}"</> : <span className="badge warn">No reason given yet</span>}</div></div>
+              <button className="btn small secondary" onClick={() => setReview({ s: r })}>Edit times</button>
+            </div>))}
+        </div>
+      ) : null}
       <table className="data">
         <thead><tr><th>Date</th><th>Employee</th><th>Business</th><th>In</th><th>Out</th><th className="num">Hours</th><th>Status</th><th>Flags</th><th>Location</th><th></th></tr></thead>
         <tbody>
@@ -77,10 +91,12 @@ export default function AttendanceAdmin() {
               <td>{dateOnly(localDate(r.clock_in_device_at))}</td><td>{r.employee_name}<div className="muted">{r.employee_code}</div></td><td>{r.business_name}</td>
               <td>{timeOnly(r.clock_in_device_at)}{r.clock_in_verified ? <div><span className="badge ok">verified</span></div> : null}</td>
               <td>{timeOnly(r.clock_out_device_at)}{r.clock_out_method ? <div className="muted">{r.clock_out_method === "auto_geofence" ? "automatic" : r.clock_out_method === "auto_nightly" ? "11 pm auto" : r.clock_out_method}</div> : null}
-                {r.pending_exit_at ? <div><span className="badge warn">left {timeOnly(r.pending_exit_at)}</span></div> : null}</td>
+                {r.left_early_at ? <div><span className="badge bad">left early {timeOnly(r.left_early_at)}</span></div> : r.pending_exit_at ? <div><span className="badge warn">left {timeOnly(r.pending_exit_at)}</span></div> : null}</td>
               <td className="num">{hoursBetween(r.clock_in_device_at, r.clock_out_device_at)}</td>
               <td><span className={"badge " + STATUS[r.status][1]}>{STATUS[r.status][0]}</span></td>
-              <td>{r.flags.map((x) => <div key={x}><span className="badge warn">{FLAG_LABELS[x] ?? x}</span></div>)}{r.owner_note ? <div className="muted">{r.owner_note}</div> : null}</td>
+              <td>{r.flags.map((x) => <div key={x}><span className="badge warn">{FLAG_LABELS[x] ?? x}</span></div>)}
+                {r.left_early_at ? <div style={{ maxWidth: 260 }}>{r.early_leave_reason ? <><b>Reason:</b> {r.early_leave_reason}</> : <span className="muted">No reason given yet</span>}</div> : null}
+                {r.owner_note ? <div className="muted">{r.owner_note}</div> : null}</td>
               <td>{r.clock_in_lat != null ? <a href={`https://maps.google.com/?q=${r.clock_in_lat},${r.clock_in_lng}`} target="_blank" rel="noreferrer">in</a> : "—"}
                 {r.clock_in_distance_m != null ? <span className="muted"> {Math.round(r.clock_in_distance_m)} m</span> : null}
                 {r.clock_out_lat != null ? <> · <a href={`https://maps.google.com/?q=${r.clock_out_lat},${r.clock_out_lng}`} target="_blank" rel="noreferrer">out</a></> : null}</td>
@@ -106,6 +122,7 @@ function ReviewAttendance({ s, c, onClose, onDone }: { s: AttendanceSession; c?:
     <Modal title={`${s.employee_name} · ${s.business_name}`} onClose={onClose}>
       <p className="muted">Clocked in {dateOnly(localDate(s.clock_in_device_at))} at {timeOnly(s.clock_in_device_at)}. Times are Ghana time (GMT). The original record stays in the audit trail.</p>
       {c ? <div className="alert info">Employee's explanation: {c.reason}</div> : null}
+      {s.left_early_at ? <div className="alert warn">Left the premises at {timeOnly(s.left_early_at)}, before closing time. {s.early_leave_reason ? `Reason given: "${s.early_leave_reason}"` : "No reason given yet."}</div> : null}
       <label>Clock-out time (GMT)</label>
       <input type="datetime-local" value={out} onChange={(e) => setOut(e.target.value)} />
       <label>Note</label><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. errand approved" />

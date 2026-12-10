@@ -5,6 +5,7 @@ import { signOut, useAuth } from "../../lib/auth";
 import { RefreshAppButton } from "../../lib/webUpdate";
 import { AppUpdateBanner } from "../../lib/appUpdate";
 import { Ico } from "../owner/OwnerLayout";
+import { EarlyLeavePrompt } from "../../lib/earlyLeave";
 
 const HOME = "M3 11l9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6";
 const MINUS = "M5 12h14";
@@ -64,6 +65,7 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
           </div>
         </aside>
         <main className="content"><AppUpdateBanner />{children}<CreatedBy /></main>
+        {profile?.role === "employee" ? <EarlyLeavePrompt employeeId={profile.id} /> : null}
       </div>
     </ShellContext.Provider>
   );

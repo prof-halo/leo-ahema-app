@@ -37,6 +37,7 @@ export interface AttendanceSession {
   clock_out_method: "manual" | "auto_geofence" | "auto_nightly" | "owner" | null; status: "open" | "closed" | "auto_closed" | "corrected";
   pending_exit_at: string | null; auto_clockout_due_at: string | null; geofence_active: boolean; flags: string[];
   correction_reason: string | null; owner_note: string | null;
+  left_early_at?: string | null; early_leave_reason?: string | null; early_leave_reason_at?: string | null;
 }
 export interface AttendanceCorrection {
   id: string; session_id: string; requested_by: string; reason: string; proposed_clock_out: string | null;
