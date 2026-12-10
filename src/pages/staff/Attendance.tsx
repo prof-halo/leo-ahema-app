@@ -143,6 +143,7 @@ export default function Attendance() {
                     {h.flags.filter((f) => f !== "auto_clock_out").map((f) => <span key={f} className="badge warn">{FLAG_LABELS[f] ?? f}</span>)}
                     {c.map((x) => <span key={x.id} className={"badge " + (x.status === "pending" ? "warn" : x.status === "approved" ? "ok" : "bad")}>Explanation {x.status}</span>)}
                   </div>
+                  {h.left_early_at ? <div className="muted">Left early at {timeOnly(h.left_early_at)}. {h.early_leave_reason ? <>Your reason: "{h.early_leave_reason}"</> : <span className="badge warn">Reason needed: reopen the app to answer</span>}</div> : null}
                   {h.owner_note ? <div className="muted">Owner: {h.owner_note}</div> : null}
                 </div>
                 <div>{!c.some((x) => x.status === "pending") ? <button className="btn small secondary" onClick={() => setExplain(h)}>{h.status === "auto_closed" ? "This was wrong" : "Explain"}</button> : null}</div>

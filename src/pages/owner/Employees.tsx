@@ -252,6 +252,7 @@ function ResetPassword({ p, onClose, onDone }: { p: Profile; onClose: () => void
   }
   return (
     <Modal title={`Reset password for ${p.full_name}`} onClose={onClose}>
+      <p className="muted" style={{ marginTop: 0 }}>Passwords are stored scrambled, so no one (not even the CEO) can read an existing one. Set a new password here, give it to {p.full_name.split(" ")[0]} in person, and they can change it later in My profile. Their old password stops working straight away.</p>
       <label>New password</label><input value={pw} onChange={(e) => setPw(e.target.value)} minLength={8} />
       <ErrorBox msg={err} />
       <button className="btn block" onClick={save} disabled={pw.length < 8}>Set password</button>

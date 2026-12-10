@@ -65,6 +65,7 @@ export default function EmployeeProfile({ p, wifi, onClose, onEdit, onReset }: {
       <Row k="Date of birth" v={p.date_of_birth ? dateOnly(p.date_of_birth) : null} />
       <Row k="Address" v={p.address} />
       <Row k="Emergency contact" v={p.emergency_name || p.emergency_phone ? <>{p.emergency_name}{p.emergency_phone ? <> · <a href={`tel:${p.emergency_phone}`}>{p.emergency_phone}</a></> : null}</> : null} />
+      {isStaff ? <Row k="Sign-in password" v={<span style={{ fontWeight: 400 }}>Hidden for security. <button type="button" className="btn small secondary" style={{ marginLeft: 4 }} onClick={onReset}>Set a new one</button></span>} /> : null}
       <Row k="Date employed" v={dateOnly(p.date_employed)} />
       <Row k="Account created" v={dateOnly(p.created_at)} />
       {isStaff ? <>

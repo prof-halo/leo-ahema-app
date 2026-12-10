@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useEarlyLeaves } from "../../lib/earlyLeave";
 import { Link, useSearchParams } from "react-router-dom";
 import { ErrorBox, Modal } from "../../components";
 import { cedi } from "../../lib/format";
@@ -17,6 +18,7 @@ export default function Payroll() {
   const [rows, setRows] = useState<Pay[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<Pay | null>(null);
+  const early = useEarlyLeaves(month);
   const [bonusFor, setBonusFor] = useState<Pay | null>(null);
   const [editPay, setEditPay] = useState<Pay | null>(null);
   const [rules, setRules] = useState(false);
@@ -100,7 +102,8 @@ export default function Payroll() {
                       {r.attendance_status === "pending" || r.attendance_status === "changed" ? <button className="badge warn" style={{ border: 0, cursor: "pointer" }} onClick={() => setOpen(r)}>{cedi(r.proposed_attendance_deduction ?? 0)} to approve</button> : null}</div>
                     <div className="pc-net"><small>Net pay</small><b>{cedi(r.net_pay)}</b></div>
                     <div><small>Paid</small><b>{cedi(st.paid)}</b>{r.payment_status && !st.label.startsWith("Paid (before") ? <PayStatusBadge p={r} /> : <span className={"badge " + st.cls}>{st.label}</span>}</div>
-                    <div><small>Attendance</small><b style={{ fontSize: 14 }}>{r.absent} absent · {r.late_days} late</b>{r.late_minutes ? <em>{r.late_minutes} min late in total</em> : null}</div>
+                    <div><small>Attendance</small><b style={{ fontSize: 14 }}>{r.absent} absent · {r.late_days} late</b>{r.late_minutes ? <em>{r.late_minutes} min late in total</em> : null}
+                      {(() => { const e = early.filter((x) => x.employee_id === r.employee_id); const no = e.filter((x) => !x.early_leave_reason).length; return e.length ? <button className={"badge " + (no ? "warn" : "teal")} style={{ border: 0, cursor: "pointer" }} onClick={() => setOpen(r)}>left early {e.length}×{no ? `, ${no} no reason` : ""}</button> : null; })()}</div>
                     <div><small>Commission (projects)</small><b style={{ fontSize: 14 }}>{cedi(r.pc?.gathered ?? 0)}</b>{r.pc?.owed ? <span className="badge warn">{cedi(r.pc.owed)} owed</span> : r.pc?.paid_month ? <em>{cedi(r.pc.paid_month)} paid</em> : null}</div>
                   </div>
                   <div className="pc-acts">
