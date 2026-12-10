@@ -60,7 +60,7 @@ export default function EmployeeProfile({ p, wifi, onClose, onEdit, onReset }: {
       {+(p.transport_allowance ?? 0) + +(p.communication_allowance ?? 0) + +(p.other_allowance ?? 0) ? <Row k="Allowances (monthly)" v={[+(p.transport_allowance ?? 0) ? `transport GH₵${p.transport_allowance}` : "", +(p.communication_allowance ?? 0) ? `communication GH₵${p.communication_allowance}` : "", +(p.other_allowance ?? 0) ? `other GH₵${p.other_allowance}` : ""].filter(Boolean).join(", ")} /> : null}
       <Row k="Phone" v={p.phone ? <a href={`tel:${p.phone}`}>{p.phone}</a> : null} />
       <Row k="Email" v={p.email ? <a href={`mailto:${p.email}`}>{p.email}</a> : null} />
-      <Row k="Index number" v={p.index_number} />
+      <Row k="Employee ID number" v={p.index_number} />
       <Row k="Ghana Card" v={p.ghana_card} />
       <Row k="Date of birth" v={p.date_of_birth ? dateOnly(p.date_of_birth) : null} />
       <Row k="Address" v={p.address} />

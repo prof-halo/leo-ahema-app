@@ -63,7 +63,7 @@ export default function MyProfile() {
             <div className="wide"><label>Full name *</label><input required maxLength={120} value={f.full_name} onChange={set("full_name")} autoComplete="name" /></div>
             <div><label>Phone number</label><input inputMode="tel" value={f.phone} onChange={set("phone")} placeholder="e.g. 0241234567" autoComplete="tel" /></div>
             <div><label>Email address</label><input type="email" value={f.email} onChange={set("email")} placeholder="name@example.com" autoComplete="email" /></div>
-            <div><label>Index number</label><input maxLength={40} value={f.index_number} onChange={set("index_number")} /></div>
+            <div><label>Employee ID number</label><input maxLength={40} value={f.index_number} onChange={set("index_number")} /></div>
             <div><label>Ghana Card number</label><input maxLength={30} value={f.ghana_card} onChange={set("ghana_card")} placeholder="GHA-000000000-0" /></div>
             <div><label>Date of birth</label><input type="date" value={f.date_of_birth} onChange={set("date_of_birth")} /></div>
             <div className="wide"><label>Residential address</label><input maxLength={300} value={f.address} onChange={set("address")} autoComplete="street-address" /></div>
