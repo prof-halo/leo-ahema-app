@@ -35,7 +35,7 @@ export async function shareholderPnlPdf(d: OwnersData, period: ShPeriod, biz: st
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   };
   const mine = ownerId ? ownership(d).rows.find((x) => x.owner.id === ownerId) : undefined;
-  const y0 = await pdfLetterhead(doc, "PROFIT AND LOSS STATEMENT", `${biz}  |  ${period.label}`);
+  const y0 = await pdfLetterhead(doc, "PROFIT AND LOSS STATEMENT", `${biz}  |  ${period.label}`, biz);
   doc.setFontSize(9); doc.setTextColor(90);
   doc.text(`For the period ${long(period.from)} to ${long(period.to)}. Amounts in Ghana cedis. Voided entries excluded. ${r.count} transactions.`, 40, y0);
   doc.text("Shop fit-out and equipment are capital (not expenses); equipment is depreciated over 3 years.", 40, y0 + 12);
@@ -76,7 +76,7 @@ export async function shareholderStatementPdf(d: OwnersData, biz: string, ownerI
   });
   const rows = [...list].sort((x, y) => x.from.localeCompare(y.from)).map((p) => ({ label: p.label, ...periodResult(d, p.from, p.to) }));
   const span = rows.length ? (rows.length === 1 ? rows[0].label : `${rows[0].label} – ${rows[rows.length - 1].label}`) : "No entries";
-  const y0 = await pdfLetterhead(doc, `${kind.toUpperCase()} STATEMENT`, `${biz}  |  ${span}`);
+  const y0 = await pdfLetterhead(doc, `${kind.toUpperCase()} STATEMENT`, `${biz}  |  ${span}`, biz);
   doc.setFontSize(9); doc.setTextColor(90);
   doc.text(`Profit and loss for each ${kind === "Monthly" ? "month" : kind === "Quarterly" ? "quarter" : "year"}, as at ${long(today())}. Amounts in Ghana cedis. Voided entries excluded; capital items depreciated.`, 40, y0);
   const netCell = (n: number, bold = false) => ({ content: c(n), styles: { textColor: n < 0 ? RED : GREEN, fillColor: n < 0 ? RED_SOFT : GREEN_SOFT, fontStyle: (bold ? "bold" : "normal") as "bold" | "normal" } });

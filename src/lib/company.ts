@@ -39,7 +39,7 @@ export function pdfWatermark(doc: Doc) {
 }
 
 /** Black letterhead band with the logo, company name, contacts and a document title on the right. Returns the y to start content at. */
-export async function pdfLetterhead(doc: Doc, title: string, subtitle: string): Promise<number> {
+export async function pdfLetterhead(doc: Doc, title: string, subtitle: string, businessesLine: string = COMPANY.businesses): Promise<number> {
   try { await watermarkDataUrl(); } catch { /* watermark optional */ }
   const W = doc.internal.pageSize.getWidth();
   doc.setFillColor(...BLACK); doc.rect(0, 0, W, 84, "F");
@@ -48,7 +48,7 @@ export async function pdfLetterhead(doc: Doc, title: string, subtitle: string): 
   doc.setTextColor(...GOLD); doc.setFont("helvetica", "bold"); doc.setFontSize(17);
   doc.text(COMPANY.name.toUpperCase(), 110, 32);
   doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(235, 225, 200);
-  doc.text(COMPANY.businesses, 110, 48);
+  doc.text(businessesLine, 110, 48);
   doc.text(`${COMPANY.email}   |   ${COMPANY.phone}`, 110, 62);
   doc.setTextColor(...GOLD); doc.setFont("helvetica", "bold"); doc.setFontSize(14);
   doc.text(title, W - 30, 36, { align: "right" });
