@@ -8,6 +8,7 @@ import { useRefData } from "../../lib/useRef";
 import type { PriceItem, Transaction, TxnType } from "../../lib/types";
 import { ReceiptActions, receiptFromTxn } from "../../lib/receipt";
 import { supabase } from "../../lib/supabase";
+import { CustomerPicker, type Customer } from "../../lib/customers";
 
 export default function RecordTxn() {
   const { type: t } = useParams();
@@ -24,7 +25,7 @@ export default function RecordTxn() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ref?: string; queued?: boolean; txn?: Transaction } | null>(null);
   const [prices, setPrices] = useState<PriceItem[]>([]); const [qty, setQty] = useState<Record<string, number>>({});
-  const [customer, setCustomer] = useState("");
+  const [customer, setCustomer] = useState(""); const [cust, setCust] = useState<Customer | null>(null);
   useEffect(() => {
     if (type !== "Income") return;
     supabase.from("price_items").select("*, stock_items(name, unit)").eq("active", true).order("sort_order").order("name").then(({ data }) => setPrices((data as PriceItem[]) ?? []));
@@ -65,7 +66,7 @@ export default function RecordTxn() {
       payment_method_id: pm.id, payment_method_name: pm.name, amount: Math.round(amt * 100) / 100,
       device_recorded_at: new Date().toISOString(),
       latitude: fix?.latitude ?? null, longitude: fix?.longitude ?? null, gps_accuracy_m: fix?.accuracy ?? null,
-      ...(fromList ? { items: lines.map((l) => ({ id: l.p.id, qty: l.q })) } : {}), ...(customer.trim() ? { customer_name: customer.trim() } : {}),
+      ...(fromList ? { items: lines.map((l) => ({ id: l.p.id, qty: l.q })) } : {}), ...(customer.trim() ? { customer_name: customer.trim() } : {}), ...(cust ? { customer_id: cust.id } : {}),
     };
     localStorage.setItem("la_last_biz", biz.id); localStorage.setItem("la_last_pm", pm.id);
     try {
@@ -79,7 +80,7 @@ export default function RecordTxn() {
 
   function another() {
     clientKey.current = newKey();
-    setCategoryId(""); setDescription(""); setAmount(""); setResult(null); setQty({}); setCustomer(""); setStep("form");
+    setCategoryId(""); setDescription(""); setAmount(""); setResult(null); setQty({}); setCustomer(""); setCust(null); setStep("form");
   }
 
   const color = type === "Income" ? "var(--income)" : "var(--expense)";
@@ -158,8 +159,7 @@ export default function RecordTxn() {
         <div className="chips">
           {methods.map((m) => <button type="button" key={m.id} className={"chip" + (m.id === methodId ? " on" : "")} onClick={() => setMethodId(m.id)}>{m.name}</button>)}
         </div>
-        {type === "Income" ? <><label htmlFor="cust">Customer name (optional, for the receipt)</label>
-          <input id="cust" value={customer} onChange={(e) => setCustomer(e.target.value)} maxLength={80} /></> : null}
+        {type === "Income" ? <CustomerPicker value={cust} onChange={(c) => { setCust(c); if (c) setCustomer(c.name); }} name={customer} onName={setCustomer} label="Customer (optional, for the receipt and customer records)" /> : null}
         <label htmlFor="desc">Description (optional)</label>
         <input id="desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} placeholder="e.g. sales for the day" />
         <ErrorBox msg={err} />

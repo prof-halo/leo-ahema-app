@@ -34,6 +34,12 @@ export default function ReportsBackups() {
   const connect = () => act("connect", async () => { const r = await callFn("backup-dropbox", { action: "start" }); window.location.href = String(r.url); return "Opening Dropbox…"; });
   const backupNow = () => act("backup", async () => { const r = await callFn("backup-dropbox", { action: "run" }); return `Backup saved to Dropbox: Apps folder, backups/${r.date} (${r.size_kb} KB).`; });
 
+  const [note, setNote] = useState<string | null>(null);
+  const preview = () => act("preview", async () => { const { data, error } = await supabase.rpc("morning_team_note", { p_send: false }); if (error) throw error; setNote(String(data)); return "Here is what the team would get this morning."; });
+  const sendNote = () => act("note", async () => {
+    if (!confirm("Send today's morning note to every member of staff now?")) return "Not sent.";
+    const { data, error } = await supabase.rpc("morning_team_note", { p_send: true }); if (error) throw error; setNote(String(data)); return "Sent to all staff.";
+  });
   const lb = s?.last_backup;
   return (
     <div>
@@ -47,6 +53,16 @@ export default function ReportsBackups() {
         <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
           <button className="btn" disabled={!!busy} onClick={saveEmail}>{busy === "save" ? "Saving…" : "Save"}</button>
           <button className="btn secondary" disabled={!!busy || !s?.weekly_report_email} onClick={sendNow}>{busy === "send" ? "Sending…" : "Send last week's now"}</button>
+        </div>
+      </div>
+
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>Morning team note</h2>
+        <p className="muted">Every day Monday to Saturday at 6:30 am, all staff (and you) get a notification saying who is on approved leave today, each shop's sales target for the day, and any water deliveries due. The day's target is what is left of the month's target divided by the working days left, so it rises if the month falls behind.</p>
+        {note ? <div className="note-preview">{note.split("\n").map((l, i) => (i === 0 ? <b key={i}>{l}</b> : <p key={i}>{l}</p>))}</div> : null}
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button className="btn secondary" disabled={!!busy} onClick={preview}>{busy === "preview" ? "Loading…" : "Preview today's note"}</button>
+          <button className="btn secondary" disabled={!!busy} onClick={sendNote}>{busy === "note" ? "Sending…" : "Send it now"}</button>
         </div>
       </div>
 

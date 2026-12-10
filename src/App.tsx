@@ -5,6 +5,7 @@ import AppDownload from "./pages/AppDownload";
 import StaffWifi from "./pages/staff/Wifi";
 import StaffStock from "./pages/staff/Stock";
 import CashUpPage from "./pages/staff/CashUp";
+import Deliveries from "./pages/Deliveries";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth, signOut, IdleWarning } from "./lib/auth";
 import { UpdateBanner } from "./lib/webUpdate";
@@ -69,6 +70,7 @@ function AppMain() {
       <Route path="/my-pay" element={<MyPay />} />
       <Route path="/cash-up" element={<CashUpPage />} />
       <Route path="/stock" element={<StaffStock />} />
+      <Route path="/deliveries" element={<Deliveries />} />
       <Route path="/wifi" element={<StaffWifi />} />
       <Route path="/leave" element={<StaffLeave />} />
       <Route path="/projects" element={<MyProjects />} />

@@ -247,7 +247,7 @@ function EditEmployee({ p, wifi, onClose, onDone }: { p: Profile; wifi?: Wifi; o
 function ResetPassword({ p, onClose, onDone }: { p: Profile; onClose: () => void; onDone: (m: string) => void }) {
   const [pw, setPw] = useState(randomPassword()); const [err, setErr] = useState<string | null>(null);
   async function save() {
-    try { await adminCall("reset_password", { user_id: p.id, password: pw }); onDone(`New password for ${p.full_name} (${p.employee_code}): ${pw}`); }
+    try { await supabase.rpc("note_password_change", { p_user: p.id }); await adminCall("reset_password", { user_id: p.id, password: pw }); onDone(`New password for ${p.full_name} (${p.employee_code}): ${pw}`); }
     catch (e) { setErr((e as Error).message); }
   }
   return (

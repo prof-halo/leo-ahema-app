@@ -175,7 +175,7 @@ function LoginForm({ owner, onClose, onDone }: { owner: Owner; onClose: () => vo
 function ResetForm({ owner, onClose, onDone }: { owner: Owner; onClose: () => void; onDone: (m: string) => void }) {
   const [pw, setPw] = useState(randomPassword()); const [err, setErr] = useState<string | null>(null);
   async function save() {
-    try { await adminCall({ action: "reset_password", user_id: owner.user_id, password: pw }); onDone(`New password for ${owner.full_name} (${owner.login_code}): ${pw}`); } catch (x) { setErr((x as Error).message); }
+    try { await supabase.rpc("note_password_change", { p_user: owner.user_id }); await adminCall({ action: "reset_password", user_id: owner.user_id, password: pw }); onDone(`New password for ${owner.full_name} (${owner.login_code}): ${pw}`); } catch (x) { setErr((x as Error).message); }
   }
   return <Modal title={`Reset password: ${owner.full_name}`} onClose={onClose}><ErrorBox msg={err} /><label>New password</label><input value={pw} onChange={(e) => setPw(e.target.value)} /><button className="btn block" style={{ marginTop: 10 }} onClick={save}>Save new password</button></Modal>;
 }

@@ -92,6 +92,7 @@ function ChangePassword() {
     if (a.length < 8) return setErr("Use at least 8 characters.");
     if (a !== b) return setErr("The two passwords don't match.");
     setBusy(true);
+    await supabase.rpc("note_password_change", { p_user: null }); // lets the activity log say who changed it
     const { error } = await supabase.auth.updateUser({ password: a });
     setBusy(false);
     if (error) return setErr(error.message);
