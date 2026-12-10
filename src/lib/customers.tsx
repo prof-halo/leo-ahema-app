@@ -3,7 +3,7 @@ import { supabase } from "./supabase";
 
 export interface Customer {
   id: string; name: string; phone: string | null; kind: "individual" | "shop"; business_id: string | null;
-  location: string | null; note: string | null; active: boolean; created_by_name: string | null; created_at: string;
+  location: string | null; note: string | null; active: boolean; employee_id?: string | null; created_by_name: string | null; created_at: string;
 }
 
 const CACHE = "la_customers_v1";

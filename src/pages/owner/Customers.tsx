@@ -8,6 +8,7 @@ import { useRefData } from "../../lib/useRef";
 import type { Transaction } from "../../lib/types";
 
 interface Sum { customer_id: string; purchases: number; spent: number; last_purchase: string | null; first_purchase: string | null; owed: number; orders: number }
+interface Proj { customer_id: string; project_id: string; project_code: string; topic: string | null; amount_charged: number; paid: number; remaining: number; employee_name: string | null }
 type Sort = "spent" | "recent" | "owed" | "name" | "lapsed";
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Accra" });
 const daysSince = (d: string | null) => (d ? Math.round((Date.parse(today()) - Date.parse(d)) / 864e5) : null);
@@ -19,7 +20,10 @@ export default function Customers() {
   const [q, setQ] = useState(""); const [sort, setSort] = useState<Sort>("spent"); const [biz, setBiz] = useState("");
   const [edit, setEdit] = useState<Partial<Customer> | null>(null); const [open, setOpen] = useState<Customer | null>(null);
   const [err, setErr] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
+  const [staff, setStaff] = useState<Record<string, string>>({}); const [projects, setProjects] = useState<Proj[]>([]);
+  useEffect(() => { supabase.from("profiles").select("id,full_name").eq("role", "employee").eq("active", true).order("full_name").then(({ data }) => setStaff(Object.fromEntries(((data as { id: string; full_name: string }[]) ?? []).map((p) => [p.id, p.full_name])))); }, []);
   const load = () => {
+    supabase.rpc("customer_projects").then(({ data }) => setProjects((data as Proj[]) ?? []));
     supabase.from("customers").select("*").eq("active", true).order("name").then(({ data, error }) => (error ? setErr(error.message) : setRows(data as Customer[])));
     supabase.rpc("customer_summary").then(({ data }) => setSums(Object.fromEntries(((data as Sum[]) ?? []).map((s) => [s.customer_id, s]))));
   };
@@ -56,12 +60,12 @@ export default function Customers() {
   return (
     <div>
       <div className="row"><h1>Customers</h1><div style={{ flex: "0 0 auto" }}><button className="btn" onClick={() => setEdit({ kind: "individual" })}>Add customer</button></div></div>
-      <p className="muted">Staff can pick or add a customer when they record a sale or a delivery order. Each customer's purchases, delivery orders and debts are linked here.</p>
+      <p className="muted">Staff can pick or add a customer when they record a sale or a delivery order. Each customer's purchases, delivery orders, project work and debts are linked here.</p>
       <ErrorBox msg={err} />{msg ? <div className="alert ok">{msg}</div> : null}
       <div className="kpis">
         <div className="kpi"><div className="k">Customers</div><div className="v">{rows.length}</div><div className="s">{newThisMonth} new this month</div></div>
         <div className="kpi"><div className="k">Repeat customers</div><div className="v">{repeat}</div><div className="s">bought 2 or more times</div></div>
-        <div className="kpi"><div className="k">Owed by customers</div><div className="v" style={{ color: totalOwed ? "#b3261e" : undefined }}>{cedi(totalOwed)}</div><div className="s">debts + delivered, unpaid orders</div></div>
+        <div className="kpi"><div className="k">Owed by customers</div><div className="v" style={{ color: totalOwed ? "#b3261e" : undefined }}>{cedi(totalOwed)}</div><div className="s">debts, unpaid orders and project work</div></div>
         <div className="kpi"><button className="kpi-btn" onClick={() => setSort("lapsed")}><div className="k">Stopped coming</div><div className="v">{lapsed}</div><div className="s">regulars not seen for 30+ days</div></button></div>
       </div>
       <div className="filters">
@@ -74,7 +78,7 @@ export default function Customers() {
         <button className="btn small secondary" onClick={exportCsv}>Download list</button>
       </div>
       <div className="table-wrap"><table className="data">
-        <thead><tr><th>Customer</th><th className="num">Purchases</th><th className="num">Spent</th><th>Last purchase</th><th className="num">Owes</th><th></th></tr></thead>
+        <thead><tr><th>Customer</th><th className="num">Purchases</th><th className="num">Spent</th><th>Last purchase</th><th className="num">Owes</th><th>Responsible</th><th></th></tr></thead>
         <tbody>
           {shown.map((c) => { const x = s(c); const ago = daysSince(x.last_purchase); const wa = whatsappLink(c.phone); return (
             <tr key={c.id}>
@@ -82,30 +86,34 @@ export default function Customers() {
               <td className="num">{x.purchases}{x.orders ? <div className="muted" style={{ fontSize: 12 }}>{x.orders} order(s)</div> : null}</td>
               <td className="num">{cedi(x.spent)}</td>
               <td>{x.last_purchase ? <>{dateOnly(x.last_purchase)}<div className="muted" style={{ fontSize: 12 }}>{ago === 0 ? "today" : `${ago} day(s) ago`}</div></> : <span className="muted">none yet</span>}</td>
-              <td className="num" style={{ color: +x.owed > 0 ? "#b3261e" : undefined }}>{+x.owed > 0 ? cedi(x.owed) : "—"}</td>
+              <td className="num" style={{ color: +x.owed > 0 ? "#b3261e" : undefined }}>{+x.owed > 0 ? cedi(x.owed) : "—"}{projects.some((p) => p.customer_id === c.id && +p.remaining > 0) ? <div className="muted" style={{ fontSize: 12 }}>project work</div> : null}</td>
+              <td>{c.employee_id ? staff[c.employee_id] ?? "—" : <span className="muted">—</span>}</td>
               <td style={{ whiteSpace: "nowrap" }}>
                 <button className="btn small secondary" onClick={() => setOpen(c)}>History</button>{" "}
                 {wa ? <a className="btn small secondary" href={wa} target="_blank" rel="noreferrer">WhatsApp</a> : null}{" "}
                 <button className="btn small secondary" onClick={() => setEdit(c)}>Edit</button>
               </td>
             </tr>); })}
-          {!shown.length ? <tr><td colSpan={6} className="muted">{rows.length ? "No customers match." : "No customers yet. They appear here as staff add them to sales and delivery orders."}</td></tr> : null}
+          {!shown.length ? <tr><td colSpan={7} className="muted">{rows.length ? "No customers match." : "No customers yet. They appear here as staff add them to sales and delivery orders."}</td></tr> : null}
         </tbody>
       </table></div>
-      {edit ? <EditCustomer c={edit} onClose={() => setEdit(null)} onDone={(m) => { setEdit(null); setMsg(m); load(); }} /> : null}
-      {open ? <History c={open} sum={s(open)} onClose={() => setOpen(null)} /> : null}
+      {edit ? <EditCustomer staff={staff} c={edit} onClose={() => setEdit(null)} onDone={(m) => { setEdit(null); setMsg(m); load(); }} /> : null}
+      {open ? <History c={open} projects={projects.filter((p) => p.customer_id === open.id)} staffName={open.employee_id ? staff[open.employee_id] : undefined} sum={s(open)} onClose={() => setOpen(null)} /> : null}
     </div>
   );
 }
 
-function EditCustomer({ c, onClose, onDone }: { c: Partial<Customer>; onClose: () => void; onDone: (m: string) => void }) {
+function EditCustomer({ c, staff, onClose, onDone }: { c: Partial<Customer>; staff: Record<string, string>; onClose: () => void; onDone: (m: string) => void }) {
   const { businesses } = useRefData();
-  const [v, setV] = useState({ name: c.name ?? "", phone: c.phone ?? "", kind: c.kind ?? "individual", business_id: c.business_id ?? "", location: c.location ?? "", note: c.note ?? "" });
+  const [v, setV] = useState({ name: c.name ?? "", phone: c.phone ?? "", kind: c.kind ?? "individual", business_id: c.business_id ?? "", location: c.location ?? "", note: c.note ?? "", employee_id: c.employee_id ?? "" });
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setV({ ...v, [k]: e.target.value });
   async function save(active = true) {
     setErr(null); setBusy(true);
-    try { await saveCustomer({ id: c.id ?? null, ...v, active }); onDone(active ? `${v.name} saved.` : `${v.name} removed from the list. Their past sales stay in the books.`); }
+    try {
+      const { employee_id, ...rest } = v;
+      const saved = await saveCustomer({ id: c.id ?? null, ...rest, active });
+      if ((employee_id || null) !== (saved.employee_id ?? null)) { const { error } = await supabase.from("customers").update({ employee_id: employee_id || null }).eq("id", saved.id); if (error) throw error; } onDone(active ? `${v.name} saved.` : `${v.name} removed from the list. Their past sales stay in the books.`); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
   return (
@@ -114,6 +122,7 @@ function EditCustomer({ c, onClose, onDone }: { c: Partial<Customer>; onClose: (
         <div className="row"><div><label>Name</label><input value={v.name} onChange={set("name")} required maxLength={80} /></div><div><label>Phone</label><input value={v.phone} onChange={set("phone")} inputMode="tel" /></div></div>
         <div className="row"><div><label>Type</label><select value={v.kind} onChange={set("kind")}><option value="individual">Person</option><option value="shop">Shop / business</option></select></div>
           <div><label>Mainly buys from</label><select value={v.business_id} onChange={set("business_id")}><option value="">Any</option>{businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div></div>
+        <label>Employee responsible</label><select value={v.employee_id} onChange={set("employee_id")}><option value="">Nobody in particular</option>{Object.entries(staff).map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>
         <label>Location / address</label><input value={v.location} onChange={set("location")} placeholder="e.g. Adum, near the lorry station" />
         <label>Note</label><input value={v.note} onChange={set("note")} placeholder="e.g. prefers delivery on Mondays" />
         <ErrorBox msg={err} />
@@ -128,7 +137,7 @@ function EditCustomer({ c, onClose, onDone }: { c: Partial<Customer>; onClose: (
 
 interface Order { id: string; reference: string; amount: number; status: string; created_at: string; items: { name: string; qty: number }[] }
 interface DebtRow { id: string; description: string | null; amount: number; paid: number; status: string; due_date: string | null }
-function History({ c, sum, onClose }: { c: Customer; sum: Sum; onClose: () => void }) {
+function History({ c, sum, projects, staffName, onClose }: { c: Customer; sum: Sum; projects: Proj[]; staffName?: string; onClose: () => void }) {
   const [txns, setTxns] = useState<Transaction[]>([]); const [orders, setOrders] = useState<Order[]>([]); const [debts, setDebts] = useState<DebtRow[]>([]);
   useEffect(() => {
     supabase.from("transactions").select("*").eq("customer_id", c.id).order("txn_date", { ascending: false }).limit(100).then(({ data }) => setTxns((data as Transaction[]) ?? []));
@@ -148,6 +157,9 @@ function History({ c, sum, onClose }: { c: Customer; sum: Sum; onClose: () => vo
       <div className="list-item"><span className="muted">Customer since</span><b>{dateOnly(sum.first_purchase ?? c.created_at.slice(0, 10))}</b></div>
       <div className="list-item"><span className="muted">Owes now</span><b style={{ color: +sum.owed ? "#b3261e" : undefined }}>{cedi(sum.owed)}</b></div>
       {top.length ? <div className="list-item"><span className="muted">Buys most</span><b style={{ textAlign: "right" }}>{top.map(([n, q]) => `${n} (${q})`).join(", ")}</b></div> : null}
+      {staffName ? <div className="list-item"><span className="muted">Employee responsible</span><b>{staffName}</b></div> : null}
+      {projects.length ? <><h3 style={{ fontSize: 15, marginBottom: 4 }}>Project work</h3>{projects.map((p) => <div key={p.project_id} className="list-item"><span>{p.project_code}{p.employee_name ? ` · ${p.employee_name}` : ""}<div className="muted" style={{ fontSize: 12 }}>{p.topic}</div><div className="muted" style={{ fontSize: 12 }}>Charged {cedi(p.amount_charged)} · paid {cedi(p.paid)}</div></span><b style={{ color: +p.remaining > 0 ? "#b3261e" : undefined, whiteSpace: "nowrap" }}>{+p.remaining > 0 ? `${cedi(p.remaining)} left` : "Paid"}</b></div>)}
+        <p className="muted" style={{ fontSize: 12 }}>Record project payments under Project work; the balance here updates by itself.</p></> : null}
       {debts.length ? <><h3 style={{ fontSize: 15, marginBottom: 4 }}>Debts</h3>{debts.map((d) => <div key={d.id} className="list-item"><span>{d.description ?? "Debt"}{d.due_date ? <span className="muted"> · due {dateOnly(d.due_date)}</span> : null}</span><b>{d.status === "open" ? cedi(+d.amount - +d.paid) + " left" : d.status}</b></div>)}</> : null}
       {orders.length ? <><h3 style={{ fontSize: 15, marginBottom: 4 }}>Delivery orders</h3>{orders.map((o) => <div key={o.id} className="list-item"><span>{o.reference}<div className="muted" style={{ fontSize: 12 }}>{o.items.map((l) => `${l.qty} × ${l.name}`).join(", ")}</div></span><span style={{ textAlign: "right" }}><b>{cedi(o.amount)}</b><br /><span className="badge">{o.status}</span></span></div>)}</> : null}
       <h3 style={{ fontSize: 15, marginBottom: 4 }}>Purchases</h3>
