@@ -456,3 +456,10 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .owed-item { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid #f3dcd9; }
 .owed-item > div:first-child { flex: 1 1 200px; }
 .owed-pay { flex-basis: 100%; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.cust-fields { margin-top: 4px; }
+.proj-opt { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; margin: 6px 0; cursor: pointer; font-weight: 400; }
+.proj-opt.on { border-color: var(--navy); background: #f1f5fb; }
+.proj-opt input { width: auto; margin: 0; }
+.proj-opt .po-main { flex: 1; }
+.proj-opt .po-sub { display: block; font-size: 12px; }
+.proj-opt .po-owe { color: #b3261e; white-space: nowrap; }
