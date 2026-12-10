@@ -15,13 +15,13 @@ export default function LeaveRequests() {
     setErr(null);
     const { data, error } = await supabase.rpc("review_leave", { p_id: r.id, p_approve: ok, p_note: notes[r.id] ?? null });
     if (error) return setErr(error.message);
-    setMsg(ok ? `Approved. ${data} working day(s) marked as excused in payroll for ${r.employee_name}.` : `Not approved. ${r.employee_name} has been told.`); void load();
+    setMsg(ok ? `Approved. ${data} working day(s) marked as excused in payroll for ${r.employee_name}. The rest of the team has been told they will be away.` : `Not approved. ${r.employee_name} has been told.`); void load();
   }
   const pending = rows.filter((r) => r.status === "pending"), done = rows.filter((r) => r.status !== "pending");
   return (
     <div>
       <h1>Leave &amp; excuse requests</h1>
-      <p className="muted">Staff send these from their app. Approving one marks each working day in it (Monday to Saturday) as excused, so payroll doesn't deduct it.</p>
+      <p className="muted">Staff send these from their app. Approving one marks each working day in it (Monday to Saturday) as excused, so payroll doesn't deduct it, and tells the rest of the team who will be away and when (not the reason). Each working morning everyone also gets a note of who is away that day.</p>
       <ErrorBox msg={err} />{msg ? <div className="alert ok">{msg}</div> : null}
       <h2>Waiting for you ({pending.length})</h2>
       {pending.map((r) => <div key={r.id} className="card">
