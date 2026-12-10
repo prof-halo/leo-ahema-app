@@ -410,3 +410,22 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .mp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
 .mp-grid .wide { grid-column: 1 / -1; }
 @media (max-width: 600px) { .mp-grid { grid-template-columns: 1fr; } }
+/* CEO Employees page */
+.emp-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.emp-filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.emp-filters input { max-width: 340px; flex: 1; }
+.emp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.emp-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.emp-card.off { opacity: .6; }
+.emp-top { display: flex; gap: 12px; align-items: center; cursor: pointer; }
+.emp-id { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.emp-id b { font-size: 16px; color: var(--navy); }
+.emp-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.emp-dl { margin: 0; border-top: 1px solid var(--line); }
+.emp-dl > div { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.emp-dl dt { color: var(--muted); flex: 0 0 auto; }
+.emp-dl dd { margin: 0; text-align: right; min-width: 0; }
+.emp-dl dd.ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.emp-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: auto; }
+@media (max-width: 600px) { .emp-cards { grid-template-columns: 1fr; } .emp-acts { grid-template-columns: 1fr 1fr; } .emp-filters input { max-width: none; } .emp-head .btn { width: 100%; } }
+.emp-acts .btn.small { padding-left: 4px; padding-right: 4px; font-size: 13px; }

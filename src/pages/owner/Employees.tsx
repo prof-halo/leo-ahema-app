@@ -6,6 +6,24 @@ import { saveWifi, type Wifi } from "../../lib/wifi";
 import { adminCall, supabase } from "../../lib/supabase";
 import type { Profile } from "../../lib/types";
 import EmployeeProfile from "./EmployeeProfile";
+import { PassportPhoto } from "../../lib/staffDash";
+
+/** Details an employee still needs to fill in on My profile. */
+function missing(p: Profile) {
+  const m: string[] = [];
+  if (!p.photo_updated_at) m.push("photo");
+  if (!p.phone) m.push("phone");
+  if (!p.email) m.push("email");
+  if (!p.ghana_card) m.push("Ghana Card");
+  if (!p.emergency_name || !p.emergency_phone) m.push("emergency contact");
+  return m;
+}
+function tenure(d: string) {
+  const a = new Date(d + "T12:00:00"), b = new Date();
+  const m = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() - (b.getDate() < a.getDate() ? 1 : 0);
+  if (m < 1) return "new"; if (m < 12) return `${m} mo`;
+  return `${Math.floor(m / 12)} yr${m >= 24 ? "s" : ""}${m % 12 ? ` ${m % 12} mo` : ""}`;
+}
 
 export default function Employees() {
   const [rows, setRows] = useState<Profile[]>([]);
@@ -31,33 +49,73 @@ export default function Employees() {
     catch (e) { setErr((e as Error).message); }
   }
 
+  const [q, setQ] = useState("");
+  const [show, setShow] = useState<"active" | "inactive" | "all">("active");
+  const staff = rows.filter((p) => p.role === "employee");
+  const activeStaff = staff.filter((p) => p.active);
+  const payroll = activeStaff.reduce((a, p) => a + +(p.monthly_salary ?? 0), 0);
+  const incomplete = activeStaff.filter((p) => missing(p).length).length;
+  const noWifi = activeStaff.filter((p) => !wifi[p.id]?.username).length;
+  const shown = [...rows].sort((a, b) => (a.role === "owner" ? -1 : 0) - (b.role === "owner" ? -1 : 0)).filter((p) => (show === "all" || (show === "active") === p.active)
+    && (!q || `${p.full_name} ${p.employee_code} ${p.position ?? ""} ${p.department ?? ""} ${p.phone ?? ""} ${p.email ?? ""}`.toLowerCase().includes(q.toLowerCase())));
+
   return (
     <div>
-      <div className="row"><h1>Employees</h1><div style={{ flex: "0 0 auto" }}><button className="btn" onClick={() => setAdding(true)}>Add employee</button></div></div>
-      <p className="muted">Staff sign in with their Employee ID and password. Every employee can record for all businesses.</p>
+      <div className="emp-head">
+        <div><h1 style={{ margin: 0 }}>Employees</h1><p className="muted" style={{ margin: "2px 0 0" }}>Staff sign in with their Employee ID and password. Every employee can record for all businesses.</p></div>
+        <button className="btn" onClick={() => setAdding(true)}>+ Add employee</button>
+      </div>
+      <div className="sh-tiles">
+        <div className="sh-tile in"><small>Active staff</small><b>{activeStaff.length}</b></div>
+        <div className="sh-tile"><small>Monthly salaries (active)</small><b>{cedi(payroll)}</b></div>
+        <div className={"sh-tile" + (incomplete ? " out" : "")}><small>Profiles incomplete</small><b>{incomplete}</b></div>
+        <div className={"sh-tile" + (noWifi ? " out" : "")}><small>No WiFi login</small><b>{noWifi}</b></div>
+      </div>
+      <div className="emp-filters">
+        <input placeholder="Search name, ID, position, phone…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="period">{(["active", "inactive", "all"] as const).map((k) => <button key={k} className={show === k ? "on" : ""} onClick={() => setShow(k)}>{k === "active" ? "Active" : k === "inactive" ? "Deactivated" : "All"}</button>)}</div>
+      </div>
       <ErrorBox msg={err} />{msg ? <div className="alert ok">{msg}</div> : null}
-      <table className="data">
-        <thead><tr><th>Employee ID</th><th>Name</th><th>Position</th><th>Phone</th><th>Date employed</th><th className="num">Monthly salary</th><th>WiFi login</th><th>Status</th><th></th></tr></thead>
-        <tbody>
-          {rows.map((p) => (
-            <tr key={p.id} style={!p.active ? { opacity: 0.55 } : undefined}>
-              <td>{p.employee_code}</td><td><a href="#" onClick={(e) => { e.preventDefault(); setViewing(p); }}>{p.full_name}</a>{p.role === "owner" ? <span className="badge teal" style={{ marginLeft: 6 }}>CEO</span> : null}</td>
-              <td>{p.position}</td><td>{p.phone}</td><td>{dateOnly(p.date_employed)}</td>
-              <td className="num">{p.role === "employee" ? (+(p.monthly_salary ?? 0) ? cedi(+(p.monthly_salary ?? 0)) : <span className="badge warn">not set</span>) : ""}</td>
-              <td>{p.role === "employee" ? (wifi[p.id]?.username ? <>{wifi[p.id].username}<div className="muted">password set</div></> : <span className="badge warn">not set</span>) : ""}</td>
-              <td><span className={"badge " + (p.active ? "ok" : "bad")}>{p.active ? "Active" : "Deactivated"}</span></td>
-              <td className="row" style={{ gap: 6 }}>
+      <div className="emp-cards">
+        {shown.map((p) => {
+          const miss = missing(p); const w = wifi[p.id]; const sal = +(p.monthly_salary ?? 0);
+          return (
+            <div key={p.id} className={"emp-card" + (p.active ? "" : " off")}>
+              <div className="emp-top" onClick={() => setViewing(p)} role="button" tabIndex={0}>
+                <PassportPhoto id={p.id} version={p.photo_updated_at} size={54} />
+                <div className="emp-id">
+                  <b>{p.full_name}</b>
+                  <div className="emp-tags">
+                    <span className="badge">{p.employee_code}</span>
+                    {p.role === "owner" && p.employee_code !== "CEO" ? <span className="badge teal">CEO</span> : null}
+                    <span className={"badge " + (p.active ? "ok" : "bad")}>{p.active ? "Active" : "Deactivated"}</span>
+                  </div>
+                  <small className="muted">{[p.position, p.department].filter(Boolean).join(" · ") || "No position set"}</small>
+                </div>
+              </div>
+              <dl className="emp-dl">
+                <div><dt>Phone</dt><dd>{p.phone ? <a href={`tel:${p.phone}`}>{p.phone}</a> : "—"}</dd></div>
+                <div><dt>Email</dt><dd className="ell">{p.email ? <a href={`mailto:${p.email}`}>{p.email}</a> : "—"}</dd></div>
+                <div><dt>Employed</dt><dd>{p.date_employed ? <>{dateOnly(p.date_employed)} <span className="muted">({tenure(p.date_employed)})</span></> : "—"}</dd></div>
+                {p.role === "employee" ? <>
+                  <div><dt>Monthly salary</dt><dd>{sal ? <b>{cedi(sal)}</b> : <span className="muted">No salary (waived / not set)</span>}</dd></div>
+                  <div><dt>WiFi login</dt><dd>{w?.username ? w.username : <span className="badge warn">not set</span>}</dd></div>
+                </> : null}
+                <div><dt>Profile</dt><dd>{miss.length ? <span className="badge warn" title={"Missing: " + miss.join(", ")}>{miss.length} missing: {miss.slice(0, 2).join(", ")}{miss.length > 2 ? "…" : ""}</span> : <span className="badge ok">Complete</span>}</dd></div>
+              </dl>
+              <div className="emp-acts">
                 <button className="btn small" onClick={() => setViewing(p)}>View</button>
                 <button className="btn small secondary" onClick={() => setEditing(p)}>Edit</button>
                 {p.role === "employee" ? <>
-                  <button className="btn small secondary" onClick={() => setReset(p)}>Reset password</button>
+                  <button className="btn small secondary" title="Reset password" onClick={() => setReset(p)}>Password</button>
                   <button className={"btn small " + (p.active ? "danger" : "")} onClick={() => toggle(p)}>{p.active ? "Deactivate" : "Reactivate"}</button>
                 </> : null}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+              </div>
+            </div>
+          );
+        })}
+        {!shown.length ? <p className="muted">No employees match.</p> : null}
+      </div>
       {adding ? <AddEmployee existing={rows} onClose={() => setAdding(false)} onDone={(m) => { setAdding(false); setMsg(m); void load(); }} /> : null}
       {viewing ? <EmployeeProfile p={viewing} wifi={wifi[viewing.id]} onClose={() => setViewing(null)} onEdit={() => { setEditing(viewing); setViewing(null); }} onReset={() => { setReset(viewing); setViewing(null); }} /> : null}
       {editing ? <EditEmployee p={editing} wifi={wifi[editing.id]} onClose={() => setEditing(null)} onDone={() => { setEditing(null); setMsg("Saved."); void load(); }} /> : null}
