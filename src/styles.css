@@ -399,3 +399,9 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 @media (max-width: 600px) { .sh-bar-val .full { display: none; } .sh-bar-val .short { display: inline; } .sh-bar-val { font-size: 11px; } .sh-bars { gap: 4px; } }
 .sh-tile b.amt-in { color: var(--income); } .sh-tile b.amt-out { color: var(--expense); }
 .created-by { text-align: center; color: var(--muted); font-size: 12px; margin: 28px 0 4px; opacity: .8; letter-spacing: .02em; }
+.sh-pdf-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sh-pdf-box { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.sh-pdf-box .btn { margin-top: auto; }
+@media (max-width: 600px) { .sh-pdf-row { grid-template-columns: 1fr; } }
+.sh-pdf-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+@media (max-width: 600px) { .sh-mtable td[data-l=""]:last-child { grid-column: 1 / -1; } .sh-mtable td[data-l=""]::before { display: none; } }

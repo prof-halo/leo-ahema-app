@@ -7,6 +7,7 @@ import { Ico } from "../owner/OwnerLayout";
 import { cedi, dateOnly } from "../../lib/format";
 import { AssetRegister, DrawingsList, OwnershipTable, ownership, pct, periodResult, today, useOwnersData, type OwnersData } from "../../lib/owners";
 import Privacy from "../Privacy";
+import { shareholderPnlPdf, shareholderStatementPdf, type ShPeriod } from "../../lib/shareholderPdf";
 
 function Item({ to, icon, children, end }: { to: string; icon: string; children: ReactNode; end?: boolean }) {
   return <NavLink to={to} end={end} className={({ isActive }) => "nav-item" + (isActive ? " active" : "")}><Ico d={icon} /><span>{children}</span></NavLink>;
@@ -37,7 +38,7 @@ export default function ShareholderApp() {
           <nav>
             <Item to="/" icon="dash" end>Dashboard</Item>
             <Item to="/transactions" icon="list">Transactions</Item>
-            <Item to="/statement" icon="sheet">Monthly statement</Item>
+            <Item to="/statement" icon="sheet">Statements &amp; PDFs</Item>
             <Item to="/ownership" icon="users">Ownership &amp; capital</Item>
           </nav>
           <div className="sb-foot">
@@ -55,7 +56,7 @@ export default function ShareholderApp() {
             <Routes>
               <Route index element={<Dashboard d={data} biz={biz} me={shareholder!.id} onReload={reload} />} />
               <Route path="transactions" element={<TxnPage d={data} biz={biz} />} />
-              <Route path="statement" element={<Statement d={data} biz={biz} />} />
+              <Route path="statement" element={<Statement d={data} biz={biz} me={shareholder!.id} />} />
               <Route path="ownership" element={<><h1>Ownership &amp; capital</h1><OwnershipTable d={data} /><DrawingsList d={data} /><AssetRegister d={data} /></>} />
               <Route path="privacy" element={<Privacy />} />
               <Route path="*" element={<Navigate to="/" replace />} />
@@ -142,6 +143,7 @@ function Dashboard({ d, biz, me, onReload }: { d: OwnersData; biz: string; me: s
         </div>
         <div className="sh-head-r">
           <div className="period">{(["month", "year", "all"] as const).map((p) => <button key={p} className={period === p ? "on" : ""} onClick={() => setPeriod(p)}>{PERIOD_LABEL[p]}</button>)}</div>
+          <button className="btn small secondary" onClick={() => void shareholderPnlPdf(d, { from: period === "all" ? (d.txns.filter((t) => t.status !== "voided").map((t) => t.txn_date).sort()[0] ?? from) : from, to: today(), label: period === "month" ? `${MONTHS_LONG[new Date().getMonth()]} ${new Date().getFullYear()} (to date)` : period === "year" ? `Year ${new Date().getFullYear()} (to date)` : "All time" }, biz, me).catch((e) => alert(String(e)))}>⬇ PDF</button>
           <button className="btn small secondary" onClick={onReload}>⟳ Reload</button>
         </div>
       </div>
@@ -190,8 +192,71 @@ function MonthTable({ d, months }: { d: OwnersData; months?: number }) {
   );
 }
 
-function Statement({ d, biz }: { d: OwnersData; biz: string }) {
-  return <div><h1>{biz}: monthly statement</h1><p className="muted">Capital items (shop fit-out, equipment) are not counted as expenses; equipment is depreciated over its life instead.</p><MonthTable d={d} /></div>;
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const lastOf = (y: number, m: number) => `${y}-${pad2(m)}-${pad2(new Date(y, m, 0).getDate())}`;
+const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** Periods offered for the profit & loss PDF: each month with entries, each quarter and year, and all time. */
+function pdfPeriods(d: OwnersData): { key: string; p: ShPeriod; group: string }[] {
+  const ms = Array.from(new Set(d.txns.filter((t) => t.status !== "voided").map((t) => ym(t.txn_date)))).sort().reverse();
+  const out: { key: string; p: ShPeriod; group: string }[] = [];
+  for (const m of ms) { const y = +m.slice(0, 4), mo = +m.slice(5, 7); out.push({ key: "m" + m, group: "Month", p: { from: `${m}-01`, to: lastOf(y, mo), label: `${MONTHS_LONG[mo - 1]} ${y}` } }); }
+  const qs = Array.from(new Set(ms.map((m) => `${m.slice(0, 4)}-Q${Math.ceil(+m.slice(5, 7) / 3)}`)));
+  for (const q of qs) { const y = +q.slice(0, 4), n = +q.slice(-1), m1 = (n - 1) * 3 + 1; out.push({ key: "q" + q, group: "Quarter", p: { from: `${y}-${pad2(m1)}-01`, to: lastOf(y, m1 + 2), label: `Q${n} ${y} (${MONTHS_LONG[m1 - 1].slice(0, 3)}–${MONTHS_LONG[m1 + 1].slice(0, 3)})` } }); }
+  for (const y of Array.from(new Set(ms.map((m) => m.slice(0, 4))))) out.push({ key: "y" + y, group: "Year", p: { from: `${y}-01-01`, to: `${y}-12-31`, label: `Year ${y}` } });
+  // A period that hasn't ended yet runs to today (so depreciation isn't charged for future months).
+  const t = today();
+  for (const x of out) if (x.p.to > t) { x.p = { ...x.p, to: t, label: `${x.p.label} (to date)` }; }
+  if (ms.length) out.push({ key: "all", group: "All time", p: { from: `${ms[ms.length - 1]}-01`, to: today(), label: "All time" } });
+  return out;
+}
+
+type Kind = "Month" | "Quarter" | "Year";
+const KIND_ADJ = { Month: "Monthly", Quarter: "Quarterly", Year: "Yearly" } as const;
+
+/** Statements page: monthly / quarterly / yearly view, each period downloadable as a profit & loss PDF. */
+function Statement({ d, biz, me }: { d: OwnersData; biz: string; me: string }) {
+  const all = useMemo(() => pdfPeriods(d), [d]);
+  const [kind, setKind] = useState<Kind>("Month");
+  const list = all.filter((x) => x.group === kind);
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const go = async (k: string, f: () => Promise<void>) => { setBusy(k); setErr(null); try { await f(); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(""); } };
+  const rows = list.map((x) => ({ ...x, r: periodResult(d, x.p.from, x.p.to) }));
+  const tot = rows.reduce((a, x) => ({ i: a.i + x.r.income, e: a.e + x.r.expenses, dp: a.dp + x.r.depreciation, n: a.n + x.r.net }), { i: 0, e: 0, dp: 0, n: 0 });
+  const chip = (n: number) => <span className={"sh-chip " + pl(n)}>{n < 0 ? "− " : ""}{cedi(Math.abs(n))}</span>;
+  const allTime = all.find((x) => x.key === "all");
+  return (
+    <div>
+      <div className="sh-head">
+        <h1 style={{ margin: 0 }}>{biz}: financial statements</h1>
+        <div className="period">{(["Month", "Quarter", "Year"] as const).map((k) => <button key={k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{KIND_ADJ[k]}</button>)}</div>
+      </div>
+      <div className="card sh-pdf">
+        <div className="sh-pdf-top">
+          <div><b>Download {KIND_ADJ[kind].toLowerCase()} statement (PDF)</b><br /><small className="muted">Every {kind.toLowerCase()} side by side, with totals and your position.</small></div>
+          <div className="sh-head-r">
+            <button className="btn" disabled={!!busy || !list.length} onClick={() => void go("stmt", () => shareholderStatementPdf(d, biz, me, list.map((x) => x.p), KIND_ADJ[kind]))}>{busy === "stmt" ? "Preparing…" : `⬇ ${KIND_ADJ[kind]} statement`}</button>
+            {allTime ? <button className="btn secondary" disabled={!!busy} onClick={() => void go("all", () => shareholderPnlPdf(d, allTime.p, biz, me))}>{busy === "all" ? "Preparing…" : "⬇ All-time P&L"}</button> : null}
+          </div>
+        </div>
+        <ErrorBox msg={err} />
+      </div>
+      <div className="card" style={{ overflowX: "auto" }}>
+        <h2 style={{ fontSize: 16, marginTop: 0 }}>{KIND_ADJ[kind]} profit &amp; loss</h2>
+        <p className="muted" style={{ marginTop: 0 }}>Tap <b>PDF</b> on any line for that {kind.toLowerCase()}'s full profit &amp; loss statement (income and expenses by category).</p>
+        <table className="data sh-mtable">
+          <thead><tr><th>{kind}</th><th className="num">Income</th><th className="num">Expenses</th><th className="num">Depreciation</th><th className="num">Net profit / loss</th><th></th></tr></thead>
+          <tbody>
+            {rows.map((x) => <tr key={x.key}><td data-l="Month"><b>{x.p.label}</b></td><td data-l="Income" className="num amt-in">{cedi(x.r.income)}</td><td data-l="Expenses" className="num amt-out">{cedi(x.r.expenses)}</td><td data-l="Depreciation" className="num">{cedi(x.r.depreciation)}</td><td data-l="Net" className="num">{chip(x.r.net)}</td>
+              <td data-l="" className="num"><button className="btn small secondary" disabled={!!busy} onClick={() => void go(x.key, () => shareholderPnlPdf(d, x.p, biz, me))}>{busy === x.key ? "…" : "⬇ PDF"}</button></td></tr>)}
+            {rows.length > 1 ? <tr className="tot"><td data-l=""><b>Total</b></td><td data-l="Income" className="num"><b>{cedi(tot.i)}</b></td><td data-l="Expenses" className="num"><b>{cedi(tot.e)}</b></td><td data-l="Depreciation" className="num"><b>{cedi(tot.dp)}</b></td><td data-l="Net" className="num">{chip(tot.n)}</td><td data-l=""></td></tr> : null}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted">Capital items (shop fit-out, equipment) are not counted as expenses; equipment is depreciated over 3 years instead.</p>
+    </div>
+  );
 }
 
 function TxnRow({ t }: { t: OwnersData["txns"][number] }) {
