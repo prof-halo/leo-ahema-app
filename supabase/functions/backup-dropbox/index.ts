@@ -11,9 +11,24 @@ const page = (msg: string, s = 200) => new Response(`<!doctype html><meta name=v
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const KEY = Deno.env.get("DROPBOX_APP_KEY"), SECRET = Deno.env.get("DROPBOX_APP_SECRET");
 const REDIRECT = `${Deno.env.get("SUPABASE_URL")}/functions/v1/backup-dropbox`;
+// Core tables always backed up. Every other table the database exposes is found automatically
+// (from the REST API's table list), so new features are covered without editing this file.
 const TABLES = ["businesses", "categories", "payment_methods", "profiles", "transactions", "transaction_corrections", "attendance_sessions", "attendance_corrections",
   "payroll_adjustments", "salary_payments", "cash_ups", "stock_items", "stock_movements", "wifi_subscribers", "wifi_payments", "debts", "debt_payments",
   "sales_targets", "leave_requests", "employee_wifi", "app_settings"];
+
+async function allTables(): Promise<string[]> {
+  const found = new Set(TABLES);
+  try {
+    const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/`, { headers: { apikey: key, Authorization: `Bearer ${key}`, Accept: "application/openapi+json" } });
+    if (r.ok) {
+      const spec = await r.json();
+      for (const path of Object.keys(spec.paths ?? {})) { const n = path.replace(/^\//, ""); if (n && !n.startsWith("rpc/") && !n.includes("/")) found.add(n); }
+    }
+  } catch { /* fall back to the core list */ }
+  return [...found].sort();
+}
 
 const cfg = async (k: string) => ((await admin.rpc("push_config_get", { p_key: k })).data as string | null) ?? null;
 const setCfg = (k: string, v: string) => admin.rpc("private_config_put", { p_key: k, p_value: v });
@@ -51,12 +66,25 @@ const csv = (rows: Record<string, unknown>[]) => { if (!rows.length) return ""; 
 async function run() {
   const token = await accessToken();
   const data: Record<string, unknown[]> = {}; const counts: Record<string, number> = {};
-  for (const t of TABLES) { data[t] = await dump(t); counts[t] = data[t].length; }
+  const errors: Record<string, string> = {};
+  for (const t of await allTables()) {
+    try { data[t] = await dump(t); counts[t] = data[t].length; }
+    catch (e) { if (TABLES.includes(t)) throw e; errors[t] = (e as Error).message; }
+  }
+  // Sign-in accounts (ids, emails, staff IDs, last sign-in). Passwords can never be exported.
+  const users: unknown[] = [];
+  for (let page = 1; ; page++) {
+    const { data: u, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) { errors["auth.users"] = error.message; break; }
+    users.push(...u.users.map((x) => ({ id: x.id, email: x.email, phone: x.phone, created_at: x.created_at, last_sign_in_at: x.last_sign_in_at, user_metadata: x.user_metadata })));
+    if (u.users.length < 1000) break;
+  }
+  data["auth_users"] = users; counts["auth_users"] = users.length;
   const date = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Accra" });
-  const file = JSON.stringify({ app: "Leo-Ahema Ventures", made_at: new Date().toISOString(), counts, data });
+  const file = JSON.stringify({ app: "Leo-Ahema Ventures", made_at: new Date().toISOString(), counts, errors, data });
   await upload(token, `/backups/${date}/leo-ahema-backup-${date}.json`, file);
   await upload(token, `/backups/${date}/transactions-${date}.csv`, csv(data.transactions as Record<string, unknown>[]));
-  const info = { at: new Date().toISOString(), date, size_kb: Math.round(file.length / 1024), counts };
+  const info = { at: new Date().toISOString(), date, size_kb: Math.round(file.length / 1024), tables: Object.keys(counts).length, counts, ...(Object.keys(errors).length ? { errors } : {}) };
   await admin.from("app_settings").upsert({ key: "last_backup", value: info, updated_at: new Date().toISOString() });
   return info;
 }
