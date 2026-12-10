@@ -451,3 +451,8 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .momo-result { margin-top: 6px; }
 .note-preview { background: #f4f6fa; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
 .note-preview p { margin: 6px 0 0; }
+.owed-box { border: 1px solid #f3c7c3; background: #fff8f7; border-radius: 12px; padding: 12px; margin: 10px 0; }
+.owed-head { margin-bottom: 6px; }
+.owed-item { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid #f3dcd9; }
+.owed-item > div:first-child { flex: 1 1 200px; }
+.owed-pay { flex-basis: 100%; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px; }

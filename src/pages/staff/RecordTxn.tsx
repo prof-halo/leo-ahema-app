@@ -9,6 +9,7 @@ import type { PriceItem, Transaction, TxnType } from "../../lib/types";
 import { ReceiptActions, receiptFromTxn } from "../../lib/receipt";
 import { supabase } from "../../lib/supabase";
 import { CustomerPicker, type Customer } from "../../lib/customers";
+import { CustomerBalance } from "../../lib/customerPay";
 
 export default function RecordTxn() {
   const { type: t } = useParams();
@@ -160,6 +161,7 @@ export default function RecordTxn() {
           {methods.map((m) => <button type="button" key={m.id} className={"chip" + (m.id === methodId ? " on" : "")} onClick={() => setMethodId(m.id)}>{m.name}</button>)}
         </div>
         {type === "Income" ? <CustomerPicker value={cust} onChange={(c) => { setCust(c); if (c) setCustomer(c.name); }} name={customer} onName={setCustomer} label="Customer (optional, for the receipt and customer records)" /> : null}
+        {type === "Income" && cust ? <CustomerBalance customer={cust} compact /> : null}
         <label htmlFor="desc">Description (optional)</label>
         <input id="desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} placeholder="e.g. sales for the day" />
         <ErrorBox msg={err} />

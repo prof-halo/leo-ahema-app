@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ErrorBox, Modal } from "../../components";
 import { saveCustomer, whatsappLink, type Customer } from "../../lib/customers";
+import { CustomerBalance } from "../../lib/customerPay";
 import { cedi, dateOnly } from "../../lib/format";
 import { saveFile } from "../../lib/saveFile";
 import { supabase } from "../../lib/supabase";
@@ -98,7 +99,7 @@ export default function Customers() {
         </tbody>
       </table></div>
       {edit ? <EditCustomer staff={staff} c={edit} onClose={() => setEdit(null)} onDone={(m) => { setEdit(null); setMsg(m); load(); }} /> : null}
-      {open ? <History c={open} projects={projects.filter((p) => p.customer_id === open.id)} staffName={open.employee_id ? staff[open.employee_id] : undefined} sum={s(open)} onClose={() => setOpen(null)} /> : null}
+      {open ? <History c={open} projects={projects.filter((p) => p.customer_id === open.id)} staffName={open.employee_id ? staff[open.employee_id] : undefined} sum={s(open)} onPaid={load} onClose={() => setOpen(null)} /> : null}
     </div>
   );
 }
@@ -137,13 +138,14 @@ function EditCustomer({ c, staff, onClose, onDone }: { c: Partial<Customer>; sta
 
 interface Order { id: string; reference: string; amount: number; status: string; created_at: string; items: { name: string; qty: number }[] }
 interface DebtRow { id: string; description: string | null; amount: number; paid: number; status: string; due_date: string | null }
-function History({ c, sum, projects, staffName, onClose }: { c: Customer; sum: Sum; projects: Proj[]; staffName?: string; onClose: () => void }) {
+function History({ c, sum, projects, staffName, onClose, onPaid }: { c: Customer; sum: Sum; projects: Proj[]; staffName?: string; onClose: () => void; onPaid: () => void }) {
+  const [v, setV] = useState(0);
   const [txns, setTxns] = useState<Transaction[]>([]); const [orders, setOrders] = useState<Order[]>([]); const [debts, setDebts] = useState<DebtRow[]>([]);
   useEffect(() => {
     supabase.from("transactions").select("*").eq("customer_id", c.id).order("txn_date", { ascending: false }).limit(100).then(({ data }) => setTxns((data as Transaction[]) ?? []));
     supabase.from("delivery_orders").select("id,reference,amount,status,created_at,items").eq("customer_id", c.id).order("created_at", { ascending: false }).limit(50).then(({ data }) => setOrders((data as Order[]) ?? []));
     supabase.from("debts").select("id,description,amount,paid,status,due_date").eq("customer_id", c.id).order("start_date", { ascending: false }).then(({ data }) => setDebts((data as DebtRow[]) ?? []));
-  }, [c.id]);
+  }, [c.id, v]);
   // what they buy most, from the price-list lines on their sales
   const top = (() => {
     const m: Record<string, number> = {};
@@ -157,6 +159,7 @@ function History({ c, sum, projects, staffName, onClose }: { c: Customer; sum: S
       <div className="list-item"><span className="muted">Customer since</span><b>{dateOnly(sum.first_purchase ?? c.created_at.slice(0, 10))}</b></div>
       <div className="list-item"><span className="muted">Owes now</span><b style={{ color: +sum.owed ? "#b3261e" : undefined }}>{cedi(sum.owed)}</b></div>
       {top.length ? <div className="list-item"><span className="muted">Buys most</span><b style={{ textAlign: "right" }}>{top.map(([n, q]) => `${n} (${q})`).join(", ")}</b></div> : null}
+      <CustomerBalance customer={c} onPaid={() => { onPaid(); setV((x) => x + 1); }} />
       {staffName ? <div className="list-item"><span className="muted">Employee responsible</span><b>{staffName}</b></div> : null}
       {projects.length ? <><h3 style={{ fontSize: 15, marginBottom: 4 }}>Project work</h3>{projects.map((p) => <div key={p.project_id} className="list-item"><span>{p.project_code}{p.employee_name ? ` · ${p.employee_name}` : ""}<div className="muted" style={{ fontSize: 12 }}>{p.topic}</div><div className="muted" style={{ fontSize: 12 }}>Charged {cedi(p.amount_charged)} · paid {cedi(p.paid)}</div></span><b style={{ color: +p.remaining > 0 ? "#b3261e" : undefined, whiteSpace: "nowrap" }}>{+p.remaining > 0 ? `${cedi(p.remaining)} left` : "Paid"}</b></div>)}
         <p className="muted" style={{ fontSize: 12 }}>Record project payments under Project work; the balance here updates by itself.</p></> : null}
