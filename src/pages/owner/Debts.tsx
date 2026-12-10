@@ -3,8 +3,9 @@ import { ErrorBox, Modal } from "../../components";
 import { cedi, dateOnly, newKey } from "../../lib/format";
 import { supabase } from "../../lib/supabase";
 import { useRefData } from "../../lib/useRef";
+import { CustomerPicker, useCustomers, type Customer } from "../../lib/customers";
 
-interface Debt { id: string; direction: "owed_to_us" | "we_owe"; business_id: string | null; party: string; phone: string | null; description: string | null; amount: number; paid: number; start_date: string; due_date: string | null; status: "open" | "settled" | "written_off"; note: string | null }
+interface Debt { id: string; direction: "owed_to_us" | "we_owe"; business_id: string | null; party: string; phone: string | null; description: string | null; amount: number; paid: number; start_date: string; due_date: string | null; status: "open" | "settled" | "written_off"; note: string | null; customer_id?: string | null }
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Accra" });
 
 /** Who owes the business money (debtors) and who the business owes (creditors). */
@@ -54,10 +55,13 @@ export default function Debts() {
 function EditDebt({ d, businesses, onClose, onDone }: { d: Partial<Debt>; businesses: { id: string; name: string }[]; onClose: () => void; onDone: () => void }) {
   const [v, setV] = useState({ party: d.party ?? "", phone: d.phone ?? "", description: d.description ?? "", business_id: d.business_id ?? "", amount: String(d.amount ?? ""), start_date: d.start_date ?? today(), due_date: d.due_date ?? "", status: d.status ?? "open", note: d.note ?? "" });
   const [err, setErr] = useState<string | null>(null);
+  const { customers } = useCustomers();
+  const [cust, setCust] = useState<Customer | null>(null);
+  useEffect(() => { if (d.customer_id && !cust) setCust(customers.find((c) => c.id === d.customer_id) ?? null); }, [customers.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setV({ ...v, [k]: e.target.value });
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const row = { direction: d.direction, party: v.party.trim(), phone: v.phone || null, description: v.description || null, business_id: v.business_id || null, amount: +v.amount, start_date: v.start_date, due_date: v.due_date || null, status: v.status, note: v.note || null };
+    const row = { direction: d.direction, party: v.party.trim(), phone: v.phone || null, description: v.description || null, business_id: v.business_id || null, amount: +v.amount, start_date: v.start_date, due_date: v.due_date || null, status: v.status, note: v.note || null, ...(d.direction === "owed_to_us" ? { customer_id: cust?.id ?? null } : {}) };
     const { error } = d.id ? await supabase.from("debts").update(row).eq("id", d.id) : await supabase.from("debts").insert(row);
     if (error) setErr(error.message); else onDone();
   }
@@ -65,6 +69,7 @@ function EditDebt({ d, businesses, onClose, onDone }: { d: Partial<Debt>; busine
   return (
     <Modal title={d.id ? `Edit ${d.party}` : them ? "Add someone who owes us" : "Add someone we owe"} onClose={onClose}>
       <form onSubmit={save}>
+        {them ? <CustomerPicker value={cust} onChange={(c) => { setCust(c); if (c) setV({ ...v, party: c.name, phone: c.phone ?? v.phone }); }} label="Link to a saved customer (optional)" /> : null}
         <div className="row"><div><label>{them ? "Customer / person" : "Supplier / person"}</label><input value={v.party} onChange={set("party")} required /></div><div><label>Phone</label><input value={v.phone} onChange={set("phone")} inputMode="tel" /></div></div>
         <label>What for</label><input value={v.description} onChange={set("description")} placeholder={them ? "e.g. 2 boxes of sachet water on credit" : "e.g. Toner supplied on credit"} />
         <div className="row"><div><label>Business</label><select value={v.business_id} onChange={set("business_id")}><option value="">—</option>{businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>

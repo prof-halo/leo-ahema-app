@@ -429,3 +429,25 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .emp-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: auto; }
 @media (max-width: 600px) { .emp-cards { grid-template-columns: 1fr; } .emp-acts { grid-template-columns: 1fr 1fr; } .emp-filters input { max-width: none; } .emp-head .btn { width: 100%; } }
 .emp-acts .btn.small { padding-left: 4px; padding-right: 4px; font-size: 13px; }
+
+/* Customers, deliveries, MoMo check (Dec 10) */
+.cust-picker { position: relative; }
+.cust-list { border: 1px solid var(--line); border-radius: 10px; margin-top: 4px; background: #fff; overflow: hidden; }
+.cust-list button { display: block; width: 100%; text-align: left; padding: 10px 12px; background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; font: inherit; }
+.cust-list button:last-child { border-bottom: 0; }
+.cust-list button:hover { background: #f4f6fa; }
+.cust-chosen { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #f8fafc; }
+.cust-add { border: 1px dashed var(--line); border-radius: 10px; padding: 10px; margin-top: 6px; }
+.link-btn { background: none; border: 0; padding: 6px 0; color: var(--navy-2); font-weight: 600; cursor: pointer; font: inherit; font-weight: 600; }
+.kpi-btn { all: unset; cursor: pointer; display: block; width: 100%; }
+.del-card { padding: 14px; }
+.del-top { display: flex; justify-content: space-between; gap: 10px; }
+.del-items { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.del-items span { background: #eef1f6; border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 600; }
+.del-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.momo-box { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-top: 12px; background: #fafbfd; }
+.momo-line { display: grid; grid-template-columns: 110px 1fr 36px; gap: 6px; margin-bottom: 6px; align-items: center; }
+.momo-line input { margin: 0; }
+.momo-result { margin-top: 6px; }
+.note-preview { background: #f4f6fa; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+.note-preview p { margin: 6px 0 0; }

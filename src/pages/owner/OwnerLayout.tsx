@@ -1,4 +1,6 @@
 import Debts from "./Debts";
+import Customers from "./Customers";
+import Deliveries from "../Deliveries";
 import LeaveRequests from "./LeaveRequests";
 import ReportsBackups from "./ReportsBackups";
 import PriceList from "./PriceList";
@@ -59,6 +61,7 @@ const P: Record<string, string> = {
   check: "M20 6 9 17l-5-5",
   price: "M3 3h8l10 10-8 8L3 11zM7.5 7.5h.01",
   cash: "M2 6h20v12H2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 12h.01M18 12h.01",
+  truck: "M1 3h15v13H1zM16 8h4l3 3v5h-7M5.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
 };
 export const Ico = ({ d, size = 18 }: { d: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[d] ?? d} /></svg>
@@ -100,6 +103,8 @@ export default function OwnerLayout() {
           <Item to="/owner/corrections" icon="fix">Corrections</Item>
           <Item to="/owner/stock" icon="box">Stock</Item>
           <Item to="/owner/wifi" icon="wifi">Wifi subscribers</Item>
+          <Item to="/owner/deliveries" icon="truck">Delivery orders</Item>
+          <Item to="/owner/customers" icon="users">Customers</Item>
           <Item to="/owner/debts" icon="debt">Debtors &amp; creditors</Item>
           <Item to="/owner/projects" icon="proj">Project work</Item>
           <Item to="/owner/owners" icon="users">Owners &amp; capital</Item>
@@ -116,7 +121,7 @@ export default function OwnerLayout() {
           <Item to="/owner/lists" icon="tag">Categories &amp; payment</Item>
           <Item to="/owner/workbook" icon="sheet">Excel workbook</Item>
           <Item to="/owner/backups" icon="cloud">Reports &amp; backups</Item>
-          <Item to="/owner/audit" icon="audit">Audit trail</Item>
+          <Item to="/owner/audit" icon="audit">Activity log</Item>
           <Item to="/owner/profile" icon="user">My profile</Item>
           <Item to="/owner/security" icon="lock">Account security</Item>
           <Item to="/owner/app" icon="dl">App &amp; updates</Item>
@@ -139,6 +144,8 @@ export default function OwnerLayout() {
           <Route path="cash-ups" element={<CashUps />} />
           <Route path="wifi" element={<WifiSubscribers />} />
           <Route path="debts" element={<Debts />} />
+          <Route path="customers" element={<Customers />} />
+          <Route path="deliveries" element={<Deliveries owner />} />
           <Route path="owners" element={<Owners />} />
           <Route path="leave" element={<LeaveRequests />} />
           <Route path="backups" element={<ReportsBackups />} />
