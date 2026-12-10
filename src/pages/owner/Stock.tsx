@@ -69,25 +69,33 @@ export default function OwnerStock() {
 }
 
 function EditItem({ it, businesses, onClose, onDone }: { it: Partial<StockItem>; businesses: { id: string; name: string }[]; onClose: () => void; onDone: () => void }) {
-  const [v, setV] = useState({ business_id: it.business_id ?? "", name: it.name ?? "", unit: it.unit ?? "pcs", unit_cost: String(it.unit_cost ?? 0), reorder_level: String(it.reorder_level ?? 0), active: it.active ?? true, pack_unit: it.pack_unit ?? "", pack_size: it.pack_size != null ? String(it.pack_size) : "" });
+  const [v, setV] = useState({ business_id: it.business_id ?? "", name: it.name ?? "", unit: it.unit ?? "pcs", unit_cost: String(it.unit_cost ?? 0), reorder_level: String(it.reorder_level ?? 0), active: it.active ?? true, pack_unit: it.pack_unit ?? "", pack_size: it.pack_size != null ? String(it.pack_size) : "", count: "" });
   const [err, setErr] = useState<string | null>(null);
   async function save(e: React.FormEvent) {
-    e.preventDefault();
+    e.preventDefault(); setErr(null);
+    if (/\d/.test(v.unit)) return setErr(`"Unit" is just the word, like sachets or envelopes. Put how many you have in "Count on the shelf now" below.`);
     const row = { business_id: v.business_id, name: v.name.trim(), unit: v.unit.trim() || "pcs", unit_cost: +v.unit_cost || 0, reorder_level: +v.reorder_level || 0, active: v.active,
       pack_unit: v.pack_unit.trim() && +v.pack_size > 1 ? v.pack_unit.trim() : null, pack_size: v.pack_unit.trim() && +v.pack_size > 1 ? +v.pack_size : null };
-    const { error } = it.id ? await supabase.from("stock_items").update(row).eq("id", it.id) : await supabase.from("stock_items").insert(row);
-    if (error) setErr(error.message); else onDone();
+    const { data, error } = it.id ? await supabase.from("stock_items").update(row).eq("id", it.id).select("id").single() : await supabase.from("stock_items").insert(row).select("id").single();
+    if (error) return setErr(error.message);
+    if (v.count.trim() !== "") {
+      const { error: e2 } = await supabase.rpc("record_stock", { p_item_id: (data as { id: string }).id, p_kind: "count", p_qty: +v.count, p_unit_cost: null, p_note: "Count set from Edit item" });
+      if (e2) return setErr(e2.message);
+    }
+    onDone();
   }
   return (
     <Modal title={it.id ? `Edit ${it.name}` : "Add stock item"} onClose={onClose}>
       <form onSubmit={save}>
         <label>Business</label><select value={v.business_id} onChange={(e) => setV({ ...v, business_id: e.target.value })} required disabled={!!it.id}><option value="">Choose…</option>{businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
         <div className="row"><div><label>Item name</label><input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} required /></div>
-          <div><label>Unit</label><input value={v.unit} onChange={(e) => setV({ ...v, unit: e.target.value })} placeholder="bags, reams, packs…" /></div></div>
+          <div><label>Unit (word only)</label><input value={v.unit} onChange={(e) => setV({ ...v, unit: e.target.value })} placeholder="sachets, reams, envelopes…" /></div></div>
         <div className="row"><div><label>Cost per unit (GH₵)</label><input type="number" min="0" step="0.01" value={v.unit_cost} onChange={(e) => setV({ ...v, unit_cost: e.target.value })} /></div>
           <div><label>Alert me when at or below</label><input type="number" min="0" step="0.01" value={v.reorder_level} onChange={(e) => setV({ ...v, reorder_level: e.target.value })} /></div></div>
         <div className="row"><div><label>Bought in (optional)</label><input value={v.pack_unit} onChange={(e) => setV({ ...v, pack_unit: e.target.value })} placeholder="bag, pack, box…" /></div>
           <div><label>{v.unit || "Units"} in one {v.pack_unit || "pack"}</label><input type="number" min="0" step="any" value={v.pack_size} onChange={(e) => setV({ ...v, pack_size: e.target.value })} placeholder="e.g. 30" /></div></div>
+        <label>Count on the shelf now (optional{it.id ? `, now ${num(it.level ?? 0)} ${it.unit}` : ""})</label>
+        <input type="number" min="0" step="any" value={v.count} onChange={(e) => setV({ ...v, count: e.target.value })} placeholder={`How many ${v.unit || "units"} you have`} />
         <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>Count stock in the smallest unit you sell (e.g. sachets). With a pack size, stock can be received in packs and the app converts it.</p>
         <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" style={{ width: "auto" }} checked={v.active} onChange={(e) => setV({ ...v, active: e.target.checked })} /> In use</label>
         <ErrorBox msg={err} /><button className="btn block" style={{ marginTop: 10 }}>Save</button>
