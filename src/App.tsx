@@ -1,5 +1,6 @@
 import StaffLeave from "./pages/staff/Leave";
 import MyProjects from "./pages/staff/MyProjects";
+import MyProfile from "./pages/MyProfile";
 import AppDownload from "./pages/AppDownload";
 import StaffWifi from "./pages/staff/Wifi";
 import StaffStock from "./pages/staff/Stock";
@@ -72,6 +73,7 @@ function AppMain() {
       <Route path="/leave" element={<StaffLeave />} />
       <Route path="/projects" element={<MyProjects />} />
       <Route path="/app" element={<AppDownload />} />
+      <Route path="/profile" element={<MyProfile />} />
       <Route path="/notifications" element={<Notifications />} />
       <Route path="/privacy" element={<Privacy />} />
       <Route path="*" element={<Navigate to="/" replace />} />

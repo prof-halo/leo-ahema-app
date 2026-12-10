@@ -405,3 +405,8 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 @media (max-width: 600px) { .sh-pdf-row { grid-template-columns: 1fr; } }
 .sh-pdf-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 @media (max-width: 600px) { .sh-mtable td[data-l=""]:last-child { grid-column: 1 / -1; } .sh-mtable td[data-l=""]::before { display: none; } }
+.mp-head { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.mp-name { font-size: 20px; color: var(--navy); display: block; margin-bottom: 2px; }
+.mp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.mp-grid .wide { grid-column: 1 / -1; }
+@media (max-width: 600px) { .mp-grid { grid-template-columns: 1fr; } }

@@ -13,6 +13,8 @@ export interface Profile {
   photo_updated_at?: string | null;
   department?: string | null; business_unit_id?: string | null;
   transport_allowance?: number | string; communication_allowance?: number | string; other_allowance?: number | string;
+  email?: string | null; index_number?: string | null; ghana_card?: string | null; date_of_birth?: string | null; address?: string | null;
+  emergency_name?: string | null; emergency_phone?: string | null; profile_updated_at?: string | null;
 }
 export interface Transaction {
   id: string; reference: string; client_key: string; employee_id: string | null; employee_code: string | null; employee_name: string | null;

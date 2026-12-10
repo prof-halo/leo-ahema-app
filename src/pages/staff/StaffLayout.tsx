@@ -47,6 +47,7 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
             <Item to="/wifi" icon="wifi">Wifi customers</Item>
             <div className="sec">Me</div>
             <Item to="/attendance" icon="clock">Clock in / out</Item>
+            <Item to="/profile" icon="user">My profile</Item>
             <Item to="/my-pay" icon="pay">My pay</Item>
             <Item to="/projects" icon="proj">My projects &amp; commission</Item>
             <Item to="/leave" icon="leave">Leave &amp; excuses</Item>

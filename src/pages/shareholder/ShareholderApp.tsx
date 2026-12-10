@@ -7,6 +7,7 @@ import { Ico } from "../owner/OwnerLayout";
 import { cedi, dateOnly } from "../../lib/format";
 import { AssetRegister, DrawingsList, OwnershipTable, ownership, pct, periodResult, today, useOwnersData, type OwnersData } from "../../lib/owners";
 import Privacy from "../Privacy";
+import MyProfile from "../MyProfile";
 import { shareholderPnlPdf, shareholderStatementPdf, type ShPeriod } from "../../lib/shareholderPdf";
 
 function Item({ to, icon, children, end }: { to: string; icon: string; children: ReactNode; end?: boolean }) {
@@ -40,6 +41,7 @@ export default function ShareholderApp() {
             <Item to="/transactions" icon="list">Transactions</Item>
             <Item to="/statement" icon="sheet">Statements &amp; PDFs</Item>
             <Item to="/ownership" icon="users">Ownership &amp; capital</Item>
+            <Item to="/profile" icon="user">My profile</Item>
           </nav>
           <div className="sb-foot">
             <RefreshAppButton />
@@ -59,6 +61,7 @@ export default function ShareholderApp() {
               <Route path="statement" element={<Statement d={data} biz={biz} me={shareholder!.id} />} />
               <Route path="ownership" element={<><h1>Ownership &amp; capital</h1><OwnershipTable d={data} /><DrawingsList d={data} /><AssetRegister d={data} /></>} />
               <Route path="privacy" element={<Privacy />} />
+              <Route path="profile" element={<MyProfile />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           )}

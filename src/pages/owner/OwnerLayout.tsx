@@ -14,6 +14,7 @@ import Owners from "./Owners";
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Bell, CreatedBy } from "../../components";
+import MyProfile from "../MyProfile";
 import { signOut, useAuth } from "../../lib/auth";
 import { RefreshAppButton } from "../../lib/webUpdate";
 import { PushToggle } from "../../lib/push";
@@ -53,6 +54,7 @@ const P: Record<string, string> = {
   dl: "M12 3v12M7 10l5 5 5-5M5 21h14",
   proj: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5",
   lock: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4",
+  user: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
   perf: "M3 3v18h18M7 15l4-4 3 3 6-6",
   check: "M20 6 9 17l-5-5",
   price: "M3 3h8l10 10-8 8L3 11zM7.5 7.5h.01",
@@ -115,6 +117,7 @@ export default function OwnerLayout() {
           <Item to="/owner/workbook" icon="sheet">Excel workbook</Item>
           <Item to="/owner/backups" icon="cloud">Reports &amp; backups</Item>
           <Item to="/owner/audit" icon="audit">Audit trail</Item>
+          <Item to="/owner/profile" icon="user">My profile</Item>
           <Item to="/owner/security" icon="lock">Account security</Item>
           <Item to="/owner/app" icon="dl">App &amp; updates</Item>
         </nav>
@@ -143,6 +146,7 @@ export default function OwnerLayout() {
           <Route path="approvals" element={<Approvals />} />
           <Route path="performance" element={<Performance />} />
           <Route path="security" element={<Security />} />
+          <Route path="profile" element={<MyProfile />} />
           <Route path="projects" element={<Projects />} />
           <Route path="app" element={<AppDownload />} />
           <Route path="stock" element={<OwnerStock />} />
