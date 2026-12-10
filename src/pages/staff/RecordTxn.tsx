@@ -8,8 +8,7 @@ import { useRefData } from "../../lib/useRef";
 import type { PriceItem, Transaction, TxnType } from "../../lib/types";
 import { ReceiptActions, receiptFromTxn } from "../../lib/receipt";
 import { supabase } from "../../lib/supabase";
-import { CustomerPicker, type Customer } from "../../lib/customers";
-import { CustomerBalance } from "../../lib/customerPay";
+import { CustomerFields, emptyCust, PROJECT_CATEGORY, resolveCustomer, type CustState } from "../../lib/customerFields";
 
 export default function RecordTxn() {
   const { type: t } = useParams();
@@ -26,7 +25,7 @@ export default function RecordTxn() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ref?: string; queued?: boolean; txn?: Transaction } | null>(null);
   const [prices, setPrices] = useState<PriceItem[]>([]); const [qty, setQty] = useState<Record<string, number>>({});
-  const [customer, setCustomer] = useState(""); const [cust, setCust] = useState<Customer | null>(null);
+  const [cs, setCs] = useState<CustState>(emptyCust());
   useEffect(() => {
     if (type !== "Income") return;
     supabase.from("price_items").select("*, stock_items(name, unit)").eq("active", true).order("sort_order").order("name").then(({ data }) => setPrices((data as PriceItem[]) ?? []));
@@ -46,6 +45,8 @@ export default function RecordTxn() {
   const setQ = (id: string, n: number) => setQty({ ...qty, [id]: Math.max(0, Math.round(n * 100) / 100) });
   // The category follows the biggest line, so the books stay right without staff choosing it.
   useEffect(() => { if (fromList) { const top = [...lines].sort((a, b) => b.total - a.total)[0]; if (top.p.category_id !== categoryId) setCategoryId(top.p.category_id); } }, [fromList, listTotal]); // eslint-disable-line react-hooks/exhaustive-deps
+  const isProject = type === "Income" && !fromList && cat?.name === PROJECT_CATEGORY;
+  useEffect(() => { if (!isProject && (cs.project || cs.isNew)) setCs(emptyCust()); }, [isProject]); // eslint-disable-line react-hooks/exhaustive-deps
   const autoDesc = lines.map((l) => `${l.q} x ${l.p.name}`).join(", ");
 
   function review(e: React.FormEvent) {
@@ -54,12 +55,24 @@ export default function RecordTxn() {
     if (!cat) return setErr("Choose a category.");
     if (!pm) return setErr("Choose how the money was paid.");
     if (!(amt > 0)) return setErr("Enter an amount greater than zero.");
+    if (cs.project && amt > +cs.project.remaining + 0.005) return setErr(`${cs.project.name} only owes ${cedi(cs.project.remaining)} on ${cs.project.project_code}.`);
+    if (cs.phone.trim() && !cs.name.trim()) return setErr("Add the customer's name as well as the phone number, or clear the phone number.");
     setStep("confirm");
   }
 
   async function submit() {
     if (busy || !biz || !cat || !pm) return;
     setBusy(true); setErr(null);
+    localStorage.setItem("la_last_biz", biz.id); localStorage.setItem("la_last_pm", pm.id);
+    // Paying off project work: goes against that project so the balance drops.
+    if (cs.project) {
+      const { data, error } = await supabase.rpc("receive_customer_payment", { p_customer: cs.project.customer_id, p_kind: "project", p_item_id: cs.project.project_id, p_amount: Math.round(amt * 100) / 100, p_payment_method_id: pm.id, p_client_key: clientKey.current, p_note: description.trim() || null });
+      setBusy(false);
+      if (error) { setErr(error.message); setStep("form"); return; }
+      setResult({ ref: (data as Transaction).reference, txn: data as Transaction }); setStep("done"); return;
+    }
+    let who: { customer_id?: string; customer_name?: string } = {};
+    try { who = await resolveCustomer(cs); } catch (e) { setBusy(false); setErr((e as Error).message); setStep("form"); return; }
     const fix = await getFix(6000);
     const item: PendingTxn = {
       client_key: clientKey.current, business_id: biz.id, business_name: biz.name, type,
@@ -67,9 +80,8 @@ export default function RecordTxn() {
       payment_method_id: pm.id, payment_method_name: pm.name, amount: Math.round(amt * 100) / 100,
       device_recorded_at: new Date().toISOString(),
       latitude: fix?.latitude ?? null, longitude: fix?.longitude ?? null, gps_accuracy_m: fix?.accuracy ?? null,
-      ...(fromList ? { items: lines.map((l) => ({ id: l.p.id, qty: l.q })) } : {}), ...(customer.trim() ? { customer_name: customer.trim() } : {}), ...(cust ? { customer_id: cust.id } : {}),
+      ...(fromList ? { items: lines.map((l) => ({ id: l.p.id, qty: l.q })) } : {}), ...(who.customer_name ? { customer_name: who.customer_name } : {}), ...(who.customer_id ? { customer_id: who.customer_id } : {}),
     };
-    localStorage.setItem("la_last_biz", biz.id); localStorage.setItem("la_last_pm", pm.id);
     try {
       const saved: Transaction = await send(item);
       setResult({ ref: saved.reference, txn: saved }); setStep("done");
@@ -81,7 +93,7 @@ export default function RecordTxn() {
 
   function another() {
     clientKey.current = newKey();
-    setCategoryId(""); setDescription(""); setAmount(""); setResult(null); setQty({}); setCustomer(""); setCust(null); setStep("form");
+    setCategoryId(""); setDescription(""); setAmount(""); setResult(null); setQty({}); setCs(emptyCust()); setStep("form");
   }
 
   const color = type === "Income" ? "var(--income)" : "var(--expense)";
@@ -115,7 +127,7 @@ export default function RecordTxn() {
             <dt>Category</dt><dd>{cat?.name}</dd>
             {fromList ? <><dt>Items</dt><dd>{lines.map((l) => <div key={l.p.id}>{l.q} × {l.p.name} = {cedi(l.total)}</div>)}</dd></> : null}
             {description.trim() || autoDesc ? <><dt>Description</dt><dd>{description.trim() || autoDesc}</dd></> : null}
-            {customer.trim() ? <><dt>Customer</dt><dd>{customer.trim()}</dd></> : null}
+            {cs.name.trim() ? <><dt>Customer</dt><dd>{cs.name.trim()}{cs.phone.trim() ? ` · ${cs.phone.trim()}` : ""}{cs.project ? <div className="muted">Pays towards {cs.project.project_code}: {cedi(cs.project.remaining)} owed, {cedi(Math.max(0, +cs.project.remaining - amt))} left after this</div> : null}</dd></> : null}
             <dt>Payment method</dt><dd>{pm?.name}</dd>
             <dt>Amount</dt><dd style={{ fontSize: 26, color }}>{cedi(amt)}</dd>
           </dl>
@@ -153,6 +165,7 @@ export default function RecordTxn() {
           <option value="">Choose…</option>
           {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
+        {type === "Income" ? <CustomerFields value={cs} onChange={setCs} projectMode={isProject} onPickProject={(p) => { if (p) setAmount(String(+p.remaining)); }} /> : null}
         <label htmlFor="amt">Amount (GH₵)</label>
         {fromList ? <input id="amt" className="amount" value={listTotal.toFixed(2)} readOnly aria-readonly="true" />
           : <input id="amt" className="amount" inputMode="decimal" type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" required />}
@@ -160,8 +173,7 @@ export default function RecordTxn() {
         <div className="chips">
           {methods.map((m) => <button type="button" key={m.id} className={"chip" + (m.id === methodId ? " on" : "")} onClick={() => setMethodId(m.id)}>{m.name}</button>)}
         </div>
-        {type === "Income" ? <CustomerPicker value={cust} onChange={(c) => { setCust(c); if (c) setCustomer(c.name); }} name={customer} onName={setCustomer} label="Customer (optional, for the receipt and customer records)" /> : null}
-        {type === "Income" && cust ? <CustomerBalance customer={cust} compact /> : null}
+
         <label htmlFor="desc">Description (optional)</label>
         <input id="desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} placeholder="e.g. sales for the day" />
         <ErrorBox msg={err} />

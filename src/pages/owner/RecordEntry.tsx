@@ -7,6 +7,7 @@ import { confirmed, monthLabel, monthStart, usePaidThrough, type Pay, type Salar
 import { supabase } from "../../lib/supabase";
 import { useRefData } from "../../lib/useRef";
 import type { Transaction, TxnType } from "../../lib/types";
+import { CustomerFields, emptyCust, PROJECT_CATEGORY, resolveCustomer, type CustState } from "../../lib/customerFields";
 
 export const SALARY_CATEGORY = "Salaries & Wages";
 
@@ -40,6 +41,9 @@ export default function RecordEntry() {
   const cats = useMemo(() => categories.filter((c) => c.type === type), [categories, type]);
   const cat = cats.find((c) => c.id === categoryId);
   const isSalary = type === "Expense" && cat?.name === SALARY_CATEGORY;
+  const [cs, setCs] = useState<CustState>(emptyCust());
+  const isProject = type === "Income" && cat?.name === PROJECT_CATEGORY;
+  useEffect(() => { if (!isProject && (cs.project || cs.isNew)) setCs(emptyCust()); }, [isProject]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (qs.get("employee") && !categoryId) { const c = categories.find((x) => x.name === SALARY_CATEGORY); if (c) setCategoryId(c.id); } }, [categories]);
 
   // For salary payments: show what is owed and already paid for that month.
@@ -71,14 +75,24 @@ export default function RecordEntry() {
       setBusy(false);
       if (error) return setErr(error.message.includes("record_salary_payment") ? "The salary-payment update has not been added to the database yet." : error.message);
       setDone(`Salary of ${cedi(amt)} for ${monthLabel(month)} recorded for ${emp?.name ?? "the employee"} (reference ${(data as { reference: string }).reference}). It shows as paid on Payroll and on their My Pay page, and they have been notified.`);
+    } else if (cs.project) {
+      if (amt > +cs.project.remaining + 0.005) { setBusy(false); return setErr(`${cs.project.name} only owes ${cedi(cs.project.remaining)} on ${cs.project.project_code}.`); }
+      const { data, error } = await supabase.rpc("receive_customer_payment", { p_customer: cs.project.customer_id, p_kind: "project", p_item_id: cs.project.project_id, p_amount: amt, p_payment_method_id: methodId, p_client_key: key.current, p_note: description.trim() || null });
+      setBusy(false);
+      if (error) return setErr(error.message);
+      const left = Math.max(0, +cs.project.remaining - amt);
+      setSaved(data as Transaction); setDone(`Payment of ${cedi(amt)} from ${cs.project.name} recorded against ${cs.project.project_code} (reference ${(data as Transaction).reference}). ${left > 0.004 ? `${cedi(left)} still owed.` : "Fully paid now."}`);
     } else {
-      const { data, error } = await supabase.rpc("submit_transaction", { p_client_key: key.current, p_business_id: businessId, p_type: type, p_category_id: cat.id, p_description: description.trim(), p_payment_method_id: methodId, p_amount: amt, p_device_recorded_at: new Date().toISOString() });
+      let who: { customer_id?: string; customer_name?: string } = {};
+      if (type === "Income") { try { who = await resolveCustomer(cs); } catch (x) { setBusy(false); return setErr((x as Error).message); } }
+      const { data, error } = await supabase.rpc(who.customer_id ? "submit_transaction_v2" : "submit_transaction", { p_client_key: key.current, p_business_id: businessId, p_type: type, p_category_id: cat.id, p_description: description.trim(), p_payment_method_id: methodId, p_amount: amt, p_device_recorded_at: new Date().toISOString(),
+        ...(who.customer_name ? { p_customer_name: who.customer_name } : {}), ...(who.customer_id ? { p_customer_id: who.customer_id } : {}) });
       setBusy(false);
       if (error) return setErr(error.message);
       setSaved(data as Transaction); setDone(`${type} of ${cedi(amt)} recorded (reference ${(data as Transaction).reference}).`);
     }
   }
-  function again() { key.current = newKey(); setAmount(""); setDescription(""); setEmployeeId(""); setDone(null); setSaved(null); }
+  function again() { key.current = newKey(); setAmount(""); setDescription(""); setEmployeeId(""); setDone(null); setSaved(null); setCs(emptyCust()); }
 
   const color = type === "Income" ? "var(--income)" : "var(--expense)";
   if (done) return (
@@ -104,6 +118,7 @@ export default function RecordEntry() {
           <option value="">Choose…</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
 
+        {type === "Income" ? <CustomerFields value={cs} onChange={setCs} projectMode={isProject} onPickProject={(p) => { if (p) setAmount(String(+p.remaining)); }} /> : null}
         {isSalary ? <div className="salary-box">
           <div className="row">
             <div><label htmlFor="emp">Employee paid</label>
