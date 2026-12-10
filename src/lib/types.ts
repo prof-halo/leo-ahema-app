@@ -43,7 +43,7 @@ export interface AttendanceCorrection {
   status: "pending" | "approved" | "rejected"; review_note: string | null; created_at: string;
 }
 export interface Notice { id: string; kind: string; title: string; body: string | null; link: string | null; read_at: string | null; created_at: string }
-export interface PriceItem { id: string; business_id: string; category_id: string; name: string; unit: string; price: number; active: boolean; sort_order: number }
+export interface PriceItem { id: string; business_id: string; category_id: string; name: string; unit: string; price: number; active: boolean; sort_order: number; stock_item_id?: string | null; stock_qty?: number | null; stock_items?: { name: string; unit: string } | null }
 export interface ExpenseRequest {
   id: string; employee_id: string; employee_name: string | null; business_name: string; category_name: string; description: string | null;
   payment_method_name: string; amount: number; device_recorded_at: string; flags: string[]; status: "pending" | "approved" | "rejected";
