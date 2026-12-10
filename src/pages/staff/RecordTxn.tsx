@@ -27,7 +27,7 @@ export default function RecordTxn() {
   const [customer, setCustomer] = useState("");
   useEffect(() => {
     if (type !== "Income") return;
-    supabase.from("price_items").select("*").eq("active", true).order("sort_order").order("name").then(({ data }) => setPrices((data as PriceItem[]) ?? []));
+    supabase.from("price_items").select("*, stock_items(name, unit)").eq("active", true).order("sort_order").order("name").then(({ data }) => setPrices((data as PriceItem[]) ?? []));
   }, [type]);
   // one key per form: double taps and retries can never create a second record
   const clientKey = useRef(newKey());
@@ -140,7 +140,7 @@ export default function RecordTxn() {
           <div className="card" style={{ marginTop: 10 }}>
             <h2 style={{ fontSize: 15, margin: "0 0 4px" }}>Pick from the price list</h2>
             <p className="muted" style={{ margin: 0, fontSize: 13 }}>Tap + for each item. The total is worked out for you. For anything not on the list, leave these at 0 and type the amount below.</p>
-            {bizPrices.map((p) => <div key={p.id} className="pl-item"><div className="nm"><b>{p.name}</b><div className="muted" style={{ fontSize: 13 }}>{cedi(p.price)}{p.unit !== "each" ? ` per ${p.unit}` : " each"}</div></div>
+            {bizPrices.map((p) => <div key={p.id} className="pl-item"><div className="nm"><b>{p.name}</b><div className="muted" style={{ fontSize: 13 }}>{cedi(p.price)}{p.unit !== "each" ? ` per ${p.unit}` : " each"}{p.stock_items && p.stock_qty ? ` · takes ${+p.stock_qty} ${p.stock_items.unit} off stock` : ""}</div></div>
               <div className="qty"><button type="button" aria-label={`Less ${p.name}`} onClick={() => setQ(p.id, (qty[p.id] ?? 0) - 1)}>−</button>
                 <input type="number" inputMode="decimal" min="0" step="any" value={qty[p.id] ? String(qty[p.id]) : ""} placeholder="0" onChange={(e) => setQ(p.id, +e.target.value || 0)} aria-label={`How many ${p.name}`} />
                 <button type="button" aria-label={`More ${p.name}`} onClick={() => setQ(p.id, (qty[p.id] ?? 0) + 1)}>+</button></div></div>)}

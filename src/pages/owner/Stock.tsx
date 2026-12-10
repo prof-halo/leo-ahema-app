@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ErrorBox, Modal } from "../../components";
 import { cedi, dateOnly } from "../../lib/format";
 import { monthLabel, monthStart } from "../../lib/payroll";
-import { isLow, KIND_LABEL, num, useLiveRefresh, type StockItem, type StockMove } from "../../lib/stock";
+import { isLow, KIND_LABEL, num, packText, useLiveRefresh, type StockItem, type StockMove } from "../../lib/stock";
 import { supabase } from "../../lib/supabase";
 import { useRefData } from "../../lib/useRef";
 import StockForm from "../StockForm";
@@ -50,7 +50,7 @@ export default function OwnerStock() {
         <thead><tr><th>Item</th><th>Business</th><th className="num">On hand</th><th className="num">Reorder at</th><th className="num">Cost / unit</th><th className="num">Value</th><th></th></tr></thead>
         <tbody>{items.map((i) => <tr key={i.id} style={!i.active ? { opacity: .5 } : undefined}>
           <td><b>{i.name}</b> {isLow(i) ? <span className="badge bad">Low</span> : null}{!i.active ? <span className="badge">Off</span> : null}</td><td>{i.business_name}</td>
-          <td className="num">{num(i.level)} {i.unit}</td><td className="num">{+i.reorder_level ? `${num(i.reorder_level)} ${i.unit}` : <span className="muted">not set</span>}</td>
+          <td className="num">{num(i.level)} {i.unit}{packText(i, +i.level) ? <div className="muted" style={{ fontSize: 12 }}>{packText(i, +i.level)}</div> : null}</td><td className="num">{+i.reorder_level ? `${num(i.reorder_level)} ${i.unit}` : <span className="muted">not set</span>}</td>
           <td className="num">{+i.unit_cost ? cedi(i.unit_cost) : <span className="muted">not set</span>}</td><td className="num">{cedi(Math.max(0, +i.level) * +i.unit_cost)}</td>
           <td><button className="btn small secondary" onClick={() => setEdit(i)}>Edit</button></td></tr>)}</tbody>
       </table></div>
@@ -69,11 +69,12 @@ export default function OwnerStock() {
 }
 
 function EditItem({ it, businesses, onClose, onDone }: { it: Partial<StockItem>; businesses: { id: string; name: string }[]; onClose: () => void; onDone: () => void }) {
-  const [v, setV] = useState({ business_id: it.business_id ?? "", name: it.name ?? "", unit: it.unit ?? "pcs", unit_cost: String(it.unit_cost ?? 0), reorder_level: String(it.reorder_level ?? 0), active: it.active ?? true });
+  const [v, setV] = useState({ business_id: it.business_id ?? "", name: it.name ?? "", unit: it.unit ?? "pcs", unit_cost: String(it.unit_cost ?? 0), reorder_level: String(it.reorder_level ?? 0), active: it.active ?? true, pack_unit: it.pack_unit ?? "", pack_size: it.pack_size != null ? String(it.pack_size) : "" });
   const [err, setErr] = useState<string | null>(null);
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const row = { business_id: v.business_id, name: v.name.trim(), unit: v.unit.trim() || "pcs", unit_cost: +v.unit_cost || 0, reorder_level: +v.reorder_level || 0, active: v.active };
+    const row = { business_id: v.business_id, name: v.name.trim(), unit: v.unit.trim() || "pcs", unit_cost: +v.unit_cost || 0, reorder_level: +v.reorder_level || 0, active: v.active,
+      pack_unit: v.pack_unit.trim() && +v.pack_size > 1 ? v.pack_unit.trim() : null, pack_size: v.pack_unit.trim() && +v.pack_size > 1 ? +v.pack_size : null };
     const { error } = it.id ? await supabase.from("stock_items").update(row).eq("id", it.id) : await supabase.from("stock_items").insert(row);
     if (error) setErr(error.message); else onDone();
   }
@@ -85,6 +86,9 @@ function EditItem({ it, businesses, onClose, onDone }: { it: Partial<StockItem>;
           <div><label>Unit</label><input value={v.unit} onChange={(e) => setV({ ...v, unit: e.target.value })} placeholder="bags, reams, packs…" /></div></div>
         <div className="row"><div><label>Cost per unit (GH₵)</label><input type="number" min="0" step="0.01" value={v.unit_cost} onChange={(e) => setV({ ...v, unit_cost: e.target.value })} /></div>
           <div><label>Alert me when at or below</label><input type="number" min="0" step="0.01" value={v.reorder_level} onChange={(e) => setV({ ...v, reorder_level: e.target.value })} /></div></div>
+        <div className="row"><div><label>Bought in (optional)</label><input value={v.pack_unit} onChange={(e) => setV({ ...v, pack_unit: e.target.value })} placeholder="bag, pack, box…" /></div>
+          <div><label>{v.unit || "Units"} in one {v.pack_unit || "pack"}</label><input type="number" min="0" step="any" value={v.pack_size} onChange={(e) => setV({ ...v, pack_size: e.target.value })} placeholder="e.g. 30" /></div></div>
+        <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>Count stock in the smallest unit you sell (e.g. sachets). With a pack size, stock can be received in packs and the app converts it.</p>
         <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" style={{ width: "auto" }} checked={v.active} onChange={(e) => setV({ ...v, active: e.target.checked })} /> In use</label>
         <ErrorBox msg={err} /><button className="btn block" style={{ marginTop: 10 }}>Save</button>
       </form>
