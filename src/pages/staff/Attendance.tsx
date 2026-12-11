@@ -11,7 +11,8 @@ import type { AttendanceCorrection, AttendanceSession } from "../../lib/types";
 
 const STATUS: Record<string, string> = { open: "Clocked in", closed: "Clocked out", auto_closed: "Auto clocked out", corrected: "Corrected by owner" };
 
-export default function Attendance() {
+/** Staff attendance page. The CEO uses the same page (ceo) for their own clock-in; it never affects payroll. */
+export default function Attendance({ ceo = false }: { ceo?: boolean }) {
   const { profile } = useAuth();
   const { businesses } = useRefData();
   const [open, setOpen] = useState<AttendanceSession | null>(null);
@@ -60,7 +61,7 @@ export default function Attendance() {
   async function clockIn() {
     setErr(null); setMsg(null); setBusy("Getting your location…");
     const fix = await getFix(15000);
-    if (!fix && !confirm("Your location could not be read. Clock in anyway? It will be marked 'no location' for the owner to review.")) { setBusy(null); return; }
+    if (!fix && !confirm(ceo ? "Your location could not be read. Clock in anyway? It will be marked 'no location'." : "Your location could not be read. Clock in anyway? It will be marked 'no location' for the owner to review.")) { setBusy(null); return; }
     setBusy("Clocking in…");
     const { data, error } = await supabase.rpc("clock_in", {
       p_client_key: key.current, p_business_id: null, p_device_at: new Date().toISOString(),
@@ -99,9 +100,10 @@ export default function Attendance() {
 
   return (
     <>
-      <TopBar back="/" />
+      {ceo ? null : <TopBar back="/" />}
       <div className="page">
-        <h1>Attendance</h1>
+        <h1>{ceo ? "My clock-in" : "Attendance"}</h1>
+        {ceo ? <p className="muted">Your own clock-in and clock-out, with the same automatic clock-in on the shop Wi-Fi and automatic clock-out as staff. Your salary is waived, so this never creates pay deductions, and staff are not alerted when you clock in or out.</p> : null}
         <ErrorBox msg={err} />{msg ? <div className="alert ok">{msg}</div> : null}
         {busy ? <div className="alert info">{busy}</div> : null}
         {open ? (
@@ -123,14 +125,14 @@ export default function Attendance() {
           </div>
         ) : (
           <div className="card">
-            <p style={{ marginTop: 0 }}>One clock-in covers all businesses (LeoPrints, LeoNet Wifi and Ahema Aqua). Clock in when you arrive and clock out when you leave.</p>
+            <p style={{ marginTop: 0 }}>{ceo ? "One clock-in covers all businesses (LeoPrints, LeoNet Wifi and Ahema Aqua)." : <>One clock-in covers all businesses (LeoPrints, LeoNet Wifi and Ahema Aqua). Clock in when you arrive and clock out when you leave.</>}</p>
             <p className="muted">Your phone will ask for location permission. Location is only recorded when you clock in or out. <a href="/privacy">Privacy notice</a></p>
             <button className="btn block" onClick={clockIn} disabled={!!busy}>Clock In</button>
           </div>
         )}
         <WifiCard native={native} />
         <div className="card">
-          <h2>My attendance history</h2>
+          <h2>{ceo ? "My clock-in history" : "My attendance history"}</h2>
           {history.filter((h) => h.status !== "open").length === 0 ? <p className="muted">No completed days yet.</p> : history.filter((h) => h.status !== "open").map((h) => {
             const c = corr.filter((x) => x.session_id === h.id);
             return (
@@ -143,10 +145,10 @@ export default function Attendance() {
                     {h.flags.filter((f) => f !== "auto_clock_out").map((f) => <span key={f} className="badge warn">{FLAG_LABELS[f] ?? f}</span>)}
                     {c.map((x) => <span key={x.id} className={"badge " + (x.status === "pending" ? "warn" : x.status === "approved" ? "ok" : "bad")}>Explanation {x.status}</span>)}
                   </div>
-                  {h.left_early_at ? <div className="muted">Left early at {timeOnly(h.left_early_at)}. {h.early_leave_reason ? <>Your reason: "{h.early_leave_reason}"</> : <span className="badge warn">Reason needed: reopen the app to answer</span>}</div> : null}
+                  {!ceo && h.left_early_at ? <div className="muted">Left early at {timeOnly(h.left_early_at)}. {h.early_leave_reason ? <>Your reason: "{h.early_leave_reason}"</> : <span className="badge warn">Reason needed: reopen the app to answer</span>}</div> : null}
                   {h.owner_note ? <div className="muted">Owner: {h.owner_note}</div> : null}
                 </div>
-                <div>{!c.some((x) => x.status === "pending") ? <button className="btn small secondary" onClick={() => setExplain(h)}>{h.status === "auto_closed" ? "This was wrong" : "Explain"}</button> : null}</div>
+                <div>{!ceo && !c.some((x) => x.status === "pending") ? <button className="btn small secondary" onClick={() => setExplain(h)}>{h.status === "auto_closed" ? "This was wrong" : "Explain"}</button> : null}</div>
               </div>
             );
           })}

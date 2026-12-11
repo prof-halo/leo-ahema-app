@@ -1,3 +1,4 @@
+import { useAuth } from "../../lib/auth";
 import TargetsCard from "./TargetsCard";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -109,6 +110,7 @@ function PL({ v }: { v: number }) {
 
 export default function Overview() {
   const { businesses } = useRefData();
+  const { profile } = useAuth();
   const [preset, setPreset] = useState<Preset>("month");
   const [[from, to], setRange] = useState(presetRange("month"));
   const [biz, setBiz] = useState("");
@@ -132,7 +134,7 @@ export default function Overview() {
   }, [from, to, biz]);
   useEffect(() => {
     supabase.from("transaction_corrections").select("id", { count: "exact", head: true }).eq("status", "pending").then(({ count }) => setPendingCorr(count ?? 0));
-    supabase.from("attendance_sessions").select("id", { count: "exact", head: true }).eq("status", "open").then(({ count }) => setOnDuty(count ?? 0));
+    supabase.from("attendance_sessions").select("id", { count: "exact", head: true }).eq("status", "open").neq("employee_id", profile?.id ?? "").then(({ count }) => setOnDuty(count ?? 0)); // staff only, not the CEO
   }, []);
 
   const range: Range = { from, to, businessId: biz || null, businessName: businesses.find((b) => b.id === biz)?.name ?? "All businesses" };

@@ -52,6 +52,8 @@ function AppMain() {
       <Routes>
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/owner/*" element={<MfaGate><OwnerLayout /></MfaGate>} />
+        {/* clock-in/out notices link to /attendance; for the CEO that is their own clock-in page */}
+        <Route path="/attendance" element={<Navigate to="/owner/clock-in" replace />} />
         <Route path="*" element={<Navigate to="/owner" replace />} />
       </Routes>
       </>
