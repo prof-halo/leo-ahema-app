@@ -32,6 +32,7 @@ import Lists from "./Lists";
 import AuditLog from "./AuditLog";
 import AttendanceAdmin from "./AttendanceAdmin";
 import Notifications from "../Notifications";
+import Attendance from "../staff/Attendance";
 
 const P: Record<string, string> = {
   dash: "M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z",
@@ -110,6 +111,7 @@ export default function OwnerLayout() {
           <Item to="/owner/owners" icon="users">Owners &amp; capital</Item>
           <div className="sec">Staff</div>
           <Item to="/owner/performance" icon="perf">Staff performance</Item>
+          <Item to="/owner/clock-in" icon="clock">My clock-in</Item>
           <Item to="/owner/attendance" icon="clock">Attendance</Item>
           <Item to="/owner/payroll" icon="pay">Payroll &amp; salaries</Item>
           <Item to="/owner/leave" icon="leave">Leave requests</Item>
@@ -164,6 +166,7 @@ export default function OwnerLayout() {
           <Route path="audit" element={<AuditLog />} />
           <Route path="workbook" element={<WorkbookSync />} />
           <Route path="attendance" element={<AttendanceAdmin />} />
+          <Route path="clock-in" element={<Attendance ceo />} />
           <Route path="payroll" element={<Payroll />} />
           <Route path="notifications" element={<Notifications />} />
           <Route path="*" element={<Navigate to="/owner" replace />} />
