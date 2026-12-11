@@ -31,6 +31,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     else if (!data) setError("This login has no staff profile. Ask the owner to set up your account.");
     else if (!data.active) setError("Your account has been deactivated. Please contact the owner.");
     setProfile(data && data.active ? (data as Profile) : null);
+    const nm = (data && data.active ? (data as Profile).full_name : sh?.full_name) || "";
+    if (nm) localStorage.setItem("la_last_name", nm); // for the "Welcome back" and signed-out screens
     setLoading(false);
   }
 
@@ -43,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={{ session, profile, shareholder, loading, error, refresh: async () => load((await supabase.auth.getSession()).data.session) }}>{children}</Ctx.Provider>;
 }
 export const useAuth = () => useContext(Ctx);
-export const signOut = async () => { try { const g = await import("./geofence"); await g.disableWifiClockIn(); } catch { /* ignore */ } localStorage.removeItem("la_last_activity"); return supabase.auth.signOut(); };
+export const signOut = async () => { try { const g = await import("./geofence"); await g.disableWifiClockIn(); } catch { /* ignore */ } localStorage.removeItem("la_last_activity"); sessionStorage.setItem("la_signed_out", "1"); sessionStorage.setItem("la_signed_out_at", String(Date.now())); return supabase.auth.signOut(); };
 
 /** Sign everyone out after 15 minutes without touching the app (also checked when the app is reopened).
  *  Phone features (Wi-Fi clock-in, automatic clock-out) keep working; only the screen session ends. */
@@ -63,6 +65,7 @@ export function useIdleLogout(enabled: boolean) {
       if (ended) return; ended = true;
       setWarn(false);
       sessionStorage.setItem("la_idle_out", "1");
+      sessionStorage.setItem("la_signed_out_at", String(Date.now()));
       localStorage.removeItem(IDLE_KEY);
       void supabase.auth.signOut();
     };

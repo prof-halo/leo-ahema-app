@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ErrorBox } from "../components";
 import { signOut } from "./auth";
 import { supabase } from "./supabase";
+import AuthShell from "../pages/AuthShell";
 
 /** Shows a 6-digit code screen when the account has two-step sign-in on and this session hasn't passed it yet. */
 export function MfaGate({ children }: { children: ReactNode }) {
@@ -24,16 +25,17 @@ export function MfaGate({ children }: { children: ReactNode }) {
   if (need === null) return <div className="page center muted" style={{ paddingTop: 80 }}>Loading…</div>;
   if (!need) return <>{children}</>;
   return (
-    <form className="page" onSubmit={verify} style={{ paddingTop: 60 }}>
-      <div className="card">
-        <h1 style={{ marginTop: 0 }}>Enter your code</h1>
-        <p className="muted">Open your authenticator app (for example Google Authenticator) and type the 6-digit code for Leo-Ahema Ventures.</p>
-        <input className="amount" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="123456" autoFocus required />
+    <AuthShell links={false}>
+      <form className="auth-card" onSubmit={verify}>
+        <div className="auth-out-icon done" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg></div>
+        <h1 className="auth-title">Enter your code</h1>
+        <p className="auth-sub">Two-step sign-in is on. Open your authenticator app (for example Google Authenticator) and type the 6-digit code for Leo-Ahema Ventures.</p>
+        <input className="auth-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="••••••" aria-label="6-digit code" autoFocus required />
         <ErrorBox msg={err} />
-        <button className="btn block" style={{ marginTop: 10 }} disabled={busy || code.length !== 6}>{busy ? "Checking…" : "Continue"}</button>
-        <button type="button" className="btn block secondary" onClick={() => void signOut()}>Sign out</button>
-      </div>
-    </form>
+        <button className="btn block auth-go" disabled={busy || code.length !== 6}>{busy ? "Checking…" : "Continue"}</button>
+        <button type="button" className="auth-switch" onClick={() => void signOut()}>Sign out</button>
+      </form>
+    </AuthShell>
   );
 }
 
