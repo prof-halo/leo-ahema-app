@@ -27,6 +27,8 @@ export default function Debts() {
   useEffect(() => { void loadOthers(); }, []);
   const load = () => supabase.from("debts").select("*").order("due_date", { nullsFirst: false }).then(({ data, error }) => (error ? setErr(error.message) : setRows(data as Debt[])));
   useEffect(() => { void load(); }, []);
+  const [by, setBy] = useState<Record<string, string>>({});
+  useEffect(() => { void supabase.rpc("debt_recorders").then(({ data }) => setBy(Object.fromEntries(((data as { debt_id: string; recorded_by: string | null }[]) ?? []).filter((x) => x.recorded_by).map((x) => [x.debt_id, x.recorded_by as string])))); }, [rows.length]);
   const open = (d: Debt["direction"]) => rows.filter((r) => r.direction === d && r.status === "open");
   const left = (r: Debt) => +r.amount - +r.paid;
   const othersTotal = others.reduce((a, o) => a + +o.outstanding, 0);
@@ -50,7 +52,7 @@ export default function Debts() {
       <div className="table-wrap"><table className="data">
         <thead><tr><th>{dir === "owed_to_us" ? "Who owes us" : "Who we owe"}</th><th>For</th><th>Business</th><th className="num">Amount</th><th className="num">Outstanding</th><th>Due</th><th></th></tr></thead>
         <tbody>{shown.map((r) => { const late = r.status === "open" && r.due_date && r.due_date < today(); return <tr key={r.id} style={r.status !== "open" ? { opacity: .55 } : undefined}>
-          <td><b>{r.party}</b>{r.phone ? <div className="muted"><a href={`tel:${r.phone}`}>{r.phone}</a></div> : null}</td><td>{r.description}</td><td>{bizName(r.business_id)}</td>
+          <td><b>{r.party}</b>{r.phone ? <div className="muted"><a href={`tel:${r.phone}`}>{r.phone}</a></div> : null}{by[r.id] ? <div className="muted" style={{ fontSize: 12 }}>Recorded by: {by[r.id]}</div> : null}</td><td>{r.description}</td><td>{bizName(r.business_id)}</td>
           <td className="num">{cedi(r.amount)}</td><td className="num"><b>{cedi(left(r))}</b></td>
           <td>{r.status === "settled" ? <span className="badge ok">Settled</span> : r.status === "written_off" ? <span className="badge">Written off</span> : r.due_date ? <span className={"badge " + (late ? "bad" : "")}>{late ? "Overdue " : ""}{dateOnly(r.due_date)}</span> : <span className="muted">no date</span>}</td>
           <td style={{ whiteSpace: "nowrap" }}>{r.status === "open" ? <button className="btn small" onClick={() => setPay(r)}>Record payment</button> : null} <button className="btn small secondary" onClick={() => setEdit(r)}>Edit</button></td></tr>; })}
@@ -62,14 +64,14 @@ export default function Debts() {
         <div className="table-wrap"><table className="data">
           <thead><tr><th>Who owes us</th><th>For</th><th>Business</th><th className="num">Amount</th><th className="num">Paid</th><th className="num">Outstanding</th><th></th></tr></thead>
           <tbody>{others.map((o) => <tr key={o.source + o.item_id}>
-            <td><b>{o.party}</b> <span className={"badge " + SOURCE[o.source][0]}>{SOURCE[o.source][1]}</span>{o.phone ? <div className="muted"><a href={`tel:${o.phone}`}>{o.phone}</a></div> : null}{o.employee_name ? <div className="muted" style={{ fontSize: 12 }}>Responsible: {o.employee_name}</div> : null}</td>
+            <td><b>{o.party}</b> <span className={"badge " + SOURCE[o.source][0]}>{SOURCE[o.source][1]}</span>{o.phone ? <div className="muted"><a href={`tel:${o.phone}`}>{o.phone}</a></div> : null}{o.employee_name ? <div className="muted" style={{ fontSize: 12 }}>Recorded by: {o.employee_name}</div> : null}</td>
             <td>{o.description}{o.since ? <div className="muted" style={{ fontSize: 12 }}>since {dateOnly(o.since)}</div> : null}</td><td>{o.business_name}</td>
             <td className="num">{cedi(o.amount)}</td><td className="num">{cedi(o.paid)}</td><td className="num"><b>{cedi(o.outstanding)}</b></td>
             <td style={{ whiteSpace: "nowrap" }}>{o.customer_id && o.source !== "owner_loan" ? <button className="btn small" onClick={() => setPayFor(o)}>Record payment</button> : null} <Link className="btn small secondary" to={SOURCE[o.source][2]}>Open</Link></td></tr>)}
             {!others.length ? <tr><td colSpan={7} className="muted">Nothing owed from project work, deliveries or shareholder loans.</td></tr> : null}</tbody>
         </table></div>
       </> : null}
-      <p className="muted" style={{ fontSize: 13 }}>Each morning you get one reminder of debts that are overdue or due within 2 days.</p>
+      <p className="muted" style={{ fontSize: 13 }}>Staff see the "Owed to us" list (who owes, how much is left, who recorded it) on their Debtors page. They don't see what we owe, shareholder loans or your notes. Each morning you get one reminder of debts that are overdue or due within 2 days.</p>
       {edit ? <EditDebt d={edit} businesses={businesses} onClose={() => setEdit(null)} onDone={() => { setEdit(null); void load(); }} /> : null}
       {payFor && payFor.customer_id ? <Modal title={`Payment from ${payFor.party}`} onClose={() => setPayFor(null)}>
         <CustomerBalance customer={{ id: payFor.customer_id, name: payFor.party }} onPaid={(m) => { setMsg(m); void loadOthers(); }} />
