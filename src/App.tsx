@@ -3,6 +3,7 @@ import MyProjects from "./pages/staff/MyProjects";
 import MyProfile from "./pages/MyProfile";
 import AppDownload from "./pages/AppDownload";
 import StaffWifi from "./pages/staff/Wifi";
+import StaffDebtors from "./pages/staff/Debtors";
 import StaffStock from "./pages/staff/Stock";
 import CashUpPage from "./pages/staff/CashUp";
 import Deliveries from "./pages/Deliveries";
@@ -74,6 +75,7 @@ function AppMain() {
       <Route path="/stock" element={<StaffStock />} />
       <Route path="/deliveries" element={<Deliveries />} />
       <Route path="/wifi" element={<StaffWifi />} />
+      <Route path="/debtors" element={<StaffDebtors />} />
       <Route path="/leave" element={<StaffLeave />} />
       <Route path="/projects" element={<MyProjects />} />
       <Route path="/app" element={<AppDownload />} />

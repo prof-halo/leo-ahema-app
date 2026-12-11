@@ -45,6 +45,7 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
             <div className="sec">Shop</div>
             <Item to="/cash-up" icon="cash">Cash-up</Item>
             <Item to="/deliveries" icon="truck">Delivery orders</Item>
+            <Item to="/debtors" icon="debt">Debtors</Item>
             <Item to="/stock" icon="box">Stock</Item>
             <Item to="/wifi" icon="wifi">Wifi customers</Item>
             <div className="sec">Me</div>
