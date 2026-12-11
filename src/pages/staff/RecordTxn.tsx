@@ -9,7 +9,7 @@ import type { PriceItem, Transaction, TxnType } from "../../lib/types";
 import { ReceiptActions, receiptFromTxn } from "../../lib/receipt";
 import { supabase } from "../../lib/supabase";
 import { BalanceMatch, checkAgainst, payAgainst, type OpenItem } from "../../lib/balanceMatch";
-import { CustomerFields, emptyCust, PROJECT_CATEGORY, resolveCustomer, type CustState } from "../../lib/customerFields";
+import { AmountDue, checkDue, CustomerFields, emptyCust, PROJECT_CATEGORY, resolveCustomer, type CustState } from "../../lib/customerFields";
 
 export default function RecordTxn() {
   const { type: t } = useParams();
@@ -26,7 +26,7 @@ export default function RecordTxn() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ref?: string; queued?: boolean; txn?: Transaction } | null>(null);
   const [prices, setPrices] = useState<PriceItem[]>([]); const [qty, setQty] = useState<Record<string, number>>({});
-  const [cs, setCs] = useState<CustState>(emptyCust()); const [match, setMatch] = useState<OpenItem | null>(null);
+  const [cs, setCs] = useState<CustState>(emptyCust()); const [match, setMatch] = useState<OpenItem | null>(null); const [due, setDue] = useState("");
   useEffect(() => {
     if (type !== "Income") return;
     supabase.from("price_items").select("*, stock_items(name, unit)").eq("active", true).order("sort_order").order("name").then(({ data }) => setPrices((data as PriceItem[]) ?? []));
@@ -49,6 +49,9 @@ export default function RecordTxn() {
   const isProject = type === "Income" && !fromList && cat?.name === PROJECT_CATEGORY;
   useEffect(() => { if (!isProject && (cs.project || cs.isNew)) setCs(emptyCust()); }, [isProject]); // eslint-disable-line react-hooks/exhaustive-deps
   const useMatch = type === "Income" && !fromList && !isProject;
+  const showDue = useMatch && !match;
+  const dueAmt = showDue && Number(due) > 0 ? Math.round(Number(due) * 100) / 100 : 0;
+  const owesAfter = dueAmt > 0 ? Math.max(0, Math.round((dueAmt - amt) * 100) / 100) : 0;
   const autoDesc = lines.map((l) => `${l.q} x ${l.p.name}`).join(", ");
 
   function review(e: React.FormEvent) {
@@ -60,6 +63,7 @@ export default function RecordTxn() {
     if (cs.project && amt > +cs.project.remaining + 0.005) return setErr(`${cs.project.name} only owes ${cedi(cs.project.remaining)} on ${cs.project.project_code}.`);
     if (useMatch && match) { const bad = checkAgainst(match, amt); if (bad) return setErr(bad); }
     if (cs.phone.trim() && !cs.name.trim()) return setErr("Add the customer's name as well as the phone number, or clear the phone number.");
+    if (showDue) { const bad = checkDue(due, amt, cs); if (bad) return setErr(bad); }
     setStep("confirm");
   }
 
@@ -90,6 +94,7 @@ export default function RecordTxn() {
       device_recorded_at: new Date().toISOString(),
       latitude: fix?.latitude ?? null, longitude: fix?.longitude ?? null, gps_accuracy_m: fix?.accuracy ?? null,
       ...(fromList ? { items: lines.map((l) => ({ id: l.p.id, qty: l.q })) } : {}), ...(who.customer_name ? { customer_name: who.customer_name } : {}), ...(who.customer_id ? { customer_id: who.customer_id } : {}),
+      ...(owesAfter > 0 ? { amount_due: dueAmt, customer_phone: cs.phone.trim() || undefined } : {}),
     };
     try {
       const saved: Transaction = await send(item);
@@ -102,7 +107,7 @@ export default function RecordTxn() {
 
   function another() {
     clientKey.current = newKey();
-    setCategoryId(""); setDescription(""); setAmount(""); setResult(null); setQty({}); setCs(emptyCust()); setMatch(null); setStep("form");
+    setCategoryId(""); setDescription(""); setAmount(""); setResult(null); setQty({}); setCs(emptyCust()); setMatch(null); setDue(""); setStep("form");
   }
 
   const color = type === "Income" ? "var(--income)" : "var(--expense)";
@@ -116,7 +121,7 @@ export default function RecordTxn() {
           ? <div className="alert warn">No internet. Saved on this phone and will send automatically when you are back online. You can send the receipt from My Transactions once it has gone.</div>
           : result?.txn?.status === "pending_approval"
             ? <div className="alert warn">This expense of {cedi(amt)} is above the limit, so it has been sent to the CEO for approval. It counts once approved. You'll get a notice either way.</div>
-            : <div className="alert ok">{type} of {cedi(amt)} recorded for {biz?.name}.</div>}
+            : <div className="alert ok">{type} of {cedi(amt)} recorded for {biz?.name}.{owesAfter > 0 ? ` ${cs.name.trim()} still owes ${cedi(owesAfter)}; it is saved under Debts and on their customer record.` : ""}</div>}
         {result?.ref ? <p>Reference <b>{result.ref}</b></p> : null}
         {result?.txn && type === "Income" && result.txn.status !== "pending_approval" ? <div className="card" style={{ textAlign: "left" }}><h2 style={{ fontSize: 16, margin: 0 }}>Customer receipt</h2><ReceiptActions receipt={receiptFromTxn(result.txn)} /></div> : null}
         <button className="btn block" onClick={another}>Record another {type.toLowerCase()}</button>
@@ -138,7 +143,8 @@ export default function RecordTxn() {
             {description.trim() || autoDesc ? <><dt>Description</dt><dd>{description.trim() || autoDesc}</dd></> : null}
             {cs.name.trim() ? <><dt>Customer</dt><dd>{cs.name.trim()}{cs.phone.trim() ? ` · ${cs.phone.trim()}` : ""}{useMatch && match ? <div className="muted">Pays towards {match.label}: {cedi(match.remaining)} owed, {cedi(Math.max(0, +match.remaining - amt))} left after this</div> : null}{cs.project ? <div className="muted">Pays towards {cs.project.project_code}: {cedi(cs.project.remaining)} owed, {cedi(Math.max(0, +cs.project.remaining - amt))} left after this</div> : null}</dd></> : null}
             <dt>Payment method</dt><dd>{pm?.name}</dd>
-            <dt>Amount</dt><dd style={{ fontSize: 26, color }}>{cedi(amt)}</dd>
+            {owesAfter > 0 ? <><dt>Amount due</dt><dd>{cedi(dueAmt)} <span className="muted">· {cedi(owesAfter)} still owed after this</span></dd></> : null}
+            <dt>{owesAfter > 0 ? "Amount paid now" : "Amount"}</dt><dd style={{ fontSize: 26, color }}>{cedi(amt)}</dd>
           </dl>
         </div>
         <p className="muted">After you submit, this record cannot be changed or deleted. If it is wrong, request a correction from My Transactions.</p>
@@ -176,7 +182,8 @@ export default function RecordTxn() {
         </select>
         {type === "Income" ? <CustomerFields value={cs} onChange={setCs} projectMode={isProject} onPickProject={(p) => { if (p) setAmount(String(+p.remaining)); }} /> : null}
         {useMatch ? <BalanceMatch direction="owed_to_us" name={cs.name} phone={cs.phone} value={match} onChange={(i) => { setMatch(i); if (i) setAmount(String(+i.remaining)); }} /> : null}
-        <label htmlFor="amt">Amount (GH₵)</label>
+        {showDue ? <AmountDue value={due} onChange={setDue} paid={Number(amount) || 0} /> : null}
+        <label htmlFor="amt">{showDue && due.trim() ? "Amount paid now (GH₵)" : "Amount (GH₵)"}</label>
         {fromList ? <input id="amt" className="amount" value={listTotal.toFixed(2)} readOnly aria-readonly="true" />
           : <input id="amt" className="amount" inputMode="decimal" type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" required />}
         <label>Payment method</label>
