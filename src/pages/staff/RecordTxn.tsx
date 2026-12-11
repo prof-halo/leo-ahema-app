@@ -8,6 +8,7 @@ import { useRefData } from "../../lib/useRef";
 import type { PriceItem, Transaction, TxnType } from "../../lib/types";
 import { ReceiptActions, receiptFromTxn } from "../../lib/receipt";
 import { supabase } from "../../lib/supabase";
+import { BalanceMatch, checkAgainst, payAgainst, type OpenItem } from "../../lib/balanceMatch";
 import { CustomerFields, emptyCust, PROJECT_CATEGORY, resolveCustomer, type CustState } from "../../lib/customerFields";
 
 export default function RecordTxn() {
@@ -25,7 +26,7 @@ export default function RecordTxn() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ref?: string; queued?: boolean; txn?: Transaction } | null>(null);
   const [prices, setPrices] = useState<PriceItem[]>([]); const [qty, setQty] = useState<Record<string, number>>({});
-  const [cs, setCs] = useState<CustState>(emptyCust());
+  const [cs, setCs] = useState<CustState>(emptyCust()); const [match, setMatch] = useState<OpenItem | null>(null);
   useEffect(() => {
     if (type !== "Income") return;
     supabase.from("price_items").select("*, stock_items(name, unit)").eq("active", true).order("sort_order").order("name").then(({ data }) => setPrices((data as PriceItem[]) ?? []));
@@ -47,6 +48,7 @@ export default function RecordTxn() {
   useEffect(() => { if (fromList) { const top = [...lines].sort((a, b) => b.total - a.total)[0]; if (top.p.category_id !== categoryId) setCategoryId(top.p.category_id); } }, [fromList, listTotal]); // eslint-disable-line react-hooks/exhaustive-deps
   const isProject = type === "Income" && !fromList && cat?.name === PROJECT_CATEGORY;
   useEffect(() => { if (!isProject && (cs.project || cs.isNew)) setCs(emptyCust()); }, [isProject]); // eslint-disable-line react-hooks/exhaustive-deps
+  const useMatch = type === "Income" && !fromList && !isProject;
   const autoDesc = lines.map((l) => `${l.q} x ${l.p.name}`).join(", ");
 
   function review(e: React.FormEvent) {
@@ -56,6 +58,7 @@ export default function RecordTxn() {
     if (!pm) return setErr("Choose how the money was paid.");
     if (!(amt > 0)) return setErr("Enter an amount greater than zero.");
     if (cs.project && amt > +cs.project.remaining + 0.005) return setErr(`${cs.project.name} only owes ${cedi(cs.project.remaining)} on ${cs.project.project_code}.`);
+    if (useMatch && match) { const bad = checkAgainst(match, amt); if (bad) return setErr(bad); }
     if (cs.phone.trim() && !cs.name.trim()) return setErr("Add the customer's name as well as the phone number, or clear the phone number.");
     setStep("confirm");
   }
@@ -70,6 +73,12 @@ export default function RecordTxn() {
       setBusy(false);
       if (error) { setErr(error.message); setStep("form"); return; }
       setResult({ ref: (data as Transaction).reference, txn: data as Transaction }); setStep("done"); return;
+    }
+    if (useMatch && match) {
+      try { const r = await payAgainst(match, { amount: amt, methodId: pm.id, key: clientKey.current, note: description.trim(), direction: "owed_to_us" }); setResult({ ref: r.txn?.reference, txn: r.txn ?? undefined }); setStep("done"); }
+      catch (e) { setErr((e as Error).message); setStep("form"); }
+      finally { setBusy(false); }
+      return;
     }
     let who: { customer_id?: string; customer_name?: string } = {};
     try { who = await resolveCustomer(cs); } catch (e) { setBusy(false); setErr((e as Error).message); setStep("form"); return; }
@@ -93,7 +102,7 @@ export default function RecordTxn() {
 
   function another() {
     clientKey.current = newKey();
-    setCategoryId(""); setDescription(""); setAmount(""); setResult(null); setQty({}); setCs(emptyCust()); setStep("form");
+    setCategoryId(""); setDescription(""); setAmount(""); setResult(null); setQty({}); setCs(emptyCust()); setMatch(null); setStep("form");
   }
 
   const color = type === "Income" ? "var(--income)" : "var(--expense)";
@@ -127,7 +136,7 @@ export default function RecordTxn() {
             <dt>Category</dt><dd>{cat?.name}</dd>
             {fromList ? <><dt>Items</dt><dd>{lines.map((l) => <div key={l.p.id}>{l.q} × {l.p.name} = {cedi(l.total)}</div>)}</dd></> : null}
             {description.trim() || autoDesc ? <><dt>Description</dt><dd>{description.trim() || autoDesc}</dd></> : null}
-            {cs.name.trim() ? <><dt>Customer</dt><dd>{cs.name.trim()}{cs.phone.trim() ? ` · ${cs.phone.trim()}` : ""}{cs.project ? <div className="muted">Pays towards {cs.project.project_code}: {cedi(cs.project.remaining)} owed, {cedi(Math.max(0, +cs.project.remaining - amt))} left after this</div> : null}</dd></> : null}
+            {cs.name.trim() ? <><dt>Customer</dt><dd>{cs.name.trim()}{cs.phone.trim() ? ` · ${cs.phone.trim()}` : ""}{useMatch && match ? <div className="muted">Pays towards {match.label}: {cedi(match.remaining)} owed, {cedi(Math.max(0, +match.remaining - amt))} left after this</div> : null}{cs.project ? <div className="muted">Pays towards {cs.project.project_code}: {cedi(cs.project.remaining)} owed, {cedi(Math.max(0, +cs.project.remaining - amt))} left after this</div> : null}</dd></> : null}
             <dt>Payment method</dt><dd>{pm?.name}</dd>
             <dt>Amount</dt><dd style={{ fontSize: 26, color }}>{cedi(amt)}</dd>
           </dl>
@@ -166,6 +175,7 @@ export default function RecordTxn() {
           {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
         {type === "Income" ? <CustomerFields value={cs} onChange={setCs} projectMode={isProject} onPickProject={(p) => { if (p) setAmount(String(+p.remaining)); }} /> : null}
+        {useMatch ? <BalanceMatch direction="owed_to_us" name={cs.name} phone={cs.phone} value={match} onChange={(i) => { setMatch(i); if (i) setAmount(String(+i.remaining)); }} /> : null}
         <label htmlFor="amt">Amount (GH₵)</label>
         {fromList ? <input id="amt" className="amount" value={listTotal.toFixed(2)} readOnly aria-readonly="true" />
           : <input id="amt" className="amount" inputMode="decimal" type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" required />}

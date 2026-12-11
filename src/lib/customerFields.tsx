@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { cedi } from "./format";
 import { supabase } from "./supabase";
 import { phoneKey, saveCustomer, useCustomers, type Customer } from "./customers";
-import { CustomerBalance } from "./customerPay";
 
 export const PROJECT_CATEGORY = "Project Writing";
 export interface ProjectDebtor { customer_id: string; name: string; phone: string | null; project_id: string; project_code: string; topic: string | null; amount_charged: number; paid: number; remaining: number; employee_name: string | null }
@@ -50,7 +49,6 @@ export function CustomerFields({ value, onChange, projectMode, onPickProject }: 
   if (!projectMode) return (
     <div className="cust-fields">
       {nameAndPhone}
-      {value.customer ? <CustomerBalance customer={value.customer} compact /> : null}
     </div>
   );
 
