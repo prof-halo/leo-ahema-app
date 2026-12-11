@@ -2,7 +2,8 @@ import PasswordInput from "../lib/PasswordInput";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { adminCall, supabase } from "../lib/supabase";
-import { ErrorBox, CreatedBy } from "../components";
+import { ErrorBox } from "../components";
+import AuthShell from "./AuthShell";
 
 export default function OwnerSetup() {
   const [status, setStatus] = useState<{ needsOwner: boolean; ownerEmailConfigured: boolean } | null>(null);
@@ -25,19 +26,20 @@ export default function OwnerSetup() {
   if (!status) return <div className="page muted">Checking…<ErrorBox msg={err} /></div>;
   if (!status.needsOwner) return <div className="page"><div className="alert info">The owner account already exists. <Link to="/">Sign in</Link>.</div></div>;
   return (
-    <div className="page" style={{ paddingTop: 30 }}>
-      <h1>Create the owner account</h1>
-      <p className="muted">This page works once. Use the owner email that was registered during setup.</p>
+    <AuthShell links={false}>
+      <div className="auth-card">
+      <h1 className="auth-title">Create the owner account</h1>
+      <p className="auth-sub">This page works once. Use the owner email that was registered during setup.</p>
       {!status.ownerEmailConfigured ? <div className="alert warn">No owner email has been registered yet, so setup cannot continue.</div> : null}
-      <form className="card" onSubmit={submit}>
+      <form onSubmit={submit}>
         <label>Your name</label><input value={name} onChange={(e) => setName(e.target.value)} required />
         <label>Owner email</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" />
         <label>Password (10+ characters)</label><PasswordInput value={pw} onChange={(e) => setPw(e.target.value)} required autoComplete="new-password" />
         <label>Repeat password</label><PasswordInput value={pw2} onChange={(e) => setPw2(e.target.value)} required autoComplete="new-password" />
         <ErrorBox msg={err} />
-        <button className="btn block" disabled={busy || !status.ownerEmailConfigured}>{busy ? "Creating…" : "Create owner account"}</button>
+        <button className="btn block auth-go" disabled={busy || !status.ownerEmailConfigured}>{busy ? "Creating…" : "Create owner account"}</button>
       </form>
-      <CreatedBy />
-    </div>
+      </div>
+    </AuthShell>
   );
 }
