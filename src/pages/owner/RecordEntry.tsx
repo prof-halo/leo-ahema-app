@@ -8,7 +8,7 @@ import { supabase } from "../../lib/supabase";
 import { useRefData } from "../../lib/useRef";
 import type { Transaction, TxnType } from "../../lib/types";
 import { BalanceMatch, checkAgainst, payAgainst, type OpenItem } from "../../lib/balanceMatch";
-import { CustomerFields, emptyCust, PROJECT_CATEGORY, resolveCustomer, type CustState } from "../../lib/customerFields";
+import { AmountDue, checkDue, CustomerFields, emptyCust, PROJECT_CATEGORY, resolveCustomer, type CustState } from "../../lib/customerFields";
 
 export const SALARY_CATEGORY = "Salaries & Wages";
 
@@ -46,6 +46,8 @@ export default function RecordEntry() {
   const [payee, setPayee] = useState(""); const [match, setMatch] = useState<OpenItem | null>(null);
   useEffect(() => { setMatch(null); }, [type]);
   const isProject = type === "Income" && cat?.name === PROJECT_CATEGORY;
+  const [due, setDue] = useState("");
+  const showDue = type === "Income" && !isProject && !match;
   useEffect(() => { if (!isProject && (cs.project || cs.isNew)) setCs(emptyCust()); }, [isProject]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (qs.get("employee") && !categoryId) { const c = categories.find((x) => x.name === SALARY_CATEGORY); if (c) setCategoryId(c.id); } }, [categories]);
 
@@ -71,6 +73,9 @@ export default function RecordEntry() {
     if (!methodId) return setErr("Choose how the money was paid.");
     if (!(amt > 0)) return setErr("Enter an amount greater than zero.");
     if (isSalary && !employeeId) return setErr("Choose the employee who was paid.");
+    if (showDue) { const bad = checkDue(due, amt, cs); if (bad) return setErr(bad); }
+    const dueAmt = showDue && Number(due) > 0 ? Math.round(Number(due) * 100) / 100 : 0;
+    const owesAfter = dueAmt > 0 ? Math.max(0, Math.round((dueAmt - amt) * 100) / 100) : 0;
     setBusy(true);
     localStorage.setItem("la_last_biz", businessId); localStorage.setItem("la_last_pm", methodId);
     if (isSalary) {
@@ -94,14 +99,15 @@ export default function RecordEntry() {
     } else {
       let who: { customer_id?: string; customer_name?: string } = {};
       if (type === "Income") { try { who = await resolveCustomer(cs); } catch (x) { setBusy(false); return setErr((x as Error).message); } }
-      const { data, error } = await supabase.rpc(who.customer_id ? "submit_transaction_v2" : "submit_transaction", { p_client_key: key.current, p_business_id: businessId, p_type: type, p_category_id: cat.id, p_description: (type === "Expense" && payee.trim() ? `Paid to ${payee.trim()}${description.trim() ? " - " + description.trim() : ""}` : description.trim()).slice(0, 200), p_payment_method_id: methodId, p_amount: amt, p_device_recorded_at: new Date().toISOString(),
-        ...(who.customer_name ? { p_customer_name: who.customer_name } : {}), ...(who.customer_id ? { p_customer_id: who.customer_id } : {}) });
+      const { data, error } = await supabase.rpc(owesAfter > 0 ? "submit_transaction_v3" : who.customer_id ? "submit_transaction_v2" : "submit_transaction", { p_client_key: key.current, p_business_id: businessId, p_type: type, p_category_id: cat.id, p_description: (type === "Expense" && payee.trim() ? `Paid to ${payee.trim()}${description.trim() ? " - " + description.trim() : ""}` : description.trim()).slice(0, 200), p_payment_method_id: methodId, p_amount: amt, p_device_recorded_at: new Date().toISOString(),
+        ...(who.customer_name ? { p_customer_name: who.customer_name } : {}), ...(who.customer_id ? { p_customer_id: who.customer_id } : {}),
+        ...(owesAfter > 0 ? { p_amount_due: dueAmt, p_customer_phone: cs.phone.trim() || null } : {}) });
       setBusy(false);
       if (error) return setErr(error.message);
-      setSaved(data as Transaction); setDone(`${type} of ${cedi(amt)} recorded (reference ${(data as Transaction).reference}).`);
+      setSaved(data as Transaction); setDone(`${type} of ${cedi(amt)} recorded (reference ${(data as Transaction).reference}).${owesAfter > 0 ? ` ${who.customer_name ?? cs.name.trim()} still owes ${cedi(owesAfter)}; it is on Debts "Owed to us" and their customer record.` : ""}`);
     }
   }
-  function again() { key.current = newKey(); setAmount(""); setDescription(""); setEmployeeId(""); setDone(null); setSaved(null); setCs(emptyCust()); setPayee(""); setMatch(null); }
+  function again() { key.current = newKey(); setAmount(""); setDescription(""); setEmployeeId(""); setDone(null); setSaved(null); setCs(emptyCust()); setPayee(""); setMatch(null); setDue(""); }
 
   const color = type === "Income" ? "var(--income)" : "var(--expense)";
   if (done) return (
@@ -148,7 +154,8 @@ export default function RecordEntry() {
           </div> : null}
         </div> : null}
 
-        <label htmlFor="amt">Amount (GH₵)</label>
+        {showDue ? <AmountDue value={due} onChange={setDue} paid={Number(amount) || 0} /> : null}
+        <label htmlFor="amt">{showDue && due.trim() ? "Amount paid now (GH₵)" : "Amount (GH₵)"}</label>
         <input id="amt" className="amount" inputMode="decimal" type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" style={{ color }} />
         <label>Payment method</label>
         <div className="chips">{methods.map((m) => <button type="button" key={m.id} className={"chip" + (m.id === methodId ? " on" : "")} onClick={() => setMethodId(m.id)}>{m.name}</button>)}</div>

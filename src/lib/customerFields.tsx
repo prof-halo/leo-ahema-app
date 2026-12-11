@@ -90,3 +90,25 @@ export async function resolveCustomer(v: CustState): Promise<{ customer_id?: str
     throw e;
   }
 }
+
+/** Optional full price on Record income. When the customer pays less, the rest is saved as what they owe. */
+export function AmountDue({ value, onChange, paid }: { value: string; onChange: (v: string) => void; paid: number }) {
+  const due = Number(value); const left = due > 0 && paid > 0 ? Math.round((due - paid) * 100) / 100 : 0;
+  return (
+    <>
+      <label htmlFor="due">Amount due, full price (optional)</label>
+      <input id="due" inputMode="decimal" type="number" step="0.01" min="0" value={value} onChange={(e) => onChange(e.target.value)} placeholder="Leave empty if paid in full" />
+      {left > 0.004 ? <p className="muted" style={{ fontSize: 13, margin: "4px 0 0" }}>Part-payment: <b>{cedi(left)}</b> will be recorded as still owed by this customer (Debts and Customers).</p> : null}
+    </>
+  );
+}
+
+/** Checks a part-payment. Returns an error message or null. */
+export function checkDue(dueText: string, paid: number, cs: CustState) {
+  if (!dueText.trim()) return null;
+  const due = Number(dueText);
+  if (!(due > 0)) return "Enter the amount due, or leave it empty.";
+  if (paid > due + 0.005) return `The amount paid (${cedi(paid)}) is more than the amount due (${cedi(due)}).`;
+  if (due - paid > 0.004 && !cs.name.trim() && !cs.customer) return `Add the customer's name (and phone if you have it) so the ${cedi(due - paid)} they still owe is recorded against them.`;
+  return null;
+}
