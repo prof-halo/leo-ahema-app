@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ErrorBox, Modal } from "../../components";
 import { cedi } from "../../lib/format";
 import { ADJ_LABEL, ATT, UnpaidSalaryReminder, allowancesOf, confirmed, grossOf, monthLabel, monthStart, PAY_RULES, PaidList, PaySlip, paidStatus, usePaidThrough, type Pay, type PayAdj, type SalaryPayment } from "../../lib/payroll";
-import { ApprovalBadge, ApprovalBox, AuditTrail, PaymentsBox, PayrollFilters, PayrollHistory, PayrollKpis, PayStatusBadge, RecordPayment, applyFilter, emptyFilter, exportPayrollExcel, exportPayrollPdf } from "../../lib/payrollExtras";
+import { ApprovalBadge, ApprovalBox, MonthlySalaryBill, AuditTrail, PaymentsBox, PayrollFilters, PayrollHistory, PayrollKpis, PayStatusBadge, RecordPayment, applyFilter, emptyFilter, exportPayrollExcel, exportPayrollPdf } from "../../lib/payrollExtras";
 import { supabase } from "../../lib/supabase";
 import { saveSalary } from "./StaffPay";
 import { downloadAllPayslips, downloadPayslip } from "../../lib/payslipPdf";
@@ -70,6 +70,7 @@ export default function Payroll() {
       </div>
       {month === monthStart() ? <UnpaidSalaryReminder /> : null}
       <ErrorBox msg={err} />
+      <MonthlySalaryBill refresh={rows} />
       {note ? <div className="alert ok">{note}</div> : null}
       {rows ? <>
         <PayrollKpis rows={shown!} month={month} />

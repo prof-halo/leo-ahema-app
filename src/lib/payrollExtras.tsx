@@ -10,6 +10,49 @@ import { BLACK, GOLD, pdfFooters, pdfLetterhead, pdfSignatures, sheetWatermark, 
 const statusOf = (p: Pay) => p.payment_status ?? (+p.net_pay > 0 ? "pending" : "none");
 const approved = (p: Pay) => p.run?.status === "approved";
 
+/** Headline: the base salary bill the owner pays every month (active employees' full monthly salaries). */
+export function MonthlySalaryBill({ refresh }: { refresh?: unknown }) {
+  type Row = { full_name: string; employee_code: string; monthly_salary: number | string | null; transport_allowance?: number | null; communication_allowance?: number | null; other_allowance?: number | null };
+  const [list, setList] = useState<Row[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void supabase.from("profiles").select("*").eq("active", true).neq("role", "owner").order("employee_code").then(({ data, error }) => {
+      if (!live) return;
+      if (error) setErr(error.message); else { setErr(null); setList(data as Row[]); }
+    });
+    return () => { live = false; };
+  }, [refresh]);
+  if (err) return <ErrorBox msg={"Could not load the monthly salary total: " + err} />;
+  if (!list) return null;
+  const paid = list.filter((p) => +(p.monthly_salary ?? 0) > 0);
+  const total = paid.reduce((a, p) => a + +(p.monthly_salary ?? 0), 0);
+  const allow = (p: Row) => +(p.transport_allowance ?? 0) + +(p.communication_allowance ?? 0) + +(p.other_allowance ?? 0);
+  const allowTotal = list.reduce((a, p) => a + allow(p), 0);
+  const amounts = [...new Set(paid.map((p) => +(p.monthly_salary ?? 0)))];
+  const how = paid.length === 0 ? "No salaries set yet." : amounts.length === 1 ? `${paid.length} × ${cedi(amounts[0])}` : paid.map((p) => cedi(+(p.monthly_salary ?? 0))).join(" + ");
+  const noSalary = list.length - paid.length;
+  return (
+    <div className="card salary-bill">
+      <div>
+        <small>Total salaries to pay every month</small>
+        <b>{cedi(total)}</b>
+        <em>{paid.length} employee{paid.length === 1 ? "" : "s"} on salary · {how}</em>
+      </div>
+      {allowTotal ? <div><small>Monthly allowances</small><b className="sb-sub">{cedi(allowTotal)}</b><em>Salaries + allowances: {cedi(total + allowTotal)}</em></div> : null}
+      <details>
+        <summary className="muted">See each salary</summary>
+        <table className="sb-list"><tbody>
+          {paid.map((p) => <tr key={p.employee_code}><td>{p.full_name} <span className="muted">({p.employee_code})</span></td><td style={{ textAlign: "right" }}>{cedi(+(p.monthly_salary ?? 0))}</td></tr>)}
+          <tr><td><b>Total</b></td><td style={{ textAlign: "right" }}><b>{cedi(total)}</b></td></tr>
+        </tbody></table>
+        {noSalary ? <p className="muted" style={{ fontSize: 12, margin: "6px 0 0" }}>{noSalary} active employee{noSalary === 1 ? " has" : "s have"} no salary (waived or not set) and {noSalary === 1 ? "is" : "are"} not counted.</p> : null}
+        <p className="muted" style={{ fontSize: 12, margin: "4px 0 0" }}>Full monthly base salaries before bonuses, deductions or days missed. Change a salary with the Salary button on each card.</p>
+      </details>
+    </div>
+  );
+}
+
 /** Dashboard tiles above the payroll table. */
 export function PayrollKpis({ rows, month }: { rows: Pay[]; month: string }) {
   const sum = (f: (p: Pay) => number) => rows.reduce((a, p) => a + f(p), 0);
