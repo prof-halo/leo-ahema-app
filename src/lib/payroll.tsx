@@ -83,7 +83,7 @@ export function PaySlip({ p, showDays = true }: { p: Pay; showDays?: boolean }) 
           {line(p.month < monthStart() ? "Net pay" : "Pay so far this month", +p.net_pay, "", true)}
         </tbody>
       </table>
-      {p.pc && (p.pc.gathered || p.pc.paid_total) ? <CommissionBox c={p.pc} net={+p.net_pay} /> : null}
+      {p.pc && (p.pc.gathered || p.pc.paid_total || p.pc.earned_so_far) ? <CommissionBox c={p.pc} net={+p.net_pay} /> : null}
       <div className="muted" style={{ marginTop: 6 }}>
         {p.working_days} working days this month, so one day = {cedi(p.daily_rate)}. Present {p.present}, late {p.late_days}, absent {p.absent}, excused {p.excused}.
       </div>
@@ -110,13 +110,18 @@ export function CommissionBox({ c, net }: { c: PayCommission; net: number }) {
   return (
     <div className="card" style={{ background: "var(--bg)", marginTop: 10 }}>
       <h2 style={{ fontSize: 15, margin: "0 0 6px" }}>Project commission (30%)</h2>
+      <div className="pc-grid" style={{ marginBottom: 8 }}>
+        <div><small>Commission earned so far</small><b className="amt-in">{cedi(c.earned_so_far ?? 0)}</b><em>30% of {cedi(c.received ?? 0)} paid by clients</em></div>
+        <div><small>Earned this month</small><b>{cedi(c.earned_month ?? 0)}</b><em>from {cedi(c.received_month ?? 0)} paid this month</em></div>
+        <div><small>Commission paid out</small><b>{cedi(c.paid_total)}</b>{c.owed ? <em>{cedi(c.owed)} ready to pay</em> : null}</div>
+      </div>
       <table className="data"><tbody>
         {c.payments_month.map((x) => <tr key={x.id}><td>Paid {dateOnly(x.paid_on)}{x.payment_method ? ` · ${x.payment_method}` : ""}{x.note ? ` · ${x.note}` : ""}</td><td className="num amt-in">+ {cedi(x.amount)}</td></tr>)}
         <tr><td>Commission paid this month</td><td className="num"><b>{cedi(c.paid_month)}</b></td></tr>
         {c.paid_month ? <tr><td><b>Total received this month (salary + commission)</b></td><td className="num"><b>{cedi(net + c.paid_month)}</b></td></tr> : null}
       </tbody></table>
       <div className="muted" style={{ marginTop: 6, fontSize: 13 }}>
-        Gathered so far: <b>{cedi(c.gathered)}</b> from {c.projects} project{c.projects === 1 ? "" : "s"} ({cedi(c.earned)} earned, {cedi(c.pending)} waiting for projects to finish). Paid so far {cedi(c.paid_total)}; owed now {cedi(c.owed)}.
+        Earned so far counts only money clients have actually paid. Full value if every project is paid: <b>{cedi(c.gathered)}</b> from {c.projects} project{c.projects === 1 ? "" : "s"} ({cedi(c.earned)} earned, {cedi(c.pending)} waiting for projects to finish). Paid so far {cedi(c.paid_total)}; owed now {cedi(c.owed)}.
       </div>
     </div>
   );
