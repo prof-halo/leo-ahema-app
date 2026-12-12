@@ -85,14 +85,15 @@ async function drawSlip(doc: Doc, autoTable: AT, p: Pay, month: string, compact 
     ],
   });
 
-  if (p.pc && (p.pc.gathered || p.pc.paid_total)) {
+  if (p.pc && (p.pc.gathered || p.pc.paid_total || p.pc.earned_so_far)) {
     const c = p.pc;
     autoTable(doc, {
       head: [["Project commission (30% of project work, paid separately)", "Amount"]], headStyles: { fillColor: [40, 110, 70] }, styles: { fontSize: compact ? 8 : 9, cellPadding: compact ? 2 : 3 }, columnStyles: { 1: { halign: "right", cellWidth: 120 } },
       body: [
         ...(compact ? [] : c.payments_month.map((x) => [`Paid ${fmtDay(x.paid_on)}${x.payment_method ? ` (${x.payment_method})` : ""}${x.note ? ` - ${x.note}` : ""}`, money(x.amount)])),
         [{ content: "Commission paid this month", styles: { fontStyle: "bold" } }, { content: money(c.paid_month), styles: { fontStyle: "bold" } }],
-        [`Gathered so far: ${c.projects} project${c.projects === 1 ? "" : "s"} (${money(c.earned)} earned, ${money(c.pending)} awaiting completion)`, money(c.gathered)],
+        [{ content: `Commission earned so far (30% of ${money(c.received ?? 0)} paid by clients; ${money(c.earned_month ?? 0)} this month)`, styles: { fontStyle: "bold" } }, { content: money(c.earned_so_far ?? 0), styles: { fontStyle: "bold" } }],
+        [`Full value if all paid: ${c.projects} project${c.projects === 1 ? "" : "s"} (${money(c.earned)} earned, ${money(c.pending)} awaiting completion)`, money(c.gathered)],
         ["Commission paid to date / still owed", `${money(c.paid_total)} / ${money(c.owed)}`],
       ],
     });

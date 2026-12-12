@@ -37,26 +37,51 @@ export interface PayCommission {
   gathered: number; earned: number; pending: number; paid_total: number; owed: number; projects: number;
   /** Commission actually paid in the payslip month. */
   paid_month: number; payments_month: CommissionPayment[];
+  /** Commission earned so far = 30% of the money clients have actually paid on the employee's projects. */
+  received: number; earned_so_far: number;
+  /** Part of earned_so_far that comes from client payments made in the payslip month. */
+  received_month: number; earned_month: number;
+}
+
+/** Commission earned from client payments: each payment (capped at the project price) times the project's commission %. */
+export function earnedFromPayments(projects: ProjectRow[], pays: ProjectPayment[], month?: string) {
+  const out = new Map<string, { received: number; earned: number; received_month: number; earned_month: number }>();
+  const byProject = new Map(projects.map((p) => [p.id, p]));
+  const left = new Map(projects.map((p) => [p.id, +p.amount_charged]));
+  const m0 = month?.slice(0, 7);
+  for (const x of [...pays].sort((a, b) => a.paid_on.localeCompare(b.paid_on))) {
+    const p = byProject.get(x.project_id); if (!p?.employee_id) continue;
+    const amt = Math.max(0, Math.min(+x.amount, left.get(p.id) ?? 0)); left.set(p.id, (left.get(p.id) ?? 0) - amt);
+    const com = Math.round(amt * +p.commission_percent) / 100;
+    const s = out.get(p.employee_id) ?? { received: 0, earned: 0, received_month: 0, earned_month: 0 };
+    s.received += amt; s.earned += com;
+    if (m0 && x.paid_on.slice(0, 7) === m0) { s.received_month += amt; s.earned_month += com; }
+    out.set(p.employee_id, s);
+  }
+  return out;
 }
 
 /** Adds each employee's project commission to payroll rows (RLS: staff only get their own projects and payments). */
 export async function withCommission<T extends { employee_id: string; month?: string }>(rows: T[], month: string): Promise<(T & { pc: PayCommission })[]> {
   const { supabase } = await import("./supabase");
-  const [ps, cp] = await Promise.all([
+  const [ps, cp, pp] = await Promise.all([
     supabase.from("project_status").select("*"),
     supabase.from("commission_payments").select("*").order("paid_on"),
+    supabase.from("project_payments").select("*").order("paid_on"),
   ]);
   const projects = (ps.data as ProjectRow[] | null) ?? []; const pays = (cp.data as CommissionPayment[] | null) ?? [];
   const by = new Map(commissionByStaff(projects, pays).map((s) => [s.employee_id, s]));
   const m0 = month.slice(0, 7);
+  const fromPay = earnedFromPayments(projects, (pp.data as ProjectPayment[] | null) ?? [], month);
   return rows.map((r) => {
-    const s = by.get(r.employee_id);
+    const s = by.get(r.employee_id); const fp = fromPay.get(r.employee_id);
     const pm = pays.filter((p) => p.employee_id === r.employee_id && p.paid_on.slice(0, 7) === m0);
     const paidTotal = pays.filter((p) => p.employee_id === r.employee_id).reduce((a, p) => a + +p.amount, 0);
     return { ...r, pc: {
       gathered: s ? s.earned + s.pending : 0, earned: s?.earned ?? 0, pending: s?.pending ?? 0, projects: s?.projects ?? 0,
       paid_total: paidTotal, owed: Math.max(0, (s?.earned ?? 0) - paidTotal),
       paid_month: pm.reduce((a, p) => a + +p.amount, 0), payments_month: pm,
+      received: fp?.received ?? 0, earned_so_far: fp?.earned ?? 0, received_month: fp?.received_month ?? 0, earned_month: fp?.earned_month ?? 0,
     } };
   });
 }

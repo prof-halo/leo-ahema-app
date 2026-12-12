@@ -105,7 +105,7 @@ export default function Payroll() {
                     <div><small>Paid</small><b>{cedi(st.paid)}</b>{r.payment_status && !st.label.startsWith("Paid (before") ? <PayStatusBadge p={r} /> : <span className={"badge " + st.cls}>{st.label}</span>}</div>
                     <div><small>Attendance</small><b style={{ fontSize: 14 }}>{r.absent} absent · {r.late_days} late</b>{r.late_minutes ? <em>{r.late_minutes} min late in total</em> : null}
                       {(() => { const e = early.filter((x) => x.employee_id === r.employee_id); const no = e.filter((x) => !x.early_leave_reason).length; return e.length ? <button className={"badge " + (no ? "warn" : "teal")} style={{ border: 0, cursor: "pointer" }} onClick={() => setOpen(r)}>left early {e.length}×{no ? `, ${no} no reason` : ""}</button> : null; })()}</div>
-                    <div><small>Commission (projects)</small><b style={{ fontSize: 14 }}>{cedi(r.pc?.gathered ?? 0)}</b>{r.pc?.owed ? <span className="badge warn">{cedi(r.pc.owed)} owed</span> : r.pc?.paid_month ? <em>{cedi(r.pc.paid_month)} paid</em> : null}</div>
+                    <div><small>Commission earned so far</small><b style={{ fontSize: 14 }}>{cedi(r.pc?.earned_so_far ?? 0)}</b>{r.pc?.earned_month ? <em>{cedi(r.pc.earned_month)} this month</em> : null}{r.pc?.owed ? <span className="badge warn">{cedi(r.pc.owed)} owed</span> : r.pc?.paid_month ? <em>{cedi(r.pc.paid_month)} paid</em> : null}</div>
                   </div>
                   <div className="pc-acts">
                     {r.payments ? <button className="btn small" disabled={!+r.net_pay} onClick={() => setPayFor(r)}>Pay</button> : <Link className="btn small" to={`/owner/record?employee=${r.employee_id}&month=${month}`}>Pay</Link>}
