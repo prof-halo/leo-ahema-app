@@ -93,7 +93,7 @@ async function drawSlip(doc: Doc, autoTable: AT, p: Pay, month: string, compact 
         ...(compact ? [] : c.payments_month.map((x) => [`Paid ${fmtDay(x.paid_on)}${x.payment_method ? ` (${x.payment_method})` : ""}${x.note ? ` - ${x.note}` : ""}`, money(x.amount)])),
         [{ content: "Commission paid this month", styles: { fontStyle: "bold" } }, { content: money(c.paid_month), styles: { fontStyle: "bold" } }],
         [{ content: `Commission earned so far (30% of ${money(c.received ?? 0)} paid by clients; ${money(c.earned_month ?? 0)} this month)`, styles: { fontStyle: "bold" } }, { content: money(c.earned_so_far ?? 0), styles: { fontStyle: "bold" } }],
-        [`Full value if all paid: ${c.projects} project${c.projects === 1 ? "" : "s"} (${money(c.earned)} earned, ${money(c.pending)} awaiting completion)`, money(c.gathered)],
+        [`Full value when clients pay in full (${c.projects} project${c.projects === 1 ? "" : "s"}; ${money(c.pending)} still to come)`, money(c.gathered)],
         ["Commission paid to date / still owed", `${money(c.paid_total)} / ${money(c.owed)}`],
       ],
     });
