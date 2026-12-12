@@ -8,16 +8,20 @@ export interface ProjectRow {
 export interface ProjectPayment { id: string; project_id: string; paid_on: string; amount: number; payment_method: string | null; note: string | null }
 export interface CommissionPayment { id: string; employee_id: string; project_id: string | null; paid_on: string; amount: number; payment_method: string | null; note: string | null }
 
-export interface StaffCommission { employee_id: string; name: string; code: string | null; projects: number; earned: number; pending: number; paid: number; outstanding: number; brought: number }
+export interface StaffCommission { employee_id: string; name: string; code: string | null; projects: number; earned: number; pending: number; paid: number; outstanding: number; brought: number; received: number; finished: number }
 
-/** Commission is earned only when a project is fully paid, completed and verified. */
+/** Commission earned on one project so far: its % of what the client has actually paid (never more than the price). */
+export const earnedOn = (r: ProjectRow) => Math.round(Math.min(+r.paid, +r.amount_charged) * +r.commission_percent) / 100;
+
+/** Commission is earned as clients pay: 30% of every cedi received. "pending" is the rest of the 30% still to be paid by clients. */
 export function commissionByStaff(rows: ProjectRow[], paid: CommissionPayment[]): StaffCommission[] {
   const m = new Map<string, StaffCommission>();
   for (const r of rows) {
     if (!r.employee_id) continue;
-    const s = m.get(r.employee_id) ?? { employee_id: r.employee_id, name: r.employee_name ?? "", code: r.employee_code, projects: 0, earned: 0, pending: 0, paid: 0, outstanding: 0, brought: 0 };
-    s.projects++; s.brought += +r.amount_charged;
-    if (r.commission_earned_flag) s.earned += +r.commission_pool; else s.pending += +r.commission_pool;
+    const s = m.get(r.employee_id) ?? { employee_id: r.employee_id, name: r.employee_name ?? "", code: r.employee_code, projects: 0, earned: 0, pending: 0, paid: 0, outstanding: 0, brought: 0, received: 0, finished: 0 };
+    const e = earnedOn(r);
+    s.projects++; s.brought += +r.amount_charged; s.received += Math.min(+r.paid, +r.amount_charged);
+    s.earned += e; s.pending += Math.max(0, +r.commission_pool - e); if (r.commission_earned_flag) s.finished++;
     m.set(r.employee_id, s);
   }
   for (const p of paid) { const s = m.get(p.employee_id); if (s) s.paid += +p.amount; }
@@ -26,14 +30,14 @@ export function commissionByStaff(rows: ProjectRow[], paid: CommissionPayment[])
 }
 
 export function projectStage(r: ProjectRow): { cls: string; label: string } {
-  if (r.commission_earned_flag) return { cls: "ok", label: "Done: commission earned" };
+  if (r.commission_earned_flag) return { cls: "ok", label: "Done: fully paid and verified" };
   if (r.completion_date && !r.verification_date) return { cls: "warn", label: "Completed, awaiting verification" };
   if (r.completion_date) return { cls: "warn", label: "Completed, awaiting full payment" };
   return { cls: "", label: "In progress" };
 }
 
 export interface PayCommission {
-  /** 30% of every project the employee has brought in or written, finished or not. */
+  /** 30% of every project the employee has brought in or written, whether clients have paid yet or not. */
   gathered: number; earned: number; pending: number; paid_total: number; owed: number; projects: number;
   /** Commission actually paid in the payslip month. */
   paid_month: number; payments_month: CommissionPayment[];

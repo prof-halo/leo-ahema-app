@@ -107,27 +107,31 @@ export function PaySlip({ p, showDays = true }: { p: Pay; showDays?: boolean }) 
 
 /** Project commission (30% of project work) for the payslip: what was paid this month, and the running totals. */
 export function CommissionBox({ c, net }: { c: PayCommission; net: number }) {
+  const full = c.gathered || 0; const w = full ? Math.min(100, (c.earned_so_far / full) * 100) : 0;
   return (
-    <div className="card" style={{ background: "var(--bg)", marginTop: 10 }}>
-      <h2 style={{ fontSize: 15, margin: "0 0 6px" }}>Project commission (30%)</h2>
-      <div className="pc-grid" style={{ marginBottom: 8 }}>
-        <div><small>Commission earned so far</small><b className="amt-in">{cedi(c.earned_so_far ?? 0)}</b><em>30% of {cedi(c.received ?? 0)} paid by clients</em></div>
-        <div><small>Earned this month</small><b>{cedi(c.earned_month ?? 0)}</b><em>from {cedi(c.received_month ?? 0)} paid this month</em></div>
-        <div><small>Commission paid out</small><b>{cedi(c.paid_total)}</b>{c.owed ? <em>{cedi(c.owed)} ready to pay</em> : null}</div>
+    <div className="sd-card" style={{ marginTop: 12, borderColor: "#cfe9dc", background: "linear-gradient(180deg,#f3fbf6,#fff)" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+        <h2 style={{ fontSize: 15, margin: 0 }}>Project commission (30%)</h2>
+        <span className="muted" style={{ fontSize: 12 }}>{c.projects} project{c.projects === 1 ? "" : "s"}</span>
       </div>
-      <table className="data"><tbody>
+      <div className="sd-k" style={{ marginTop: 10 }}>Commission earned so far</div>
+      <div className="sd-v" style={{ color: "var(--income)", fontSize: 26 }}>{cedi(c.earned_so_far)}</div>
+      <div className="sd-s" style={{ marginTop: 0 }}>30% of {cedi(c.received)} paid by clients{c.earned_month ? ` · ${cedi(c.earned_month)} this month` : ""}</div>
+      <div className="sd-bar"><i style={{ width: `${w}%` }} /></div>
+      <div className="sd-legend"><span>{Math.round(w)}% of the full {cedi(full)}</span></div>
+      <div className="sd-grid" style={{ marginTop: 10, gap: 8 }}>
+        <div><div className="sd-k">Paid to you</div><b>{cedi(c.paid_total)}</b>{c.paid_month ? <div className="sd-s" style={{ marginTop: 0 }}>{cedi(c.paid_month)} this month</div> : null}</div>
+        <div><div className="sd-k">Owed now</div><b style={{ color: c.owed ? "var(--warn)" : undefined }}>{cedi(c.owed)}</b></div>
+      </div>
+      {c.payments_month.length ? <table className="data" style={{ marginTop: 10 }}><tbody>
         {c.payments_month.map((x) => <tr key={x.id}><td>Paid {dateOnly(x.paid_on)}{x.payment_method ? ` · ${x.payment_method}` : ""}{x.note ? ` · ${x.note}` : ""}</td><td className="num amt-in">+ {cedi(x.amount)}</td></tr>)}
-        <tr><td>Commission paid this month</td><td className="num"><b>{cedi(c.paid_month)}</b></td></tr>
-        {c.paid_month ? <tr><td><b>Total received this month (salary + commission)</b></td><td className="num"><b>{cedi(net + c.paid_month)}</b></td></tr> : null}
-      </tbody></table>
-      <div className="muted" style={{ marginTop: 6, fontSize: 13 }}>
-        Earned so far counts only money clients have actually paid. Full value if every project is paid: <b>{cedi(c.gathered)}</b> from {c.projects} project{c.projects === 1 ? "" : "s"} ({cedi(c.earned)} earned, {cedi(c.pending)} waiting for projects to finish). Paid so far {cedi(c.paid_total)}; owed now {cedi(c.owed)}.
-      </div>
+        {c.paid_month && net ? <tr><td><b>Total received this month (salary + commission)</b></td><td className="num"><b>{cedi(net + c.paid_month)}</b></td></tr> : null}
+      </tbody></table> : null}
     </div>
   );
 }
 
-export const PAY_RULES = "Salary builds up day by day: each working day adds one day's pay (monthly salary divided by the working days in the month), so the current month shows only what has been earned so far. Pay is that salary, minus any deductions the CEO has approved, plus any bonus the CEO chooses to give. The app works out a proposed attendance deduction the same way for everyone: one working day is the salary divided by the working days in the month; a missed working day with no clock-in is one day's pay unless excused (leave, sickness, holiday); after the grace period each late minute is its share of a day's pay, never more than half a day. Nothing is deducted until the CEO checks and approves it, and the CEO can lower or waive it. Bonuses are at the CEO's discretion and are not based on attendance. The CEO may also cancel part of a salary, and must give a reason, which the employee sees. Commission comes only from project work (30%) and is paid separately from the Project work page.";
+export const PAY_RULES = "Salary builds up day by day: each working day adds one day's pay (monthly salary divided by the working days in the month), so the current month shows only what has been earned so far. Pay is that salary, minus any deductions the CEO has approved, plus any bonus the CEO chooses to give. The app works out a proposed attendance deduction the same way for everyone: one working day is the salary divided by the working days in the month; a missed working day with no clock-in is one day's pay unless excused (leave, sickness, holiday); after the grace period each late minute is its share of a day's pay, never more than half a day. Nothing is deducted until the CEO checks and approves it, and the CEO can lower or waive it. Bonuses are at the CEO's discretion and are not based on attendance. The CEO may also cancel part of a salary, and must give a reason, which the employee sees. Commission comes only from project work: 30% of what clients actually pay, paid separately from the Project work page.";
 
 export interface SalaryPayment { id: string; employee_id: string; month: string; amount: number; reference: string | null; payment_method: string | null; business_name: string | null; note: string | null; voided: boolean; paid_at: string;
   status?: "paid" | "pending" | "failed"; paid_on?: string | null; external_reference?: string | null; acknowledgement?: string | null }
