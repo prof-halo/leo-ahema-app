@@ -36,6 +36,19 @@ export function brandFor(biz?: { brand_group?: string | null; contact_email?: st
 }
 const brandContact = (b: Brand) => [b.email ? `Email: ${b.email}` : "", b.phone ? `Tel: ${b.phone}` : "", b.key === "path" ? "" : `CEO: ${COMPANY.ceo}`].filter(Boolean).join("   |   ");
 
+const imgCache = new Map<string, Promise<string>>();
+/** Any image in /public as a data URL (cached; a failed load is retried next time). */
+export function imageDataUrl(url: string): Promise<string> {
+  let p = imgCache.get(url);
+  if (!p) {
+    p = fetch(url).then((r) => { if (!r.ok) throw new Error("no image"); return r.blob(); }).then((b) => new Promise<string>((ok, bad) => {
+      const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = bad; fr.readAsDataURL(b);
+    }));
+    imgCache.set(url, p); p.catch(() => imgCache.delete(url));
+  }
+  return p;
+}
+
 let groupCache: Promise<string> | null = null;
 /** The ARLEOSA Group "A" mark (navy and gold on white) as a PNG data URL. */
 export function groupMarkDataUrl(): Promise<string> {
@@ -81,13 +94,16 @@ export async function pdfLetterhead(doc: Doc, title: string, subtitle: string, b
   doc.setFillColor(...GOLD); doc.rect(0, 84, W, 3, "F");
   let x = 110;
   if (brand.logo) { try { doc.addImage(await logoDataUrl(), "PNG", 28, 6, 72, 72); } catch { /* logo optional */ } }
+  else if (brand.key === "path" && (await imageDataUrl("/path-logo.jpg").catch(() => null))) {
+    try { doc.addImage((await imageDataUrl("/path-logo.jpg"))!, "JPEG", 28, 6, 72, 72); } catch { /* optional */ }
+  }
   else if (brand.key === "group" && (await groupMarkDataUrl().catch(() => null))) {
     // ARLEOSA Group mark on a white tile (the logo is navy and gold on white).
     doc.setFillColor(255, 255, 255); doc.roundedRect(28, 8, 68, 68, 8, 8, "F");
     try { doc.addImage((await groupMarkDataUrl())!, "PNG", 30, 10, 64, 64); } catch { /* optional */ }
   }
   else {
-    // Text monogram for businesses without a logo file (PATH).
+    // Text monogram if a logo file can't be loaded.
     doc.setDrawColor(...GOLD); doc.setLineWidth(1.6); doc.roundedRect(30, 16, 52, 52, 8, 8, "S");
     doc.setTextColor(...GOLD); doc.setFont("helvetica", "bold"); doc.setFontSize(brand.key === "path" ? 13 : 15);
     doc.text(brand.key === "path" ? "PATH" : "AG", 56, 47, { align: "center" });
