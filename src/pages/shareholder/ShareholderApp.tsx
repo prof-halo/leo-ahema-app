@@ -21,9 +21,9 @@ interface Overview { net_profit_all_time: number; dividends_declared: number; di
   cash: { as_of: string; cash: number; bank: number; momo: number; total: number } | null; creditors: number; shareholder_loans: number; debtors: number; liabilities_total: number;
   my: { declaration_id: string; declared_on: string; period_from: string; period_to: string; pool: number; pct: number; amount: number; paid: number }[] }
 
-/** Brand mark for the shareholder's business: the lion for Leo-Ahema businesses, a plain monogram for PATH Group. */
+/** Brand mark for the shareholder's business: the lion for Leo-Ahema businesses, the PATH arrow for PATH Group. */
 function Mark({ path, cls }: { path: boolean; cls: string }) {
-  return path ? <span className={cls + " mono-mark"} aria-hidden="true">P</span> : <img src="/logo-mark.png" alt="" className={cls} />;
+  return <img src={path ? "/path-mark.png" : "/logo-mark.png"} alt="" className={cls} />;
 }
 
 /** Read-only app for a business shareholder: only the businesses they hold shares in (enforced by the database). */

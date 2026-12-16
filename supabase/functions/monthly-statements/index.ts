@@ -36,11 +36,11 @@ async function allowed(req: Request) {
 interface Biz { id: string; name: string; brand_group: string | null; brand_name: string | null; contact_email: string | null; contact_phone: string | null }
 interface Pnl { income: { category: string; amount: number }[]; expense: { category: string; amount: number }[]; total_income: number; total_expense: number; before_dep: number; depreciation: number; net: number; count: number }
 
-let logo: string | null | undefined;
-async function leoLogo() {
-  if (logo !== undefined) return logo;
-  try { const r = await fetch("https://leo-ahema-ventures.pages.dev/logo.png"); logo = r.ok ? "data:image/png;base64," + Buffer.from(await r.arrayBuffer()).toString("base64") : null; } catch { logo = null; }
-  return logo;
+const logos: Record<string, string | null> = {};
+async function siteImage(file: string, mime: string) {
+  if (file in logos) return logos[file];
+  try { const r = await fetch(`https://leo-ahema-ventures.pages.dev/${file}`); logos[file] = r.ok ? `data:${mime};base64,` + Buffer.from(await r.arrayBuffer()).toString("base64") : null; } catch { logos[file] = null; }
+  return logos[file];
 }
 
 async function pdf(b: Biz, p: Pnl, label: string, from: string, to: string, who: string, pct: number) {
@@ -49,9 +49,9 @@ async function pdf(b: Biz, p: Pnl, label: string, from: string, to: string, who:
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
   doc.setFillColor(...BLACK); doc.rect(0, 0, W, 84, "F"); doc.setFillColor(...GOLD); doc.rect(0, 84, W, 3, "F");
-  const img = path ? null : await leoLogo();
+  const img = path ? await siteImage("path-logo.jpg", "image/jpeg") : await siteImage("logo.png", "image/png");
   const x = img ? 120 : 40;
-  if (img) { try { doc.addImage(img, "PNG", 30, 8, 70, 70); } catch { /* optional */ } }
+  if (img) { try { doc.addImage(img, path ? "JPEG" : "PNG", 30, 8, 70, 70); } catch { /* optional */ } }
   doc.setTextColor(...GOLD); doc.setFont("helvetica", "bold"); doc.setFontSize(17); doc.text(brand, x, 32);
   doc.setTextColor(...CREAM); doc.setFont("helvetica", "normal"); doc.setFontSize(9);
   doc.text(path ? "Business Management System" : LEO_LINE, x, 48);
