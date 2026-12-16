@@ -84,13 +84,13 @@ export default function OwnerLayout() {
     <div className={"shell" + (open ? " nav-open" : "")}>
       <header className="mobile-bar">
         <button className="icon-btn" aria-label="Open menu" onClick={() => setOpen(true)}><Ico d="menu" size={22} /></button>
-        <img src="/logo-mark.png" alt="" className="mb-logo" /><span className="brand">ARLEOSA Group</span>
+        <img src="/arleosa-mark.png" alt="" className="mb-logo group-mark" /><span className="brand">ARLEOSA Group</span>
         <Bell to="/owner/notifications" />
       </header>
       <div className="scrim" onClick={() => setOpen(false)} />
       <aside className="sidebar" aria-label="Main menu">
         <div className="sb-brand">
-          <img className="logo" src="/logo-mark.png" alt="" />
+          <img className="logo group-mark" src="/arleosa-mark.png" alt="ARLEOSA Group" />
           <div><b>ARLEOSA GROUP LIMITED</b><small>Business Management System</small></div>
           <span className="sb-bell"><Bell to="/owner/notifications" /></span>
         </div>
