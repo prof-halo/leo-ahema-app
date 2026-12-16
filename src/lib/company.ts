@@ -11,6 +11,31 @@ export const GOLD: [number, number, number] = [227, 179, 65];
 export const BLACK: [number, number, number] = [12, 12, 12];
 export const contactLine = `Email: ${COMPANY.email}   |   Tel: ${COMPANY.phone}   |   CEO: ${COMPANY.ceo}`;
 
+/** Parent group shown on the CEO's own screens. */
+export const GROUP = { name: "ARLEOSA GROUP LIMITED", tagline: "Business Management System" };
+
+/** Identity printed on a document. Leo-Ahema Ventures (lion logo) for LeoPrints, LeoNet Wifi and Ahema Aqua;
+ *  PATH Group Limited for PATH; ARLEOSA for documents that cover several businesses. */
+export interface Brand {
+  key: "leo_ahema" | "path" | "group";
+  name: string; line: string; email: string | null; phone: string | null;
+  logo: boolean; watermark: boolean;
+  signatures: [string, string | null][]; // [role, name]
+}
+export const LEO_BRAND: Brand = { key: "leo_ahema", name: COMPANY.name, line: COMPANY.businesses, email: COMPANY.email, phone: COMPANY.phone, logo: true, watermark: true,
+  signatures: [["Chief Accountant", COMPANY.accountant], ["Chief Executive Officer", COMPANY.ceo]] };
+export const PATH_BRAND: Brand = { key: "path", name: "PATH Group Limited", line: "Hotspot internet services", email: null, phone: null, logo: false, watermark: false,
+  signatures: [["Prepared by", null], ["Director", COMPANY.ceo]] };
+export const GROUP_BRAND: Brand = { key: "group", name: "ARLEOSA Group Limited", line: "LeoPrints  |  Ahema Aqua  |  LeoNet Wifi  |  PATH Group Limited", email: COMPANY.email, phone: COMPANY.phone, logo: false, watermark: false,
+  signatures: [["Chief Accountant", COMPANY.accountant], ["Group Chief Executive Officer", COMPANY.ceo]] };
+/** The brand for one business (by its brand_group), or the group brand when several businesses are covered. */
+export function brandFor(biz?: { brand_group?: string | null; contact_email?: string | null; contact_phone?: string | null } | null, several = false): Brand {
+  if (several) return GROUP_BRAND;
+  if (biz?.brand_group === "path") return { ...PATH_BRAND, email: biz.contact_email ?? null, phone: biz.contact_phone ?? null };
+  return LEO_BRAND;
+}
+const brandContact = (b: Brand) => [b.email ? `Email: ${b.email}` : "", b.phone ? `Tel: ${b.phone}` : "", b.key === "path" ? "" : `CEO: ${COMPANY.ceo}`].filter(Boolean).join("   |   ");
+
 let cache: Promise<string> | null = null;
 /** The full logo (lion + name, gold on black) as a PNG data URL. */
 export function logoDataUrl(): Promise<string> {
@@ -31,25 +56,34 @@ export function watermarkDataUrl(): Promise<string> {
   return wmCache;
 }
 /** Puts the faint lion head in the middle of every page. Uses the preloaded image, so call watermarkDataUrl() first (pdfLetterhead does). */
-export function pdfWatermark(doc: Doc) {
-  if (!wmReady) return;
+export function pdfWatermark(doc: Doc, brand: Brand = LEO_BRAND) {
+  if (!wmReady || !brand.watermark) return;
   const n = doc.getNumberOfPages(), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
   const size = Math.min(W, H) * 0.62;
   for (let i = 1; i <= n; i++) { doc.setPage(i); try { doc.addImage(wmReady, "PNG", (W - size) / 2, (H - size) / 2 + 20, size, size, "lion-watermark", "FAST"); } catch { /* optional */ } }
 }
 
 /** Black letterhead band with the logo, company name, contacts and a document title on the right. Returns the y to start content at. */
-export async function pdfLetterhead(doc: Doc, title: string, subtitle: string, businessesLine: string = COMPANY.businesses): Promise<number> {
-  try { await watermarkDataUrl(); } catch { /* watermark optional */ }
+export async function pdfLetterhead(doc: Doc, title: string, subtitle: string, businessesLine?: string, brand: Brand = LEO_BRAND): Promise<number> {
+  if (brand.watermark) { try { await watermarkDataUrl(); } catch { /* watermark optional */ } }
   const W = doc.internal.pageSize.getWidth();
   doc.setFillColor(...BLACK); doc.rect(0, 0, W, 84, "F");
   doc.setFillColor(...GOLD); doc.rect(0, 84, W, 3, "F");
-  try { doc.addImage(await logoDataUrl(), "PNG", 28, 6, 72, 72); } catch { /* logo optional */ }
+  let x = 110;
+  if (brand.logo) { try { doc.addImage(await logoDataUrl(), "PNG", 28, 6, 72, 72); } catch { /* logo optional */ } }
+  else {
+    // Text monogram for businesses without a logo file (PATH, ARLEOSA).
+    doc.setDrawColor(...GOLD); doc.setLineWidth(1.6); doc.roundedRect(30, 16, 52, 52, 8, 8, "S");
+    doc.setTextColor(...GOLD); doc.setFont("helvetica", "bold"); doc.setFontSize(brand.key === "path" ? 13 : 15);
+    doc.text(brand.key === "path" ? "PATH" : "AG", 56, 47, { align: "center" });
+    x = 96;
+  }
   doc.setTextColor(...GOLD); doc.setFont("helvetica", "bold"); doc.setFontSize(17);
-  doc.text(COMPANY.name.toUpperCase(), 110, 32);
+  doc.text(brand.name.toUpperCase(), x, 32);
   doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(235, 225, 200);
-  doc.text(businessesLine, 110, 48);
-  doc.text(`${COMPANY.email}   |   ${COMPANY.phone}`, 110, 62);
+  doc.text(businessesLine ?? brand.line, x, 48);
+  const contacts = [brand.email, brand.phone].filter(Boolean).join("   |   ");
+  if (contacts) doc.text(contacts, x, 62);
   doc.setTextColor(...GOLD); doc.setFont("helvetica", "bold"); doc.setFontSize(14);
   doc.text(title, W - 30, 36, { align: "right" });
   doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(235, 225, 200);
@@ -59,22 +93,22 @@ export async function pdfLetterhead(doc: Doc, title: string, subtitle: string, b
 }
 
 /** Contact line and page numbers at the bottom of every page. Call once, after all content. */
-export function pdfFooters(doc: Doc) {
-  pdfWatermark(doc);
+export function pdfFooters(doc: Doc, brand: Brand = LEO_BRAND) {
+  pdfWatermark(doc, brand);
   const n = doc.getNumberOfPages(), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
   for (let i = 1; i <= n; i++) {
     doc.setPage(i);
     doc.setDrawColor(...GOLD); doc.setLineWidth(0.8); doc.line(30, H - 30, W - 30, H - 30);
     doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(110);
-    doc.text(`${COMPANY.name}   |   ${contactLine}`, 30, H - 18);
+    doc.text([brand.name, brandContact(brand)].filter(Boolean).join("   |   "), 30, H - 18);
     doc.text(`Page ${i} of ${n}`, W - 30, H - 18, { align: "right" });
   }
 }
 
 /** Two signature blocks: Chief Accountant (left) and the CEO (right). `y` is the signature line. */
-export function pdfSignatures(doc: Doc, y: number) {
+export function pdfSignatures(doc: Doc, y: number, brand: Brand = LEO_BRAND) {
   const W = doc.internal.pageSize.getWidth();
-  const blocks: [number, string, string][] = [[40, "Chief Accountant", COMPANY.accountant], [W - 250, "Chief Executive Officer", COMPANY.ceo]];
+  const blocks: [number, string, string][] = brand.signatures.map(([role, name], i) => [i === 0 ? 40 : W - 250, role, name ?? "Name: ______________________"]);
   for (const [x, role, name] of blocks) {
     doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(110);
     doc.text("Signature", x, y - 26);
@@ -82,7 +116,7 @@ export function pdfSignatures(doc: Doc, y: number) {
     doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(30);
     doc.text(name, x, y + 13);
     doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(90);
-    doc.text(`${role}, ${COMPANY.name}`, x, y + 25);
+    doc.text(`${role}, ${brand.name}`, x, y + 25);
     doc.text("Date: ____ / ____ / ________", x, y + 37);
   }
 }

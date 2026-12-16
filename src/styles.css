@@ -538,3 +538,7 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .salary-bill details { flex-basis: 100%; }
 .salary-bill .sb-list { width: 100%; max-width: 420px; margin-top: 6px; font-size: 14px; }
 .salary-bill .sb-list td { padding: 3px 0; border-bottom: 1px solid var(--line); }
+
+/* P&L statements: figures centred (owner request, Dec 16) */
+.pnl-table th.num, .pnl-table td.num, table.data.stmt-table th.num, table.data.stmt-table td.num { text-align: center; }
+.pnl-table td:first-child { min-width: 220px; }

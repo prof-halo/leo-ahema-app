@@ -3,8 +3,10 @@ export interface Business {
   id: string; name: string; active: boolean; latitude: number | null; longitude: number | null;
   geofence_radius_m: number; grace_minutes: number; opening_time: string | null; closing_time: string | null;
   late_after_minutes: number; sort_order: number;
+  brand_group?: "leo_ahema" | "path"; brand_name?: string | null; ownership_basis?: "capital" | "shares" | "stated";
+  shares_in_issue?: number | null; shareholders_see_register?: boolean; contact_email?: string | null; contact_phone?: string | null;
 }
-export interface Category { id: string; name: string; type: TxnType; active: boolean; sort_order: number }
+export interface Category { id: string; name: string; type: TxnType; active: boolean; sort_order: number; brand_group?: string }
 export interface PaymentMethod { id: string; name: string; active: boolean; sort_order: number }
 export interface Profile {
   id: string; employee_code: string; full_name: string; position: string | null; employment_status: string;
