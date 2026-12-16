@@ -105,6 +105,25 @@ Deno.serve(async (req) => {
       return json({ ok: true, id: data.user.id });
     }
 
+    if (action === "link_shareholder_login") {
+      // Same person holds shares in another business: let their existing shareholder login see this one too.
+      const ownerId = String(body.owner_id ?? "");
+      const code = String(body.login_code ?? "").trim().toUpperCase();
+      if (!codeRe.test(code)) throw new Error("Enter their existing login ID.");
+      const { data: o } = await admin.from("business_owners").select("id, user_id, is_ceo, business_id").eq("id", ownerId).maybeSingle();
+      if (!o) throw new Error("Shareholder not found.");
+      if (o.is_ceo) throw new Error("The CEO already signs in with the CEO account.");
+      if (o.user_id) throw new Error("This shareholder already has a login.");
+      const { data: src } = await admin.from("business_owners").select("user_id, business_id, is_ceo").eq("login_code", code).not("user_id", "is", null).limit(1).maybeSingle();
+      if (!src?.user_id || src.is_ceo) throw new Error("No shareholder login with that ID.");
+      const { count: emp } = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("id", src.user_id);
+      if ((emp ?? 0) > 0) throw new Error("That login belongs to an employee, not a shareholder.");
+      if (src.business_id === o.business_id) throw new Error("That login already belongs to a shareholder of this business.");
+      const { error } = await admin.from("business_owners").update({ user_id: src.user_id, login_code: code, active: true }).eq("id", ownerId);
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
     if (action === "set_shareholder_active") {
       const ownerId = String(body.owner_id ?? "");
       const active = !!body.active;
@@ -112,7 +131,9 @@ Deno.serve(async (req) => {
       if (!o?.user_id || o.is_ceo) throw new Error("This shareholder has no login.");
       const { error } = await admin.from("business_owners").update({ active }).eq("id", ownerId);
       if (error) throw error;
-      const { error: bErr } = await admin.auth.admin.updateUserById(o.user_id, { ban_duration: active ? "none" : "876000h" });
+      // One login can cover several businesses: only lock the account when no active holding is left.
+      const { count } = await admin.from("business_owners").select("id", { count: "exact", head: true }).eq("user_id", o.user_id).eq("active", true);
+      const { error: bErr } = await admin.auth.admin.updateUserById(o.user_id, { ban_duration: active || (count ?? 0) > 0 ? "none" : "876000h" });
       if (bErr) throw bErr;
       return json({ ok: true });
     }

@@ -84,14 +84,14 @@ export default function OwnerLayout() {
     <div className={"shell" + (open ? " nav-open" : "")}>
       <header className="mobile-bar">
         <button className="icon-btn" aria-label="Open menu" onClick={() => setOpen(true)}><Ico d="menu" size={22} /></button>
-        <img src="/logo-mark.png" alt="" className="mb-logo" /><span className="brand">Leo-Ahema Ventures</span>
+        <img src="/logo-mark.png" alt="" className="mb-logo" /><span className="brand">ARLEOSA Group</span>
         <Bell to="/owner/notifications" />
       </header>
       <div className="scrim" onClick={() => setOpen(false)} />
       <aside className="sidebar" aria-label="Main menu">
         <div className="sb-brand">
           <img className="logo" src="/logo-mark.png" alt="" />
-          <div><b>Leo-Ahema Ventures</b><small>CEO Dashboard</small></div>
+          <div><b>ARLEOSA GROUP LIMITED</b><small>Business Management System</small></div>
           <span className="sb-bell"><Bell to="/owner/notifications" /></span>
         </div>
         <NavLink to="/owner/record" className="sb-cta"><Ico d="plus" /> Record entry</NavLink>
@@ -108,7 +108,7 @@ export default function OwnerLayout() {
           <Item to="/owner/customers" icon="users">Customers</Item>
           <Item to="/owner/debts" icon="debt">Debtors &amp; creditors</Item>
           <Item to="/owner/projects" icon="proj">Project work</Item>
-          <Item to="/owner/owners" icon="users">Owners &amp; capital</Item>
+          <Item to="/owner/owners" icon="users">Shareholders &amp; capital</Item>
           <div className="sec">Staff</div>
           <Item to="/owner/performance" icon="perf">Staff performance</Item>
           <Item to="/owner/clock-in" icon="clock">My clock-in</Item>

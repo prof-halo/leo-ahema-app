@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { ErrorBox, Modal } from "../../components";
 import { supabase } from "../../lib/supabase";
 import { cedi, dateOnly, randomPassword } from "../../lib/format";
-import { AssetRegister, DRAW_LABEL, KIND_LABEL, OwnershipTable, ownership, periodResult, today, useOwnersData, type Drawing, type Owner } from "../../lib/owners";
+import { AssetRegister, DRAW_LABEL, KIND_LABEL, OwnershipTable, ownership, pct, periodResult, today, useOwnersData, type Drawing, type Owner } from "../../lib/owners";
+import { DividendsAdmin, EditOwner, HistoryAdmin, LinkForm, PortalAdmin } from "./ShareholderAdmin";
 
-async function adminCall(body: Record<string, unknown>) {
+export async function adminCall(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke("admin-users", { body });
   if (error) {
     let msg = error.message;
@@ -15,23 +16,34 @@ async function adminCall(body: Record<string, unknown>) {
   return data;
 }
 
-/** CEO: owners of a business, their capital and profit shares, capital items, and shareholder logins. */
+type Tab = "register" | "dividends" | "portal" | "history";
+const TAB_LABEL: Record<Tab, string> = { register: "Register & capital", dividends: "Dividends & cash", portal: "Announcements & documents", history: "Activity & history" };
+const BIZ_ORDER = ["LeoPrints", "Ahema Aqua", "LeoNet Wifi", "PATH Group Limited"];
+
+/** CEO: each business's shareholders, capital, loans, dividends, portal content and history. Every business is kept separate. */
 export default function Owners() {
   const [biz, setBiz] = useState<{ id: string; name: string }[]>([]);
-  const [bid, setBid] = useState<string>("");
-  useEffect(() => { void supabase.from("businesses").select("id, name").order("name").then(({ data }) => {
-    const l = (data ?? []) as { id: string; name: string }[]; setBiz(l); setBid((l.find((b) => b.name === "LeoPrints") ?? l[0])?.id ?? "");
+  const [bid, setBid] = useState<string>(() => sessionStorage.getItem("la_owners_biz") ?? "");
+  const [tab, setTab] = useState<Tab>("register");
+  useEffect(() => { void supabase.from("businesses").select("id, name").then(({ data }) => {
+    const l = ((data ?? []) as { id: string; name: string }[]).sort((a, b) => (BIZ_ORDER.indexOf(a.name) + 99 * +!BIZ_ORDER.includes(a.name)) - (BIZ_ORDER.indexOf(b.name) + 99 * +!BIZ_ORDER.includes(b.name)));
+    setBiz(l); setBid((x) => (l.some((b) => b.id === x) ? x : (l.find((b) => b.name === "LeoPrints") ?? l[0])?.id ?? ""));
   }); }, []);
-  const { data, err, reload } = useOwnersData(bid);
-  const [modal, setModal] = useState<"owner" | "capital" | "drawing" | "item" | { login: Owner } | { reset: Owner } | null>(null);
+  useEffect(() => { if (bid) sessionStorage.setItem("la_owners_biz", bid); }, [bid]);
+  const { data, err, reload } = useOwnersData(bid, { txns: false });
+  const [modal, setModal] = useState<"owner" | "capital" | "drawing" | "item" | { login: Owner } | { reset: Owner } | { edit: Owner } | { link: Owner } | null>(null);
   const [msg, setMsg] = useState<string | null>(null); const [e2, setE2] = useState<string | null>(null);
   const name = (id: string | null) => data?.owners.find((o) => o.id === id)?.full_name ?? "";
   const bizName = biz.find((b) => b.id === bid)?.name ?? "";
+  const [loans, setLoans] = useState<{ id: string; owner_id: string; party: string; amount: number; paid: number; start_date: string; status: string; loan_kind: string | null; description: string | null }[]>([]);
+  useEffect(() => { setLoans([]); if (bid) void supabase.from("debts").select("id, owner_id, party, amount, paid, start_date, status, loan_kind, description").eq("business_id", bid).not("owner_id", "is", null).order("start_date").then(({ data }) => setLoans((data ?? []) as typeof loans)); }, [bid, data]);
 
-  async function del(table: string, id: string, what: string) {
-    if (!confirm(`Delete this ${what}?`)) return;
-    const { error } = await supabase.from(table).delete().eq("id", id);
-    if (error) setE2(error.message); else void reload();
+  async function reverse(table: "owner_capital" | "owner_drawings", id: string, what: string) {
+    const reason = prompt(`Reverse this ${what}? The entry stays on record, marked reversed. Reason:`);
+    if (!reason?.trim()) return;
+    setE2(null);
+    const { error } = await supabase.rpc("reverse_owner_entry", { p_table: table, p_id: id, p_reason: reason.trim() });
+    if (error) setE2(error.message); else { setMsg(`The ${what} was reversed.`); void reload(); }
   }
   async function toggleActive(o: Owner) {
     setE2(null);
@@ -40,51 +52,85 @@ export default function Owners() {
 
   const r = data ? periodResult(data, "1900-01-01", today()) : null;
   const o = data ? ownership(data) : null;
+  const shares = data?.biz?.ownership_basis === "shares";
+  const allocPct = data ? data.register.filter((x) => x.status === "active").reduce((a, x) => a + x.pct, 0) : 0;
+  const allocShares = data ? data.owners.filter((x) => x.status !== "exited").reduce((a, x) => a + (+(x.shares ?? 0)), 0) : 0;
+  const issued = +(data?.biz?.shares_in_issue ?? 0);
   return (
     <div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-        <h1 style={{ margin: 0 }}>Owners &amp; capital</h1>
-        <select value={bid} onChange={(e) => setBid(e.target.value)} style={{ width: "auto" }}>{biz.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
-      </div>
-      <p className="muted">Who owns {bizName || "the business"}, the capital each owner put in, profit shares paid out, and setup items and equipment. Shareholders can sign in and see only {bizName || "their business"}.</p>
+      <div className="group-title">ARLEOSA GROUP LIMITED – Business Management System</div>
+      <h1 style={{ margin: "0 0 4px" }}>Shareholders &amp; capital</h1>
+      <div className="biz-tabs" role="tablist" aria-label="Business">{biz.map((b) => <button key={b.id} role="tab" aria-selected={bid === b.id} className={bid === b.id ? "on" : ""} onClick={() => { setBid(b.id); setMsg(null); setE2(null); }}>{b.name}</button>)}</div>
+      <div className="period" role="tablist" aria-label="Section" style={{ marginBottom: 10 }}>{(Object.keys(TAB_LABEL) as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{TAB_LABEL[t]}</button>)}</div>
       <ErrorBox msg={err ?? e2} />{msg ? <div className="alert ok">{msg}</div> : null}
-      {!data || !r || !o ? <p className="muted">Loading…</p> : <>
+      {!data || !r || !o ? <p className="muted">Loading…</p> : tab === "dividends" ? <DividendsAdmin d={data} onChange={reload} /> : tab === "portal" ? <PortalAdmin businessId={bid} bizName={bizName} /> : tab === "history" ? <HistoryAdmin d={data} /> : <>
+        <p className="muted" style={{ marginTop: 0 }}>Who owns {bizName}, the capital each shareholder put in, loans, profit shares and equipment. {bizName}'s records are kept apart from every other business. Shareholders sign in and see only the businesses they hold shares in.</p>
         <div className="pay-kpis">
           <div className="pay-kpi"><small>Capital put in</small><b>{cedi(o.total)}</b></div>
           <div className="pay-kpi"><small>Net profit (all time)</small><b className={r.net < 0 ? "amt-out" : "amt-in"}>{cedi(r.net)}</b></div>
-          <div className="pay-kpi"><small>Profit shares paid</small><b>{cedi(data.drawings.filter((x) => x.kind === "profit_share").reduce((a, x) => a + +x.amount, 0))}</b></div>
+          <div className="pay-kpi"><small>Profit shares &amp; dividends paid</small><b>{cedi(data.register.reduce((a, x) => a + x.profit_shares, 0))}</b></div>
+          <div className="pay-kpi"><small>Owed to shareholders (loans)</small><b>{cedi(data.register.reduce((a, x) => a + x.loans_to_business, 0))}</b></div>
           <div className="pay-kpi"><small>Assets at book value</small><b>{cedi(o.assetBook)}</b></div>
+        </div>
+        <div className={"alert " + (Math.abs(allocPct - 1) < 0.00001 ? "ok" : "info")} style={{ marginTop: 8 }}>
+          {shares ? <>Shares: <b>{allocShares}</b> of <b>{issued}</b> in issue allocated ({(allocPct * 100).toFixed(2)}%).{issued - allocShares > 0 ? ` ${issued - allocShares} shares are unallocated: they belong to no one, so no one's % includes them, and they are left out of dividends until the CEO allocates them.` : " Ownership adds up to 100%."}</>
+            : data.biz?.ownership_basis === "stated" ? <>Stated ownership adds up to <b>{(allocPct * 100).toFixed(2)}%</b>.{allocPct < 0.99999 ? " The rest is unallocated and is left out of dividends." : ""}</>
+            : <>Ownership follows capital put in, so it always adds up to 100% ({(allocPct * 100).toFixed(2)}%).</>}
         </div>
         <div className="row" style={{ gap: 6, flexWrap: "wrap", margin: "8px 0" }}>
           <button className="btn small" onClick={() => setModal("capital")}>Add capital</button>
           <button className="btn small" onClick={() => setModal("drawing")}>Record profit share / owner loan</button>
           <button className="btn small secondary" onClick={() => setModal("item")}>Add capital item</button>
-          <button className="btn small secondary" onClick={() => setModal("owner")}>Add owner</button>
+          <button className="btn small secondary" onClick={() => setModal("owner")}>Add shareholder</button>
         </div>
+
+        <div className="card" style={{ overflowX: "auto" }}>
+          <h2 style={{ fontSize: 16, marginTop: 0 }}>Shareholder register</h2>
+          <table className="data">
+            <thead><tr><th>Shareholder</th><th>Role</th><th>Status</th>{shares ? <th className="num">Shares</th> : null}<th className="num">Ownership</th><th className="num">Capital</th><th>Can see</th><th></th></tr></thead>
+            <tbody>{data.owners.map((ow) => { const g = data.register.find((x) => x.owner_id === ow.id); const perm = (v: boolean | null | undefined, dflt: boolean) => (v ?? dflt);
+              const see = [ow.can_view_transactions !== false ? "transactions" : "", ow.can_view_documents !== false ? "documents" : "", perm(ow.can_view_register, data.biz?.shareholders_see_register ?? true) ? "register" : ""].filter(Boolean).join(", ");
+              return <tr key={ow.id} style={ow.status === "exited" ? { opacity: .55 } : undefined}><td><b>{ow.full_name}</b>{ow.is_ceo ? <span className="muted"> · CEO</span> : null}</td><td style={{ textTransform: "capitalize" }}>{ow.shareholder_role ?? "ordinary"}</td><td>{ow.status ?? "active"}</td>
+                {shares ? <td className="num">{ow.shares ?? "—"}</td> : null}<td className="num"><b>{g ? pct(g.pct) : "—"}</b></td><td className="num">{cedi(g?.capital ?? 0)}</td><td className="muted" style={{ fontSize: 12 }}>{ow.is_ceo ? "everything" : see || "dashboard only"}</td>
+                <td><button className="btn small secondary" onClick={() => setModal({ edit: ow })}>Edit</button></td></tr>; })}</tbody>
+          </table>
+        </div>
+
         <OwnershipTable d={data} />
 
         <div className="card">
           <h2 style={{ fontSize: 16, marginTop: 0 }}>Shareholder logins</h2>
-          <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>A shareholder signs in with their login ID (like an Employee ID) and sees only {bizName}: dashboard, transactions, monthly statement and ownership. They cannot change anything or see other businesses, staff pay or attendance.</p>
+          <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>A shareholder signs in with their login ID and sees only the businesses they hold shares in, read-only. They never see staff pay, attendance or other shareholders' personal details. Someone who holds shares in two businesses can use one login for both: use <b>Use existing login</b>.</p>
           {data.owners.map((ow) => (
             <div key={ow.id} className="list-item" style={{ flexWrap: "wrap", gap: 6 }}>
               <span><b>{ow.full_name}</b>{ow.is_ceo ? <span className="muted"> · CEO (uses the CEO account)</span> : ow.user_id ? <span className="muted"> · login <b>{ow.login_code}</b> · {ow.active ? <span className="badge ok">active</span> : <span className="badge warn">blocked</span>}</span> : <span className="muted"> · no login yet</span>}</span>
               {ow.is_ceo ? null : ow.user_id ? <span className="acts"><button className="btn small secondary" onClick={() => setModal({ reset: ow })}>Reset password</button> <button className="btn small secondary" onClick={() => toggleActive(ow)}>{ow.active ? "Block login" : "Unblock"}</button></span>
-                : <button className="btn small" onClick={() => setModal({ login: ow })}>Create login</button>}
+                : <span className="acts"><button className="btn small" onClick={() => setModal({ login: ow })}>Create login</button> <button className="btn small secondary" onClick={() => setModal({ link: ow })}>Use existing login</button></span>}
             </div>))}
         </div>
 
         <div className="card">
           <h2 style={{ fontSize: 16, marginTop: 0 }}>Capital contributions</h2>
           {data.capital.slice().reverse().map((c) => (
-            <div key={c.id} className="list-item"><span><b>{name(c.owner_id)}</b> · {dateOnly(c.contributed_on)} · {c.form === "in_kind" ? "In kind" : "Cash"}{c.details && c.details !== "Cash" ? <span className="muted"> · {c.details}</span> : null}</span><span className="acts"><b>{cedi(c.amount)}</b> <button className="btn small secondary" onClick={() => del("owner_capital", c.id, "capital entry")}>Delete</button></span></div>))}
+            <div key={c.id} className="list-item" style={c.status === "reversed" ? { opacity: .5 } : undefined}><span><b>{name(c.owner_id)}</b> · {dateOnly(c.contributed_on)} · {c.kind === "additional_capital" ? "Additional capital" : "Share capital"} · {c.form === "in_kind" ? "In kind" : "Cash"}{c.details && c.details !== "Cash" ? <span className="muted"> · {c.details}</span> : null}{c.reference ? <span className="muted"> · ref {c.reference}</span> : null}
+              {c.status === "reversed" ? <div className="muted" style={{ fontSize: 12 }}>Reversed{c.reversed_reason ? `: ${c.reversed_reason}` : ""}</div> : null}</span>
+              <span className="acts"><b>{cedi(c.amount)}</b> {c.status !== "reversed" ? <button className="btn small secondary" onClick={() => reverse("owner_capital", c.id, "capital entry")}>Reverse</button> : null}</span></div>))}
+        </div>
+
+        <div className="card">
+          <h2 style={{ fontSize: 16, marginTop: 0 }}>Shareholder loans &amp; advances to the business</h2>
+          {!loans.length ? <p className="muted">None.</p> : loans.map((l) => (
+            <div key={l.id} className="list-item"><span><b>{name(l.owner_id) || l.party}</b> · {l.loan_kind === "shareholder_advance" ? "Advance" : "Loan"} · {dateOnly(l.start_date)}{l.description ? <span className="muted"> · {l.description}</span> : null}</span>
+              <span className="acts">{cedi(l.amount)} <span className="muted">· repaid {cedi(l.paid)} · owed</span> <b>{cedi(+l.amount - +l.paid)}</b></span></div>))}
+          <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>Money a shareholder lent the business. It is a liability (owed back), not capital and not income. Record repayments under Debtors &amp; creditors.</p>
         </div>
 
         <div className="card">
           <h2 style={{ fontSize: 16, marginTop: 0 }}>Profit shares &amp; owner loans</h2>
           {data.drawings.length === 0 ? <p className="muted">None yet.</p> : data.drawings.slice().reverse().map((x) => (
-            <div key={x.id} className="list-item"><span><b>{DRAW_LABEL[x.kind]}</b> · {name(x.owner_id)} · {dateOnly(x.paid_on)}{x.note ? <span className="muted"> · {x.note}</span> : null}</span><span className="acts"><b>{cedi(x.amount)}</b> <button className="btn small secondary" onClick={() => del("owner_drawings", x.id, "entry")}>Delete</button></span></div>))}
-          <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>Profit shares are paid out of profit, so they are not business expenses. Record them here, not under Record entry.</p>
+            <div key={x.id} className="list-item" style={x.status === "reversed" ? { opacity: .5 } : undefined}><span><b>{DRAW_LABEL[x.kind]}</b> · {name(x.owner_id)} · {dateOnly(x.paid_on)}{x.note ? <span className="muted"> · {x.note}</span> : null}{x.status === "reversed" ? <div className="muted" style={{ fontSize: 12 }}>Reversed{x.reversed_reason ? `: ${x.reversed_reason}` : ""}</div> : null}</span>
+              <span className="acts"><b>{cedi(x.amount)}</b> {x.status !== "reversed" ? <button className="btn small secondary" onClick={() => reverse("owner_drawings", x.id, "entry")}>Reverse</button> : null}</span></div>))}
+          <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>Profit shares are paid out of profit, so they are not business expenses. For a formal dividend to all shareholders, use Dividends &amp; cash.</p>
         </div>
 
         <AssetRegister d={data} />
@@ -95,7 +141,9 @@ export default function Owners() {
       {modal === "drawing" && data ? <DrawingForm owners={data.owners} onClose={() => setModal(null)} onDone={() => { setModal(null); void reload(); }} /> : null}
       {modal === "item" ? <ItemForm businessId={bid} onClose={() => setModal(null)} onDone={() => { setModal(null); void reload(); }} /> : null}
       {modal && typeof modal === "object" && "login" in modal ? <LoginForm owner={modal.login} onClose={() => setModal(null)} onDone={(m) => { setModal(null); setMsg(m); void reload(); }} /> : null}
+      {modal && typeof modal === "object" && "link" in modal ? <LinkForm owner={modal.link} onClose={() => setModal(null)} onDone={(m) => { setModal(null); setMsg(m); void reload(); }} /> : null}
       {modal && typeof modal === "object" && "reset" in modal ? <ResetForm owner={modal.reset} onClose={() => setModal(null)} onDone={(m) => { setModal(null); setMsg(m); }} /> : null}
+      {modal && typeof modal === "object" && "edit" in modal && data ? <EditOwner owner={modal.edit} d={data} onClose={() => setModal(null)} onDone={(m) => { setModal(null); setMsg(m); void reload(); }} /> : null}
     </div>
   );
 }
@@ -103,26 +151,28 @@ export default function Owners() {
 function OwnerForm({ businessId, onClose, onDone }: { businessId: string; onClose: () => void; onDone: () => void }) {
   const [n, setN] = useState(""); const [phone, setPhone] = useState(""); const [err, setErr] = useState<string | null>(null);
   async function save() {
-    if (n.trim().length < 2) return setErr("Enter the owner's name.");
+    if (n.trim().length < 2) return setErr("Enter the shareholder's name.");
     const { error } = await supabase.from("business_owners").insert({ business_id: businessId, full_name: n.trim(), phone: phone.trim() || null });
     if (error) setErr(error.message); else onDone();
   }
-  return <Modal title="Add owner" onClose={onClose}><ErrorBox msg={err} /><label>Full name</label><input value={n} onChange={(e) => setN(e.target.value)} /><label>Phone (optional)</label><input value={phone} onChange={(e) => setPhone(e.target.value)} /><button className="btn block" style={{ marginTop: 10 }} onClick={save}>Save</button></Modal>;
+  return <Modal title="Add shareholder" onClose={onClose}><ErrorBox msg={err} /><label>Full name</label><input value={n} onChange={(e) => setN(e.target.value)} /><label>Phone (optional)</label><input value={phone} onChange={(e) => setPhone(e.target.value)} /><button className="btn block" style={{ marginTop: 10 }} onClick={save}>Save</button></Modal>;
 }
 
 function CapitalForm({ owners, onClose, onDone }: { owners: Owner[]; onClose: () => void; onDone: () => void }) {
-  const [ow, setOw] = useState(owners[0]?.id ?? ""); const [d, setD] = useState(today()); const [a, setA] = useState(""); const [form, setForm] = useState<"cash" | "in_kind">("cash"); const [det, setDet] = useState(""); const [err, setErr] = useState<string | null>(null);
+  const [ow, setOw] = useState(owners[0]?.id ?? ""); const [d, setD] = useState(today()); const [a, setA] = useState(""); const [form, setForm] = useState<"cash" | "in_kind">("cash"); const [det, setDet] = useState(""); const [kind, setKind] = useState<"share_capital" | "additional_capital">("share_capital"); const [ref, setRef] = useState(""); const [err, setErr] = useState<string | null>(null);
   async function save() {
     if (!(+a > 0)) return setErr("Enter the amount.");
-    const { error } = await supabase.from("owner_capital").insert({ owner_id: ow, contributed_on: d, amount: +a, form, details: det.trim() || (form === "cash" ? "Cash" : null) });
+    const { error } = await supabase.from("owner_capital").insert({ owner_id: ow, contributed_on: d, amount: +a, form, kind, reference: ref.trim() || null, details: det.trim() || (form === "cash" ? "Cash" : null) });
     if (error) setErr(error.message); else onDone();
   }
   return <Modal title="Add capital" onClose={onClose}><ErrorBox msg={err} />
     <label>Owner</label><select value={ow} onChange={(e) => setOw(e.target.value)}>{owners.map((o) => <option key={o.id} value={o.id}>{o.full_name}</option>)}</select>
     <div className="row"><div style={{ flex: 1 }}><label>Date</label><input type="date" value={d} onChange={(e) => setD(e.target.value)} /></div><div style={{ flex: 1 }}><label>Amount (GH₵)</label><input type="number" min="0" step="0.01" value={a} onChange={(e) => setA(e.target.value)} /></div></div>
+    <label>Type</label><div className="chips"><button type="button" className={"chip" + (kind === "share_capital" ? " on" : "")} onClick={() => setKind("share_capital")}>Share capital (initial)</button><button type="button" className={"chip" + (kind === "additional_capital" ? " on" : "")} onClick={() => setKind("additional_capital")}>Additional capital</button></div>
     <label>Form</label><div className="chips"><button type="button" className={"chip" + (form === "cash" ? " on" : "")} onClick={() => setForm("cash")}>Cash</button><button type="button" className={"chip" + (form === "in_kind" ? " on" : "")} onClick={() => setForm("in_kind")}>In kind (item brought in)</button></div>
     <label>Details</label><input value={det} onChange={(e) => setDet(e.target.value)} placeholder={form === "cash" ? "e.g. MoMo transfer" : "e.g. printer, valued at…"} />
-    <p className="muted" style={{ fontSize: 13 }}>Capital changes each owner's share %. For an item brought in, also add it under Add capital item so it is depreciated.</p>
+    <label>Reference (optional)</label><input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="receipt, MoMo or bank reference" />
+    <p className="muted" style={{ fontSize: 13 }}>Money a shareholder lends the business is not capital: record it under Debtors &amp; creditors as money we owe. Where ownership follows capital, capital changes each owner's share %. For an item brought in, also add it under Add capital item so it is depreciated.</p>
     <button className="btn block" onClick={save}>Save</button></Modal>;
 }
 

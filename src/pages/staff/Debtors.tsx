@@ -4,6 +4,7 @@ import { useAuth } from "../../lib/auth";
 import { cedi, dateOnly } from "../../lib/format";
 import { supabase } from "../../lib/supabase";
 import { CustomerBalance } from "../../lib/customerPay";
+import { useRefData } from "../../lib/useRef";
 
 export interface DebtorRow {
   source: "debt" | "project" | "delivery"; item_id: string; customer_id: string | null; party: string; phone: string | null;
@@ -17,7 +18,7 @@ const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/A
 export default function StaffDebtors() {
   const [rows, setRows] = useState<DebtorRow[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const [q, setQ] = useState(""); const [mine, setMine] = useState(false);
-  const [pay, setPay] = useState<DebtorRow | null>(null); const [msg, setMsg] = useState<string | null>(null);
+  const [pay, setPay] = useState<DebtorRow | null>(null); const [msg, setMsg] = useState<string | null>(null); const [adding, setAdding] = useState(false);
   const me = useAuth().profile?.full_name ?? "";
   const load = () => supabase.rpc("debtors_list").then(({ data, error }) => { if (error) setErr(error.message); else setRows(((data as DebtorRow[]) ?? []).sort((a, b) => +b.outstanding - +a.outstanding)); });
   useEffect(() => { void load(); }, []);
@@ -28,7 +29,7 @@ export default function StaffDebtors() {
     <>
       <TopBar back="/" />
       <div className="page">
-        <h1>Debtors</h1>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}><h1 style={{ margin: 0 }}>Debtors</h1><button className="btn small" onClick={() => setAdding(true)}>+ Add debtor</button></div>
         <p className="muted" style={{ marginTop: 0 }}>Everyone who still owes the business, and who recorded it.</p>
         <ErrorBox msg={err} />{msg ? <div className="alert ok">{msg}</div> : null}
         <div className="kpi" style={{ marginBottom: 12 }}><div className="k">Owed to the business{mine ? " (recorded by me)" : ""}</div>
@@ -58,9 +59,42 @@ export default function StaffDebtors() {
           {rows !== null && !shown.length ? <p className="muted">{q || mine ? "No debtors match." : "Nobody owes the business right now."}</p> : null}
         </div>
       </div>
+      {adding ? <AddDebtor onClose={() => setAdding(false)} onDone={(m) => { setAdding(false); setMsg(m); void load(); }} /> : null}
       {pay && pay.customer_id ? <Modal title={`Payment from ${pay.party}`} onClose={() => setPay(null)}>
         <CustomerBalance customer={{ id: pay.customer_id, name: pay.party }} onPaid={(m) => { setMsg(m); void load(); }} />
       </Modal> : null}
     </>
+  );
+}
+
+/** Staff: record that someone owes the business (the CEO is notified). */
+function AddDebtor({ onClose, onDone }: { onClose: () => void; onDone: (m: string) => void }) {
+  const { businesses } = useRefData();
+  const [biz, setBiz] = useState(""); const [party, setParty] = useState(""); const [phone, setPhone] = useState(""); const [amount, setAmount] = useState(""); const [desc, setDesc] = useState(""); const [due, setDue] = useState("");
+  const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  useEffect(() => { if (!biz && businesses.length === 1) setBiz(businesses[0].id); }, [businesses]);
+  async function save() {
+    setErr(null);
+    if (!biz) return setErr("Choose the business.");
+    if (party.trim().length < 2) return setErr("Enter the name of the person who owes.");
+    if (!(+amount > 0)) return setErr("Enter the amount owed.");
+    if (phone.trim() && !/^[+\d][\d\s-]{6,}$/.test(phone.trim())) return setErr("Check the phone number.");
+    setBusy(true);
+    const { error } = await supabase.rpc("staff_add_debtor", { p_business: biz, p_party: party.trim(), p_phone: phone.trim(), p_amount: +amount, p_description: desc.trim(), p_due: due || null });
+    setBusy(false);
+    if (error) setErr(error.message); else onDone(`${party.trim()} added as owing ${cedi(+amount)}. The CEO has been told.`);
+  }
+  return (
+    <Modal title="Add a debtor" onClose={onClose}>
+      <ErrorBox msg={err} />
+      <label>Business</label><select value={biz} onChange={(e) => setBiz(e.target.value)}><option value="">Choose…</option>{businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+      <label>Name of the person or company</label><input value={party} onChange={(e) => setParty(e.target.value)} />
+      <label>Phone</label><input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="e.g. 024 000 0000" />
+      <div className="row"><div style={{ flex: 1 }}><label>Amount owed (GH₵)</label><input type="number" min="0" step="0.01" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
+        <div style={{ flex: 1 }}><label>Due date (optional)</label><input type="date" min={today()} value={due} onChange={(e) => setDue(e.target.value)} /></div></div>
+      <label>What it is for</label><input value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="e.g. 20 bags of water on credit" />
+      <p className="muted" style={{ fontSize: 13 }}>This records money owed only. If you also made a sale, record the sale as usual.</p>
+      <button className="btn block" disabled={busy} onClick={save}>{busy ? "Saving…" : "Add debtor"}</button>
+    </Modal>
   );
 }

@@ -21,7 +21,7 @@ function presetRange(p: Preset): [string, string] {
   return [iso(new Date(y, m, 1)), iso(now)];
 }
 
-const BIZ_COLOR: Record<string, string> = { LeoPrints: "var(--b1)", "LeoNet Wifi": "var(--b2)", "Ahema Aqua": "var(--b3)" };
+const BIZ_COLOR: Record<string, string> = { LeoPrints: "var(--b1)", "Ahema Aqua": "var(--b3)", "LeoNet Wifi": "var(--b2)", "PATH Group Limited": "var(--b4)" };
 const bizColor = (n: string) => BIZ_COLOR[n] ?? "var(--muted)";
 const short = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const long = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -146,6 +146,8 @@ export default function Overview() {
   const order = Object.keys(BIZ_COLOR);
   const bizRows = [...(s?.by_business ?? [])].sort((a, b) => (order.indexOf(a.name) + 99 * +!order.includes(a.name)) - (order.indexOf(b.name) + 99 * +!order.includes(b.name))).map((b) => ({ ...b, income: +b.income, expense: +b.expense, net: +b.income - +b.expense }));
   const best = [...bizRows].sort((a, b) => b.net - a.net)[0];
+  const [ceoPct, setCeoPct] = useState<Record<string, number>>({});
+  useEffect(() => { void supabase.rpc("ceo_ownership").then(({ data }) => setCeoPct(Object.fromEntries(((data ?? []) as { business_name: string; pct: number }[]).map((r) => [r.business_name, +r.pct])))); }, []);
 
   // "All time": from the first recorded transaction to today.
   async function allTime() {
@@ -165,7 +167,7 @@ export default function Overview() {
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 8 }}>
-        <div><h1 style={{ marginBottom: 2 }}>CEO Dashboard</h1><div className="muted">{range.businessName} · {preset === "all" ? `All time (${long(from)} – ${long(to)})` : `${short(from)} – ${short(to)}`}</div></div>
+        <div><div className="group-title">ARLEOSA GROUP LIMITED – Business Management System</div><h1 style={{ marginBottom: 2 }}>CEO Dashboard</h1><div className="muted">{range.businessName} · {preset === "all" ? `All time (${long(from)} – ${long(to)})` : `${short(from)} – ${short(to)}`}</div></div>
         <div>
           <button className="btn small secondary" disabled={!s || !!busy} onClick={() => run("xlsx")}>Export Excel</button>{" "}
           <button className="btn small secondary" disabled={!s || !!busy} onClick={() => run("pdf")}>Export PDF</button>
@@ -173,7 +175,11 @@ export default function Overview() {
       </div>
       <div className="dash-filters">
         <div className="period" role="tablist" aria-label="Time period">{P.map(([k, l]) => <button key={k} role="tab" aria-selected={preset === k} className={preset === k ? "on" : ""} onClick={() => { setPreset(k); if (k === "all") void allTime(); else if (k !== "custom") setRange(presetRange(k)); }}>{l}</button>)}</div>
-        <select className="seg-select" aria-label="Business" value={biz} onChange={(e) => setBiz(e.target.value)}><option value="">All businesses</option>{businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+      </div>
+      <div className="biz-tabs" role="tablist" aria-label="Business">
+        <button role="tab" aria-selected={!biz} className={!biz ? "on" : ""} onClick={() => setBiz("")}>All</button>
+        {[...businesses].sort((a, b) => (order.indexOf(a.name) + 99 * +!order.includes(a.name)) - (order.indexOf(b.name) + 99 * +!order.includes(b.name))).map((b) =>
+          <button key={b.id} role="tab" aria-selected={biz === b.id} className={biz === b.id ? "on" : ""} style={{ ["--bc" as string]: bizColor(b.name) }} onClick={() => setBiz(b.id)}>{b.name}</button>)}
       </div>
       {preset === "custom" ? <div className="dash-custom">
         <label>From <input type="date" value={from} max={to} onChange={(e) => setRange([e.target.value, to])} /></label>
@@ -221,6 +227,7 @@ export default function Overview() {
           })}
         </div>
 
+        <AttributableShare rows={bizRows} shares={ceoPct} single={!!biz} />
         <TargetsCard businesses={businesses} />
         <StaffPay />
 
@@ -260,6 +267,25 @@ export default function Overview() {
           </div>
         </div>
       </>}
+    </div>
+  );
+}
+
+/** Full-company results next to the CEO's own share (PATH Group counts at the CEO's shareholding, not 100%). */
+function AttributableShare({ rows, shares, single }: { rows: { name: string; income: number; expense: number; net: number }[]; shares: Record<string, number>; single: boolean }) {
+  if (!rows.length || !Object.keys(shares).length) return null;
+  const list = rows.map((r) => { const p = shares[r.name] ?? 1; return { ...r, p, mine: r.net * p }; });
+  const full = list.reduce((a, r) => a + r.net, 0), mine = list.reduce((a, r) => a + r.mine, 0);
+  const sgn = (n: number) => `${n < 0 ? "−" : ""}${cedi(Math.abs(n))}`;
+  return (
+    <div className="card">
+      <h2 style={{ marginTop: 0 }}>Company results and your attributable share</h2>
+      <p className="muted" style={{ marginTop: 0 }}>Company figures are always shown in full. Your share counts each business at your ownership, so PATH Group Limited counts at your shareholding, not 100%. Before depreciation, as on this dashboard.</p>
+      <div className="table-wrap"><table className="data pnl-table">
+        <thead><tr><th>Business</th><th className="num">Company net (100%)</th><th className="num">Your ownership</th><th className="num">Your share</th></tr></thead>
+        <tbody>{list.map((r) => <tr key={r.name}><td>{r.name}</td><td className={"num " + (r.net < 0 ? "neg" : "pos")}>{sgn(r.net)}</td><td className="num">{(r.p * 100).toFixed(2)}%</td><td className={"num " + (r.mine < 0 ? "neg" : "pos")}>{sgn(r.mine)}</td></tr>)}
+          {!single && list.length > 1 ? <tr className="net"><td>Total</td><td className={"num " + (full < 0 ? "neg" : "pos")}>{sgn(full)}</td><td className="num"></td><td className={"num " + (mine < 0 ? "neg" : "pos")}>{sgn(mine)}</td></tr> : null}</tbody>
+      </table></div>
     </div>
   );
 }

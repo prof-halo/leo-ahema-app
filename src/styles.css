@@ -538,3 +538,17 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .salary-bill details { flex-basis: 100%; }
 .salary-bill .sb-list { width: 100%; max-width: 420px; margin-top: 6px; font-size: 14px; }
 .salary-bill .sb-list td { padding: 3px 0; border-bottom: 1px solid var(--line); }
+
+/* P&L statements: figures centred (owner request, Dec 16) */
+.pnl-table th.num, .pnl-table td.num, table.data.stmt-table th.num, table.data.stmt-table td.num { text-align: center; }
+.pnl-table td:first-child { min-width: 220px; }
+
+/* ARLEOSA group header, business tabs, PATH branding (Dec 16) */
+:root { --b4: #6b4fb3; }
+.group-title { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--muted); text-transform: uppercase; }
+.biz-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 12px; }
+.biz-tabs button { border: 1px solid var(--line); background: #fff; color: var(--navy); border-radius: 999px; padding: 6px 14px; font-weight: 600; cursor: pointer; font-size: 14px; }
+.biz-tabs button.on { background: var(--bc, var(--navy)); border-color: var(--bc, var(--navy)); color: #fff; }
+.mono-mark { display: inline-flex; align-items: center; justify-content: center; background: #0c0c0c; color: #e3b341; font-weight: 800; border-radius: 8px; font-family: Georgia, serif; }
+.sb-brand .mono-mark { width: 40px; height: 40px; font-size: 22px; flex: none; }
+.mobile-bar .mono-mark { width: 28px; height: 28px; font-size: 16px; }

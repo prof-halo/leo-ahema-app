@@ -21,7 +21,7 @@ export default function ProfitLoss({ businesses, scope, setScope }: { businesses
   const [busy, setBusy] = useState<string | null>(null);
 
   const period = kind === "month" ? monthPeriod(year, month) : kind === "quarter" ? quarterPeriod(year, quarter) : kind === "year" ? yearPeriod(year) : customPeriod(from, to);
-  const cols = scope ? businesses.filter((b) => b.id === scope).map((b) => ({ id: b.id, name: b.name })) : businesses.map((b) => ({ id: b.id, name: b.name }));
+  const cols = scope ? businesses.filter((b) => b.id === scope) : businesses;
   const key = `${period.from}|${period.to}|${scope}|${businesses.length}`;
 
   useEffect(() => {
@@ -74,16 +74,18 @@ export default function ProfitLoss({ businesses, scope, setScope }: { businesses
               {shown.income.length ? shown.income.map((l) => <tr key={"i" + l.category}><td className="ind">{l.category}</td>{l.amounts.map((a, i) => <td key={i} className="num">{a ? cedi(a) : "–"}</td>)}</tr>)
                 : <tr><td className="ind muted" colSpan={shown.columns.length + 1}>No income recorded in this period.</td></tr>}
               <tr className="tot"><td>Total revenue</td>{shown.totalIncome.map((a, i) => <td key={i} className="num">{cedi(a)}</td>)}</tr>
-              <tr className="sect"><td colSpan={shown.columns.length + 1}>Expenses</td></tr>
+              <tr className="sect"><td colSpan={shown.columns.length + 1}>Operating expenses</td></tr>
               {shown.expense.length ? shown.expense.map((l) => <tr key={"e" + l.category}><td className="ind">{l.category}</td>{l.amounts.map((a, i) => <td key={i} className="num">{a ? cedi(a) : "–"}</td>)}</tr>)
                 : <tr><td className="ind muted" colSpan={shown.columns.length + 1}>No expenses recorded in this period.</td></tr>}
-              <tr className="tot"><td>Total expenses</td>{shown.totalExpense.map((a, i) => <td key={i} className="num">{cedi(a)}</td>)}</tr>
+              <tr className="tot"><td>Total operating expenses</td>{shown.totalExpense.map((a, i) => <td key={i} className="num">{cedi(a)}</td>)}</tr>
+              <tr className="tot"><td>Profit / (loss) before depreciation</td>{shown.beforeDep.map((a, i) => <td key={i} className="num">{money(a)}</td>)}</tr>
+              <tr><td className="ind">Depreciation of equipment</td>{shown.depreciation.map((a, i) => <td key={i} className="num">{a ? cedi(a) : "–"}</td>)}</tr>
               <tr className="net"><td>Net profit / (loss)</td>{shown.net.map((a, i) => <td key={i} className={"num " + (a < 0 ? "neg" : "pos")}>{money(a)}</td>)}</tr>
               <tr><td className="muted">Profit margin</td>{shown.net.map((a, i) => <td key={i} className="num muted">{margin(a, shown.totalIncome[i])}</td>)}</tr>
             </tbody>
           </table>
         </div>)}
-      <p className="muted" style={{ fontSize: 12, margin: "8px 0 0" }}>Built from every recorded transaction in the period (voided ones left out). Losses are shown in brackets.</p>
+      <p className="muted" style={{ fontSize: 12, margin: "8px 0 0" }}>Built from every recorded transaction in the period (voided ones left out), with equipment depreciation. This is the same statement shareholders see. Losses are shown in brackets.</p>
     </div>
   );
 }
