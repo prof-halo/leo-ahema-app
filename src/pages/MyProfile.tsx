@@ -23,7 +23,7 @@ export default function MyProfile() {
 
   useEffect(() => {
     void (async () => {
-      const q = profile ? supabase.from("profiles").select(COLS).eq("id", uid) : supabase.from("business_owners").select(COLS).eq("user_id", uid);
+      const q = profile ? supabase.from("profiles").select(COLS).eq("id", uid) : supabase.from("business_owners").select(COLS).eq("user_id", uid).order("created_at").limit(1);
       const { data, error } = await q.maybeSingle();
       if (error) { setErr(/column/.test(error.message) ? "Profile details aren't switched on yet. Please ask the CEO to finish the update." : error.message); setLoaded(true); return; }
       const r = (data ?? {}) as Record<string, string | null>;
@@ -41,7 +41,7 @@ export default function MyProfile() {
     setOk("Saved."); setUpdated(new Date().toISOString()); void refresh?.();
   }
 
-  const role = profile ? (profile.role === "owner" ? "Chief Executive Officer" : profile.position || "Employee") : `Shareholder, ${shareholder?.business_name ?? ""}`;
+  const role = profile ? (profile.role === "owner" ? "Chief Executive Officer" : profile.position || "Employee") : `Shareholder, ${(shareholder?.holdings ?? []).map((h) => (h.brand_group === "path" ? "PATH Group Limited" : h.business_name)).join(", ") || shareholder?.business_name || ""}`;
   const loginId = profile ? profile.employee_code : shareholder?.login_code;
 
   return (

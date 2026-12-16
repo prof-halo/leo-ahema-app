@@ -751,3 +751,8 @@ do $$ declare t text; begin
     execute format('create trigger trg_audit_%1$s after insert or update or delete on public.%1$I for each row execute function public.audit_trigger()', t);
   end loop;
 end $$;
+
+-- Added after first apply (16 Dec): one shareholder login may cover several businesses, so the
+-- login ID is unique per business rather than across the whole table. (Applied live.)
+alter table public.business_owners drop constraint if exists business_owners_login_code_key;
+create unique index if not exists business_owners_biz_login_code on public.business_owners (business_id, login_code) where login_code is not null;

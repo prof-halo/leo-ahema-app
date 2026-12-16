@@ -5,7 +5,9 @@ import { signOut, useAuth } from "../../lib/auth";
 import { RefreshAppButton } from "../../lib/webUpdate";
 import { Ico } from "../owner/OwnerLayout";
 import { cedi, dateOnly } from "../../lib/format";
-import { AssetRegister, DrawingsList, OwnershipTable, ownership, pct, periodResult, today, useOwnersData, type OwnersData } from "../../lib/owners";
+import { AssetRegister, DrawingsList, OwnershipTable, activeMonths, monthEnd, ownership, pct, periodResult, today, useOwnersData, type OwnersData } from "../../lib/owners";
+import { supabase } from "../../lib/supabase";
+import { AnnouncementList, DocumentList, logEvent, usePortal } from "../../lib/portal";
 import Privacy from "../Privacy";
 import MyProfile from "../MyProfile";
 import { shareholderPnlPdf, shareholderStatementPdf, type ShPeriod } from "../../lib/shareholderPdf";
@@ -14,33 +16,57 @@ function Item({ to, icon, children, end }: { to: string; icon: string; children:
   return <NavLink to={to} end={end} className={({ isActive }) => "nav-item" + (isActive ? " active" : "")}><Ico d={icon} /><span>{children}</span></NavLink>;
 }
 
-/** Read-only app for a business shareholder: only that business's figures (enforced by the database). */
+/** Overview figures worked out by the database (shareholder_overview). */
+interface Overview { net_profit_all_time: number; dividends_declared: number; dividends_paid: number; dividends_unpaid: number; profit_shares_before_dividends: number; retained_earnings: number;
+  cash: { as_of: string; cash: number; bank: number; momo: number; total: number } | null; creditors: number; shareholder_loans: number; debtors: number; liabilities_total: number;
+  my: { declaration_id: string; declared_on: string; period_from: string; period_to: string; pool: number; pct: number; amount: number; paid: number }[] }
+
+/** Brand mark for the shareholder's business: the lion for Leo-Ahema businesses, a plain monogram for PATH Group. */
+function Mark({ path, cls }: { path: boolean; cls: string }) {
+  return path ? <span className={cls + " mono-mark"} aria-hidden="true">P</span> : <img src="/logo-mark.png" alt="" className={cls} />;
+}
+
+/** Read-only app for a business shareholder: only the businesses they hold shares in (enforced by the database). */
 export default function ShareholderApp() {
   const { shareholder } = useAuth();
-  const { data, err, reload } = useOwnersData(shareholder?.business_id);
+  const holdings = shareholder?.holdings ?? [];
+  const [hid, setHid] = useState<string>(() => localStorage.getItem("la_sh_holding") ?? "");
+  const h = holdings.find((x) => x.id === hid) ?? holdings[0];
+  const { data, err, reload } = useOwnersData(h?.business_id);
+  const [ov, setOv] = useState<Overview | null>(null);
+  useEffect(() => { setOv(null); if (h) void supabase.rpc("shareholder_overview", { p_business: h.business_id }).then(({ data }) => setOv((data ?? null) as Overview | null)); }, [h?.business_id]);
   const [open, setOpen] = useState(false);
   const loc = useLocation();
-  useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [loc.pathname]);
-  const biz = shareholder?.business_name ?? "Business";
+  useEffect(() => { setOpen(false); window.scrollTo(0, 0); if (h) logEvent(h.business_id, "view", loc.pathname); }, [loc.pathname, h?.business_id]);
+  const path = h?.brand_group === "path";
+  const biz = path ? "PATH GROUP LIMITED" : (h?.business_name ?? "Business");
+  const sub = path ? "Shareholder portal" : `${h?.brand_name ?? "Leo-Ahema Ventures"} · Shareholder`;
   const initials = (shareholder?.full_name ?? "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  const me = data?.register.find((r) => r.is_me)?.owner_id ?? h?.id ?? "";
+  const pick = (id: string) => { localStorage.setItem("la_sh_holding", id); setHid(id); };
   return (
     <ShellContext.Provider value={true}>
-      <div className={"shell" + (open ? " nav-open" : "")}>
+      <div className={"shell" + (open ? " nav-open" : "") + (path ? " brand-path" : "")}>
         <header className="mobile-bar">
           <button className="icon-btn" aria-label="Open menu" onClick={() => setOpen(true)}><Ico d="menu" size={22} /></button>
-          <img src="/logo-mark.png" alt="" className="mb-logo" /><span className="brand">{biz}</span>
+          <Mark path={path} cls="mb-logo" /><span className="brand">{biz}</span>
         </header>
         <div className="scrim" onClick={() => setOpen(false)} />
         <aside className="sidebar" aria-label="Main menu">
           <div className="sb-brand">
-            <img className="logo" src="/logo-mark.png" alt="" />
-            <div><b>{biz}</b><small>Shareholder</small></div>
+            <Mark path={path} cls="logo" />
+            <div><b>{biz}</b><small>{sub}</small></div>
           </div>
+          {holdings.length > 1 ? <div style={{ padding: "0 12px 8px" }}><label className="muted" style={{ fontSize: 12 }}>Business</label>
+            <select aria-label="Business" value={h?.id} onChange={(e) => pick(e.target.value)}>{holdings.map((x) => <option key={x.id} value={x.id}>{x.brand_group === "path" ? "PATH Group Limited" : x.business_name}</option>)}</select></div> : null}
           <nav>
             <Item to="/" icon="dash" end>Dashboard</Item>
-            <Item to="/transactions" icon="list">Transactions</Item>
             <Item to="/statement" icon="sheet">Statements &amp; PDFs</Item>
+            {data?.txnsAllowed !== false ? <Item to="/transactions" icon="list">Transactions</Item> : null}
             <Item to="/ownership" icon="users">Ownership &amp; capital</Item>
+            <Item to="/dividends" icon="cash">Dividends</Item>
+            <Item to="/announcements" icon="bell">Announcements &amp; meetings</Item>
+            <Item to="/documents" icon="cloud">Documents</Item>
             <Item to="/profile" icon="user">My profile</Item>
           </nav>
           <div className="sb-foot">
@@ -54,12 +80,15 @@ export default function ShareholderApp() {
         </aside>
         <main className="content">
           <ErrorBox msg={err} />
-          {!data ? <p className="muted">Loading…</p> : (
+          {!data || !h ? <p className="muted">Loading…</p> : (
             <Routes>
-              <Route index element={<Dashboard d={data} biz={biz} me={shareholder!.id} onReload={reload} />} />
-              <Route path="transactions" element={<TxnPage d={data} biz={biz} />} />
-              <Route path="statement" element={<Statement d={data} biz={biz} me={shareholder!.id} />} />
+              <Route index element={<Dashboard d={data} biz={biz} me={me} ov={ov} onReload={reload} />} />
+              <Route path="transactions" element={data.txnsAllowed ? <TxnPage d={data} biz={biz} /> : <Navigate to="/" replace />} />
+              <Route path="statement" element={<Statement d={data} biz={biz} me={me} />} />
               <Route path="ownership" element={<><h1>Ownership &amp; capital</h1><OwnershipTable d={data} /><DrawingsList d={data} /><AssetRegister d={data} /></>} />
+              <Route path="dividends" element={<Dividends ov={ov} biz={biz} />} />
+              <Route path="announcements" element={<PortalPage kind="ann" businessId={h.business_id} biz={biz} />} />
+              <Route path="documents" element={<PortalPage kind="docs" businessId={h.business_id} biz={biz} />} />
               <Route path="privacy" element={<Privacy />} />
               <Route path="profile" element={<MyProfile />} />
               <Route path="*" element={<Navigate to="/" replace />} />
@@ -69,6 +98,41 @@ export default function ShareholderApp() {
         </main>
       </div>
     </ShellContext.Provider>
+  );
+}
+
+function Dividends({ ov, biz }: { ov: Overview | null; biz: string }) {
+  if (!ov) return <p className="muted">Loading…</p>;
+  return (
+    <div>
+      <h1>Dividends</h1>
+      <p className="muted">Dividends are paid only after the company declares and approves them. Accounting profit is not the same as cash available to pay out.</p>
+      <div className="pay-kpis">
+        <div className="pay-kpi"><small>Approved dividends ({biz})</small><b>{cedi(ov.dividends_declared)}</b></div>
+        <div className="pay-kpi"><small>Paid so far</small><b>{cedi(ov.dividends_paid)}</b></div>
+        <div className="pay-kpi"><small>Still to pay</small><b>{cedi(ov.dividends_unpaid)}</b></div>
+        <div className="pay-kpi"><small>Retained earnings</small><b className={ov.retained_earnings < 0 ? "amt-out" : "amt-in"}>{cedi(ov.retained_earnings)}</b></div>
+      </div>
+      <div className="card">
+        <h2 style={{ fontSize: 16, marginTop: 0 }}>Your dividends</h2>
+        {!ov.my.length ? <p className="muted">No dividends have been declared for you yet.</p> : ov.my.map((x) => (
+          <div key={x.declaration_id} className="list-item"><span><b>{dateOnly(x.period_from)} – {dateOnly(x.period_to)}</b> <span className="muted">· declared {dateOnly(x.declared_on)} · your share {pct(+x.pct)} of {cedi(x.pool)}</span></span>
+            <span><b>{cedi(x.amount)}</b> <span className={"badge " + (+x.paid >= +x.amount ? "ok" : "warn")}>{+x.paid >= +x.amount ? "paid" : +x.paid > 0 ? `${cedi(x.paid)} paid` : "not paid yet"}</span></span></div>))}
+      </div>
+    </div>
+  );
+}
+
+function PortalPage({ kind, businessId, biz }: { kind: "ann" | "docs"; businessId: string; biz: string }) {
+  const { ann, docs, err } = usePortal(businessId);
+  const [e2, setE2] = useState<string | null>(null);
+  return (
+    <div>
+      <h1>{kind === "ann" ? "Announcements & meetings" : "Documents"}</h1>
+      <p className="muted">{kind === "ann" ? `Business updates, meeting notices, agendas, minutes and resolutions from ${biz}.` : `Reports, statements, plans, agreements, minutes and resolutions shared with ${biz} shareholders.`}</p>
+      <ErrorBox msg={err ?? e2} />
+      {kind === "ann" ? (!ann ? <p className="muted">Loading…</p> : <AnnouncementList items={ann} />) : (!docs ? <p className="muted">Loading…</p> : <DocumentList items={docs} onError={setE2} />)}
+    </div>
   );
 }
 
@@ -100,11 +164,8 @@ function NetHero({ net, label, income, expenses, depreciation, share, sharePct }
 }
 
 function monthRows(d: OwnersData, months?: number) {
-  const ms = Array.from(new Set(d.txns.filter((t) => t.status !== "voided").map((t) => ym(t.txn_date)))).sort().reverse();
-  return (months ? ms.slice(0, months) : ms).map((m) => {
-    const end = new Date(+m.slice(0, 4), +m.slice(5, 7), 0); const to = `${m}-${String(end.getDate()).padStart(2, "0")}`;
-    return { m, ...periodResult(d, `${m}-01`, to) };
-  });
+  const ms = activeMonths(d);
+  return (months ? ms.slice(0, months) : ms).map((m) => ({ m, ...periodResult(d, `${m}-01`, monthEnd(m)) }));
 }
 
 /** Net profit per month as bars: green up for profit, red down for loss. */
@@ -130,7 +191,7 @@ function NetBars({ d, months = 6 }: { d: OwnersData; months?: number }) {
   );
 }
 
-function Dashboard({ d, biz, me, onReload }: { d: OwnersData; biz: string; me: string; onReload: () => void }) {
+function Dashboard({ d, biz, me, ov, onReload }: { d: OwnersData; biz: string; me: string; ov: Overview | null; onReload: () => void }) {
   const [period, setPeriod] = useState<"month" | "year" | "all">("month");
   const from = period === "month" ? monthStartOf() : period === "year" ? `${new Date().getFullYear()}-01-01` : "1900-01-01";
   const r = periodResult(d, from, today());
@@ -142,11 +203,11 @@ function Dashboard({ d, biz, me, onReload }: { d: OwnersData; biz: string; me: s
       <div className="sh-head">
         <div>
           <h1 style={{ margin: 0 }}>{first ? `Welcome, ${first}` : `${biz} dashboard`}</h1>
-          <p className="muted" style={{ margin: "2px 0 0" }}>{mine ? <><b style={{ color: "var(--navy)" }}>{mine.owner.full_name}</b> · Shareholder, {biz} · <b style={{ color: "var(--navy)" }}>{pct(mine.pct)}</b> share · </> : null}read-only</p>
+          <p className="muted" style={{ margin: "2px 0 0" }}>{mine ? <><b style={{ color: "var(--navy)" }}>{mine.owner.full_name}</b> · {mine.reg.shareholder_role === "director" ? "Director" : mine.reg.shareholder_role === "major" ? "Major shareholder" : "Shareholder"}, {biz} · <b style={{ color: "var(--navy)" }}>{pct(mine.pct)}</b> share{mine.shares ? ` (${mine.shares} shares)` : ""} · </> : null}read-only</p>
         </div>
         <div className="sh-head-r">
           <div className="period">{(["month", "year", "all"] as const).map((p) => <button key={p} className={period === p ? "on" : ""} onClick={() => setPeriod(p)}>{PERIOD_LABEL[p]}</button>)}</div>
-          <button className="btn small secondary" onClick={() => void shareholderPnlPdf(d, { from: period === "all" ? (d.txns.filter((t) => t.status !== "voided").map((t) => t.txn_date).sort()[0] ?? from) : from, to: today(), label: period === "month" ? `${MONTHS_LONG[new Date().getMonth()]} ${new Date().getFullYear()} (to date)` : period === "year" ? `Year ${new Date().getFullYear()} (to date)` : "All time" }, biz, me).catch((e) => alert(String(e)))}>⬇ PDF</button>
+          <button className="btn small secondary" onClick={() => { logEvent(d.biz?.id, "download", `P&L PDF ${period}`); void shareholderPnlPdf(d, { from: period === "all" ? `${activeMonths(d).slice(-1)[0] ?? today().slice(0, 7)}-01` : from, to: today(), label: period === "month" ? `${MONTHS_LONG[new Date().getMonth()]} ${new Date().getFullYear()} (to date)` : period === "year" ? `Year ${new Date().getFullYear()} (to date)` : "All time" }, biz, me).catch((e) => alert(String(e))); }}>⬇ PDF</button>
           <button className="btn small secondary" onClick={onReload}>⟳ Reload</button>
         </div>
       </div>
@@ -157,6 +218,12 @@ function Dashboard({ d, biz, me, onReload }: { d: OwnersData; biz: string; me: s
         <div className="sh-tile"><small>Depreciation</small><b>{cedi(r.depreciation)}</b></div>
         <div className="sh-tile"><small>Profit margin</small><b className={r.net < 0 ? "amt-out" : "amt-in"}>{r.income > 0 ? `${((r.net / r.income) * 100).toFixed(1)}%` : "—"}</b></div>
       </div>
+      {ov ? <div className="sh-tiles">
+        <div className="sh-tile"><small>Cash, bank &amp; MoMo</small><b>{ov.cash ? cedi(ov.cash.total) : "—"}</b><span className="muted" style={{ fontSize: 11 }}>{ov.cash ? `as at ${dateOnly(ov.cash.as_of)}` : "not recorded yet"}</span></div>
+        <div className="sh-tile out"><small>Liabilities</small><b>{cedi(ov.liabilities_total)}</b><span className="muted" style={{ fontSize: 11 }}>creditors {cedi(ov.creditors)} · loans {cedi(ov.shareholder_loans)}</span></div>
+        <div className="sh-tile"><small>Dividends approved</small><b>{cedi(ov.dividends_declared)}</b><span className="muted" style={{ fontSize: 11 }}>{cedi(ov.dividends_paid)} paid</span></div>
+        <div className="sh-tile"><small>Retained earnings</small><b className={ov.retained_earnings < 0 ? "amt-out" : "amt-in"}>{cedi(ov.retained_earnings)}</b><span className="muted" style={{ fontSize: 11 }}>profit kept in the business</span></div>
+      </div> : null}
       <div className="sh-cols">
         <NetBars d={d} />
         {mine ? <div className="card sh-pos">
@@ -165,17 +232,18 @@ function Dashboard({ d, biz, me, onReload }: { d: OwnersData; biz: string; me: s
           <dl>
             <div><dt>Capital you put in</dt><dd>{cedi(mine.contributed)}</dd></div>
             <div><dt>Your share of profit</dt><dd className={mine.shareOfProfit < 0 ? "amt-out" : "amt-in"}>{mine.shareOfProfit < 0 ? "− " : ""}{cedi(Math.abs(mine.shareOfProfit))}</dd></div>
-            <div><dt>Profit shares received</dt><dd>{cedi(mine.profitShares)}</dd></div>
+            <div><dt>Profit shares &amp; dividends received</dt><dd>{cedi(mine.profitShares)}</dd></div>
+            {mine.loansToBusiness ? <div><dt>Your loan to the business</dt><dd>{cedi(mine.loansToBusiness)}</dd></div> : null}
             <div className="tot"><dt>Capital position</dt><dd>{cedi(mine.position)}</dd></div>
           </dl>
         </div> : null}
       </div>
       <MonthTable d={d} months={6} />
-      <div className="card">
+      {d.txnsAllowed && d.txns.length ? <div className="card">
         <h2 style={{ fontSize: 16, marginTop: 0 }}>Latest entries</h2>
         {d.txns.filter((t) => t.status !== "voided").slice(0, 8).map((t) => <TxnRow key={t.id} t={t} />)}
         <NavLink to="/transactions">All transactions ›</NavLink>
-      </div>
+      </div> : null}
     </div>
   );
 }
@@ -201,7 +269,7 @@ const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "Ju
 
 /** Periods offered for the profit & loss PDF: each month with entries, each quarter and year, and all time. */
 function pdfPeriods(d: OwnersData): { key: string; p: ShPeriod; group: string }[] {
-  const ms = Array.from(new Set(d.txns.filter((t) => t.status !== "voided").map((t) => ym(t.txn_date)))).sort().reverse();
+  const ms = activeMonths(d);
   const out: { key: string; p: ShPeriod; group: string }[] = [];
   for (const m of ms) { const y = +m.slice(0, 4), mo = +m.slice(5, 7); out.push({ key: "m" + m, group: "Month", p: { from: `${m}-01`, to: lastOf(y, mo), label: `${MONTHS_LONG[mo - 1]} ${y}` } }); }
   const qs = Array.from(new Set(ms.map((m) => `${m.slice(0, 4)}-Q${Math.ceil(+m.slice(5, 7) / 3)}`)));
@@ -224,7 +292,7 @@ function Statement({ d, biz, me }: { d: OwnersData; biz: string; me: string }) {
   const list = all.filter((x) => x.group === kind);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState<string | null>(null);
-  const go = async (k: string, f: () => Promise<void>) => { setBusy(k); setErr(null); try { await f(); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(""); } };
+  const go = async (k: string, f: () => Promise<void>) => { setBusy(k); setErr(null); logEvent(d.biz?.id, "download", `Statement ${k}`); try { await f(); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(""); } };
   const rows = list.map((x) => ({ ...x, r: periodResult(d, x.p.from, x.p.to) }));
   const tot = rows.reduce((a, x) => ({ i: a.i + x.r.income, e: a.e + x.r.expenses, dp: a.dp + x.r.depreciation, n: a.n + x.r.net }), { i: 0, e: 0, dp: 0, n: 0 });
   const chip = (n: number) => <span className={"sh-chip " + pl(n)}>{n < 0 ? "− " : ""}{cedi(Math.abs(n))}</span>;
@@ -257,7 +325,7 @@ function Statement({ d, biz, me }: { d: OwnersData; biz: string; me: string }) {
           </tbody>
         </table>
       </div>
-      <p className="muted">Capital items (shop fit-out, equipment) are not counted as expenses; equipment is depreciated over 3 years instead.</p>
+      <p className="muted">These are the same figures as the company's own profit and loss statement. Capital items (shop fit-out, equipment) are not counted as expenses; equipment is depreciated over its useful life instead.</p>
     </div>
   );
 }

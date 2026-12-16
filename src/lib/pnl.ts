@@ -72,7 +72,8 @@ const download = (blob: Blob, name: string) => saveFile(blob, name);
 
 const money = (n: number) => (n < 0 ? "(" : "") + Math.abs(n).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (n < 0 ? ")" : "");
 
-export async function pnlPdf(p: Pnl) {
+/** `share` adds a "Your share" line for a shareholder (the statement itself is identical to the CEO's). */
+export async function pnlPdf(p: Pnl, share?: { pct: number }) {
   const [{ jsPDF }, { autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
   const wide = p.columns.length > 3;
   const doc = new jsPDF({ orientation: wide ? "landscape" : "portrait", unit: "pt", format: "a4" });
@@ -100,6 +101,7 @@ export async function pnlPdf(p: Pnl) {
     ["      Depreciation of equipment", ...p.depreciation.map(z)],
     bold("NET PROFIT / (LOSS)", p.net.map(money), [252, 243, 214]).map((c, i) => (i && p.net[i - 1] !== undefined ? { ...c, styles: { ...c.styles, textColor: p.net[i - 1] < 0 ? RED : GREEN, fontSize: 11 } } : { ...c, styles: { ...c.styles, fontSize: 11 } })),
     ["Profit margin", ...p.net.map((n, i) => margin(n, p.totalIncome[i]))],
+    ...(share ? [[`Your share (${(share.pct * 100).toFixed(2)}%)`, ...p.net.map((n) => money(n * share.pct))].map((v, i) => ({ content: v, styles: { fontStyle: "bold" as const, ...(i ? { textColor: p.net[0] < 0 ? RED : GREEN } : {}) } }))] : []),
   ];
   const labelW = wide ? 190 : 250;
   const figW = Math.min(130, (W - 80 - labelW) / nCols);
