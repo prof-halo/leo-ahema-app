@@ -58,7 +58,7 @@ export default function Owners() {
   const issued = +(data?.biz?.shares_in_issue ?? 0);
   return (
     <div>
-      <div className="group-title">ARLEOSA GROUP LIMITED – Business Management System</div>
+      <div className="group-title"><img src="/arleosa-mark.png" alt="" />ARLEOSA GROUP LIMITED – Business Management System</div>
       <h1 style={{ margin: "0 0 4px" }}>Shareholders &amp; capital</h1>
       <div className="biz-tabs" role="tablist" aria-label="Business">{biz.map((b) => <button key={b.id} role="tab" aria-selected={bid === b.id} className={bid === b.id ? "on" : ""} onClick={() => { setBid(b.id); setMsg(null); setE2(null); }}>{b.name}</button>)}</div>
       <div className="period" role="tablist" aria-label="Section" style={{ marginBottom: 10 }}>{(Object.keys(TAB_LABEL) as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{TAB_LABEL[t]}</button>)}</div>

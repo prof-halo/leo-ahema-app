@@ -552,3 +552,7 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .mono-mark { display: inline-flex; align-items: center; justify-content: center; background: #0c0c0c; color: #e3b341; font-weight: 800; border-radius: 8px; font-family: Georgia, serif; }
 .sb-brand .mono-mark { width: 40px; height: 40px; font-size: 22px; flex: none; }
 .mobile-bar .mono-mark { width: 28px; height: 28px; font-size: 16px; }
+/* ARLEOSA Group mark (navy/gold on white) on CEO screens */
+.sb-brand .logo.group-mark, .mb-logo.group-mark { background: #fff; object-fit: contain; padding: 2px; }
+.group-title { display: flex; align-items: center; gap: 8px; }
+.group-title img { width: 26px; height: 26px; border-radius: 6px; background: #fff; box-shadow: 0 0 0 1px var(--line); }
