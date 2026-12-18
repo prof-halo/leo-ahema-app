@@ -564,3 +564,5 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .share-facts { display: grid; grid-template-columns: repeat(3, auto); gap: 4px 18px; }
 .share-facts small { display: block; color: var(--muted, #6b7280); font-size: 12px; }
 @media (max-width: 560px) { .share-facts { grid-template-columns: 1fr 1fr; } .share-big { font-size: 26px; } }
+.growth-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.growth-cell { border: 1px solid var(--line, #e5e7eb); border-radius: 10px; padding: 10px 12px 6px; }
