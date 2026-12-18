@@ -7,6 +7,7 @@ import { Ico } from "../owner/OwnerLayout";
 import { cedi, dateOnly } from "../../lib/format";
 import { AssetRegister, DrawingsList, OwnershipTable, activeMonths, monthEnd, ownership, pct, periodResult, today, useOwnersData, type OwnersData } from "../../lib/owners";
 import { supabase } from "../../lib/supabase";
+import { ShareValueCard, useShareValue } from "../../lib/shareValue";
 import { AnnouncementList, DocumentList, logEvent, usePortal } from "../../lib/portal";
 import Privacy from "../Privacy";
 import MyProfile from "../MyProfile";
@@ -85,7 +86,7 @@ export default function ShareholderApp() {
               <Route index element={<Dashboard d={data} biz={biz} me={me} ov={ov} onReload={reload} />} />
               <Route path="transactions" element={data.txnsAllowed ? <TxnPage d={data} biz={biz} /> : <Navigate to="/" replace />} />
               <Route path="statement" element={<Statement d={data} biz={biz} me={me} />} />
-              <Route path="ownership" element={<><h1>Ownership &amp; capital</h1><OwnershipTable d={data} /><DrawingsList d={data} /><AssetRegister d={data} /></>} />
+              <Route path="ownership" element={<><h1>Ownership &amp; capital</h1><ShareValueBlock businessId={h.business_id} /><OwnershipTable d={data} /><DrawingsList d={data} /><AssetRegister d={data} /></>} />
               <Route path="dividends" element={<Dividends ov={ov} biz={biz} />} />
               <Route path="announcements" element={<PortalPage kind="ann" businessId={h.business_id} biz={biz} />} />
               <Route path="documents" element={<PortalPage kind="docs" businessId={h.business_id} biz={biz} />} />
@@ -212,6 +213,7 @@ function Dashboard({ d, biz, me, ov, onReload }: { d: OwnersData; biz: string; m
         </div>
       </div>
       <NetHero net={r.net} label={`${PERIOD_LABEL[period]} · ${r.count} entries`} income={r.income} expenses={r.expenses} depreciation={r.depreciation} share={mine ? r.net * mine.pct : undefined} sharePct={mine?.pct} />
+      <ShareValueBlock businessId={d.biz?.id} />
       <div className="sh-tiles">
         <div className="sh-tile in"><small>Income</small><b>{cedi(r.income)}</b></div>
         <div className="sh-tile out"><small>Operating expenses</small><b>{cedi(r.expenses)}</b></div>
@@ -361,4 +363,11 @@ function TxnPage({ d, biz }: { d: OwnersData; biz: string }) {
       <div className="card">{shown.length ? shown.map((t) => <TxnRow key={t.id} t={t} />) : <p className="muted">No entries.</p>}</div>
     </div>
   );
+}
+
+/** Live value per share and what this shareholder's holding is worth today. */
+function ShareValueBlock({ businessId }: { businessId: string | null | undefined }) {
+  const { v, err } = useShareValue(businessId);
+  if (err) return <ErrorBox msg={err} />;
+  return v ? <ShareValueCard v={v} title="Value per share" /> : null;
 }

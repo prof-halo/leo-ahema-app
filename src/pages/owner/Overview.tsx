@@ -1,4 +1,5 @@
 import { useAuth } from "../../lib/auth";
+import { ShareValueCard, ShareValuesTable, useShareValues } from "../../lib/shareValue";
 import TargetsCard from "./TargetsCard";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -228,6 +229,7 @@ export default function Overview() {
         </div>
 
         <AttributableShare rows={bizRows} shares={ceoPct} single={!!biz} />
+        <ShareValues only={biz || null} />
         <TargetsCard businesses={businesses} />
         <StaffPay />
 
@@ -288,4 +290,14 @@ function AttributableShare({ rows, shares, single }: { rows: { name: string; inc
       </table></div>
     </div>
   );
+}
+
+/** Live value per share for each business (or just the selected one). */
+function ShareValues({ only }: { only: string | null }) {
+  const { list, err } = useShareValues();
+  if (err) return <ErrorBox msg={err} />;
+  if (!list) return null;
+  const rows = only ? list.filter((v) => v.business_id === only) : list;
+  if (only && rows[0]) return <ShareValueCard v={rows[0]} />;
+  return <ShareValuesTable list={rows} />;
 }

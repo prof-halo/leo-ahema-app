@@ -3,6 +3,7 @@ import { ErrorBox, Modal } from "../../components";
 import { supabase } from "../../lib/supabase";
 import { cedi, dateOnly, randomPassword } from "../../lib/format";
 import { AssetRegister, DRAW_LABEL, KIND_LABEL, OwnershipTable, ownership, pct, periodResult, today, useOwnersData, type Drawing, type Owner } from "../../lib/owners";
+import { ShareValueCard, useShareValue } from "../../lib/shareValue";
 import { DividendsAdmin, EditOwner, HistoryAdmin, LinkForm, PortalAdmin } from "./ShareholderAdmin";
 
 export async function adminCall(body: Record<string, unknown>) {
@@ -31,6 +32,7 @@ export default function Owners() {
   }); }, []);
   useEffect(() => { if (bid) sessionStorage.setItem("la_owners_biz", bid); }, [bid]);
   const { data, err, reload } = useOwnersData(bid, { txns: false });
+  const sv = useShareValue(bid);
   const [modal, setModal] = useState<"owner" | "capital" | "drawing" | "item" | { login: Owner } | { reset: Owner } | { edit: Owner } | { link: Owner } | null>(null);
   const [msg, setMsg] = useState<string | null>(null); const [e2, setE2] = useState<string | null>(null);
   const name = (id: string | null) => data?.owners.find((o) => o.id === id)?.full_name ?? "";
@@ -72,6 +74,7 @@ export default function Owners() {
           <div className="pay-kpi"><small>Owed to shareholders (loans)</small><b>{cedi(data.register.reduce((a, x) => a + x.loans_to_business, 0))}</b></div>
           <div className="pay-kpi"><small>Assets at book value</small><b>{cedi(o.assetBook)}</b></div>
         </div>
+        {sv.v ? <ShareValueCard v={sv.v} /> : <ErrorBox msg={sv.err} />}
         <div className={"alert " + (Math.abs(allocPct - 1) < 0.00001 ? "ok" : "info")} style={{ marginTop: 8 }}>
           {shares ? <>Shares: <b>{allocShares}</b> of <b>{issued}</b> in issue allocated ({(allocPct * 100).toFixed(2)}%).{issued - allocShares > 0 ? ` ${issued - allocShares} shares are unallocated: they belong to no one, so no one's % includes them, and they are left out of dividends until the CEO allocates them.` : " Ownership adds up to 100%."}</>
             : data.biz?.ownership_basis === "stated" ? <>Stated ownership adds up to <b>{(allocPct * 100).toFixed(2)}%</b>.{allocPct < 0.99999 ? " The rest is unallocated and is left out of dividends." : ""}</>
