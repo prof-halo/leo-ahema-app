@@ -556,3 +556,11 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .sb-brand .logo.group-mark, .mb-logo.group-mark { background: #fff; object-fit: contain; padding: 2px; }
 .group-title { display: flex; align-items: center; gap: 8px; }
 .group-title img { width: 26px; height: 26px; border-radius: 6px; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+
+/* Value per share card */
+.share-top { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.share-big { font-size: 30px; font-weight: 800; line-height: 1.15; }
+.share-deltas { display: flex; flex-direction: column; gap: 2px; font-size: 13px; margin-top: 2px; }
+.share-facts { display: grid; grid-template-columns: repeat(3, auto); gap: 4px 18px; }
+.share-facts small { display: block; color: var(--muted, #6b7280); font-size: 12px; }
+@media (max-width: 560px) { .share-facts { grid-template-columns: 1fr 1fr; } .share-big { font-size: 26px; } }

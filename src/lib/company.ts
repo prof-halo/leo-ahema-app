@@ -25,7 +25,7 @@ export interface Brand {
 export const LEO_BRAND: Brand = { key: "leo_ahema", name: COMPANY.name, line: COMPANY.businesses, email: COMPANY.email, phone: COMPANY.phone, logo: true, watermark: true,
   signatures: [["Chief Accountant", COMPANY.accountant], ["Chief Executive Officer", COMPANY.ceo]] };
 export const PATH_BRAND: Brand = { key: "path", name: "PATH Group Limited", line: "Hotspot internet services", email: null, phone: null, logo: false, watermark: false,
-  signatures: [["Prepared by", null], ["Director", COMPANY.ceo]] };
+  signatures: [["Chief Accountant", "Benjamin Asante Amoah"], ["Director", COMPANY.ceo]] };
 export const GROUP_BRAND: Brand = { key: "group", name: "ARLEOSA Group Limited", line: "LeoPrints  |  Ahema Aqua  |  LeoNet Wifi  |  PATH Group Limited", email: COMPANY.email, phone: COMPANY.phone, logo: false, watermark: false,
   signatures: [["Chief Accountant", COMPANY.accountant], ["Group Chief Executive Officer", COMPANY.ceo]] };
 /** The brand for one business (by its brand_group), or the group brand when several businesses are covered. */
