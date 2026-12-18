@@ -25,6 +25,7 @@ export function EditOwner({ owner, d, onClose, onDone }: { owner: Owner; d: Owne
   const [inv, setInv] = useState(owner.invested_on ?? ""); const [notes, setNotes] = useState(owner.notes ?? "");
   const [pt, setPt] = useState<Tri>(owner.can_view_transactions === false ? "no" : "yes"); const [pd, setPd] = useState<Tri>(owner.can_view_documents === false ? "no" : "yes"); const [pr, setPr] = useState<Tri>(toTri(owner.can_view_register));
   const [mail, setMail] = useState(owner.email_statements ?? true);
+  const [acct, setAcct] = useState(!!owner.is_accountant);
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const num = (s: string) => (s.trim() === "" ? null : +s);
   const ownChanged = num(shares) !== (owner.shares == null ? null : +owner.shares) || num(opct) !== (owner.ownership_pct == null ? null : +owner.ownership_pct) || status !== (owner.status ?? "active");
@@ -39,7 +40,7 @@ export function EditOwner({ owner, d, onClose, onDone }: { owner: Owner; d: Owne
         if (error) throw new Error(error.message);
       }
       const { error } = await supabase.from("business_owners").update({ shareholder_role: role, email: email.trim() || null, phone: phone.trim() || null, invested_on: inv || null, notes: notes.trim() || null,
-        can_view_transactions: pt !== "no", can_view_documents: pd !== "no", can_view_register: fromTri(pr), email_statements: mail }).eq("id", owner.id);
+        can_view_transactions: pt !== "no", can_view_documents: pd !== "no", can_view_register: fromTri(pr), email_statements: mail, ...(acct !== !!owner.is_accountant ? { is_accountant: acct } : {}) }).eq("id", owner.id);
       if (error) throw new Error(error.message);
       onDone(`${owner.full_name} updated.`);
     } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }

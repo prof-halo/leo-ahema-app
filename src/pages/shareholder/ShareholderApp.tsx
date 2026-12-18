@@ -11,6 +11,7 @@ import { ShareValueCard, useShareValue } from "../../lib/shareValue";
 import { AnnouncementList, DocumentList, logEvent, usePortal } from "../../lib/portal";
 import Privacy from "../Privacy";
 import MyProfile from "../MyProfile";
+import { AcctBooks, AcctDebts, AcctDividends, AcctExpenses } from "./Accountant";
 import { shareholderPnlPdf, shareholderStatementPdf, type ShPeriod } from "../../lib/shareholderPdf";
 
 function Item({ to, icon, children, end }: { to: string; icon: string; children: ReactNode; end?: boolean }) {
@@ -41,7 +42,8 @@ export default function ShareholderApp() {
   useEffect(() => { setOpen(false); window.scrollTo(0, 0); if (h) logEvent(h.business_id, "view", loc.pathname); }, [loc.pathname, h?.business_id]);
   const path = h?.brand_group === "path";
   const biz = path ? "PATH GROUP LIMITED" : (h?.business_name ?? "Business");
-  const sub = path ? "Shareholder portal" : `${h?.brand_name ?? "Leo-Ahema Ventures"} · Shareholder`;
+  const acct = !!h?.is_accountant;
+  const sub = acct ? "Chief Accountant · Shareholder" : path ? "Shareholder portal" : `${h?.brand_name ?? "Leo-Ahema Ventures"} · Shareholder`;
   const initials = (shareholder?.full_name ?? "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
   const me = data?.register.find((r) => r.is_me)?.owner_id ?? h?.id ?? "";
   const pick = (id: string) => { localStorage.setItem("la_sh_holding", id); setHid(id); };
@@ -68,6 +70,13 @@ export default function ShareholderApp() {
             <Item to="/dividends" icon="cash">Dividends</Item>
             <Item to="/announcements" icon="bell">Announcements &amp; meetings</Item>
             <Item to="/documents" icon="cloud">Documents</Item>
+            {acct ? <>
+              <div className="nav-label" style={{ padding: "10px 14px 2px", fontSize: 11, letterSpacing: ".06em", textTransform: "uppercase", opacity: .7 }}>Chief Accountant</div>
+              <Item to="/books" icon="sheet">Books &amp; Excel</Item>
+              <Item to="/debts" icon="list">Debtors &amp; creditors</Item>
+              <Item to="/expense-requests" icon="cash">Expense approvals</Item>
+              <Item to="/dividends-cash" icon="cash">Dividends &amp; cash</Item>
+            </> : null}
             <Item to="/profile" icon="user">My profile</Item>
           </nav>
           <div className="sb-foot">
@@ -90,6 +99,12 @@ export default function ShareholderApp() {
               <Route path="dividends" element={<Dividends ov={ov} biz={biz} />} />
               <Route path="announcements" element={<PortalPage kind="ann" businessId={h.business_id} biz={biz} />} />
               <Route path="documents" element={<PortalPage kind="docs" businessId={h.business_id} biz={biz} />} />
+              {acct ? <>
+                <Route path="books" element={<AcctBooks d={data} biz={biz} />} />
+                <Route path="debts" element={<AcctDebts d={data} biz={biz} />} />
+                <Route path="expense-requests" element={<AcctExpenses d={data} biz={biz} />} />
+                <Route path="dividends-cash" element={<AcctDividends d={data} biz={biz} />} />
+              </> : null}
               <Route path="privacy" element={<Privacy />} />
               <Route path="profile" element={<MyProfile />} />
               <Route path="*" element={<Navigate to="/" replace />} />

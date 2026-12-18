@@ -4,7 +4,8 @@ import { supabase } from "./supabase";
 import type { Profile } from "./types";
 
 /** One business a shareholder holds shares in. */
-export interface Holding { id: string; business_id: string; business_name: string; brand_group: string; brand_name: string }
+/** `is_accountant`: this login is the business's Chief Accountant (sees all its books, read-only). */
+export interface Holding { id: string; business_id: string; business_name: string; brand_group: string; brand_name: string; is_accountant: boolean }
 /** A business shareholder's login (read-only, no staff profile). `id`/`business_id` are the first holding; `holdings` lists every business they may see. */
 export interface Shareholder { id: string; business_id: string; full_name: string; login_code: string | null; business_name?: string; holdings: Holding[] }
 interface AuthState { session: Session | null; profile: Profile | null; shareholder: Shareholder | null; loading: boolean; error: string | null; refresh: () => Promise<void> }
@@ -23,11 +24,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data, error } = await supabase.from("profiles").select("*").eq("id", s.user.id).maybeSingle();
     let sh: Shareholder | null = null;
     if (!error && !data) {
-      const r = await supabase.from("business_owners").select("id, business_id, full_name, login_code, active, status, businesses(name, brand_group, brand_name)").eq("user_id", s.user.id).order("created_at");
-      type Row = { id: string; business_id: string; full_name: string; login_code: string | null; active: boolean; status?: string; businesses?: { name: string; brand_group?: string; brand_name?: string } | null };
+      const r = await supabase.from("business_owners").select("*, businesses(name, brand_group, brand_name)").eq("user_id", s.user.id).order("created_at");
+      type Row = { id: string; business_id: string; full_name: string; login_code: string | null; active: boolean; status?: string; is_accountant?: boolean; businesses?: { name: string; brand_group?: string; brand_name?: string } | null };
       const rows = ((r.data ?? []) as unknown as Row[]).filter((x) => x.active && (x.status ?? "active") === "active");
       if (rows.length) {
-        const h = rows.map((x) => ({ id: x.id, business_id: x.business_id, business_name: x.businesses?.name ?? "Business", brand_group: x.businesses?.brand_group ?? "leo_ahema", brand_name: x.businesses?.brand_name ?? "Leo-Ahema Ventures" }));
+        const h = rows.map((x) => ({ id: x.id, business_id: x.business_id, business_name: x.businesses?.name ?? "Business", brand_group: x.businesses?.brand_group ?? "leo_ahema", brand_name: x.businesses?.brand_name ?? "Leo-Ahema Ventures", is_accountant: !!x.is_accountant }));
         sh = { id: rows[0].id, business_id: rows[0].business_id, full_name: rows[0].full_name, login_code: rows[0].login_code, business_name: h[0].business_name, holdings: h };
         if (sessionStorage.getItem("la_sh_logged") !== s.user.id) { sessionStorage.setItem("la_sh_logged", s.user.id); for (const x of h) void supabase.rpc("log_shareholder_event", { p_business: x.business_id, p_action: "login", p_detail: null }); }
       }
