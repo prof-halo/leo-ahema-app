@@ -7,7 +7,8 @@
 --   Value per share = equity ÷ shares.
 --   Shares          = shares in issue if the business has them (PATH Group: 210 shares at GH₵50);
 --                     businesses owned by capital (LeoPrints) count every GH₵100 of capital put in as one share;
---                     a business with neither shows its value but no per-share figure.
+--                     a business wholly the CEO's with no capital recorded (Ahema Aqua, LeoNet Wifi) counts as 100 shares,
+--                     so one share is 1% of the business.
 -- Because profit goes into equity, the value per share rises with every profitable day and falls with a loss.
 -- The month-end history uses the shares outstanding at the time (capital paid in by then ÷ the paid-in price per share).
 --
@@ -40,6 +41,7 @@ begin
     when v_basis = 'shares' then (select nullif(sum(coalesce(o.shares, 0)), 0) from public.business_owners o where o.business_id = p_business and o.status <> 'exited')
     when v_basis = 'stated' and v_owners > 0 then 100
     when v_capital > 0 then v_capital / 100
+    when v_owners = 0 then 100   -- wholly the CEO's, no capital recorded: 100 shares, so 1 share = 1% of the business
     else null end;
   v_par := case when v_shares > 0 and v_capital > 0 then v_capital / v_shares else null end;
 
@@ -81,6 +83,7 @@ begin
     'business_id', p_business, 'business_name', v_name, 'basis', v_basis, 'as_of', v_today,
     'capital', v_capital, 'net_profit_all_time', v_net, 'dividends_approved', v_div, 'profit_shares', v_ps,
     'equity', v_equity, 'shares', v_shares, 'shares_notional', v_basis <> 'shares' and coalesce(v_iss, 0) = 0 and v_shares is not null,
+    'share_unit', case when coalesce(v_iss, 0) > 0 or v_basis = 'shares' then 'shares' when v_basis = 'stated' then 'percent' when v_capital > 0 then 'capital_100' when v_shares is not null then 'percent' else null end,
     'par', case when v_par is null then null else round(v_par, 2) end,
     'per_share', case when v_shares > 0 then round(v_equity / v_shares, 2) else null end,
     'owners_recorded', v_owners,
