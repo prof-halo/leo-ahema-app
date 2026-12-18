@@ -1,5 +1,5 @@
 import { useAuth } from "../../lib/auth";
-import { ShareValueCard, ShareValuesTable, useShareValues } from "../../lib/shareValue";
+import { GrowthGrid, ShareValueCard, ShareValuesTable, useShareValues } from "../../lib/shareValue";
 import TargetsCard from "./TargetsCard";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -299,5 +299,5 @@ function ShareValues({ only }: { only: string | null }) {
   if (!list) return null;
   const rows = only ? list.filter((v) => v.business_id === only) : list;
   if (only && rows[0]) return <ShareValueCard v={rows[0]} />;
-  return <ShareValuesTable list={rows} />;
+  return <><ShareValuesTable list={rows} /><GrowthGrid list={rows} /></>;
 }
