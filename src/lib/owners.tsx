@@ -4,7 +4,7 @@ import { cedi, dateOnly } from "./format";
 
 export interface Owner { id: string; business_id: string; full_name: string; is_ceo: boolean; user_id: string | null; login_code: string | null; phone: string | null; active: boolean;
   email?: string | null; ownership_pct?: number | null; shares?: number | null; shareholder_role?: "ordinary" | "major" | "director"; status?: "active" | "inactive" | "exited";
-  invested_on?: string | null; notes?: string | null; can_view_transactions?: boolean | null; can_view_documents?: boolean | null; can_view_register?: boolean | null; email_statements?: boolean }
+  invested_on?: string | null; notes?: string | null; can_view_transactions?: boolean | null; can_view_documents?: boolean | null; can_view_register?: boolean | null; email_statements?: boolean; is_accountant?: boolean }
 export interface Capital { id: string; owner_id: string; contributed_on: string; amount: number; form: "cash" | "in_kind"; details: string | null; kind?: "share_capital" | "additional_capital"; reference?: string | null; status?: "active" | "reversed"; reversed_reason?: string | null }
 export interface Drawing { id: string; owner_id: string; paid_on: string; kind: "profit_share" | "loan" | "loan_repayment"; amount: number; note: string | null; status?: "active" | "reversed"; reversed_reason?: string | null }
 export interface CapitalItem { id: string; business_id: string; acquired_on: string; name: string; kind: string; cost: number; depreciate: boolean; life_months: number; source: string; owner_id: string | null; disposed_on: string | null; note: string | null }
