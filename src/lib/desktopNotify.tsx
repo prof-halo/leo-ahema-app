@@ -32,7 +32,7 @@ export function DesktopNotifier({ fallback }: { fallback: string }) {
           .is("read_at", null).gt("created_at", since).order("created_at", { ascending: true }).limit(10);
         for (const n of (data ?? []) as { id: string; title: string; body: string | null; link: string | null; created_at: string }[]) {
           if (Date.parse(n.created_at) <= Date.parse(localStorage.getItem(KEY)!)) continue;
-          const pop = new Notification(n.title, { body: n.body ?? "", tag: String(n.id), icon: "/icon-192.png" });
+          const pop = new Notification(n.title, { body: n.body ?? "", tag: String(n.id), icon: "/arleosa-icon-192.png" });
           pop.onclick = () => {
             (window as unknown as { leoDesktop?: DesktopBridge }).leoDesktop?.focus?.();
             window.focus();

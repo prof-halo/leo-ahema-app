@@ -13,7 +13,7 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: null, // registered in src/main.tsx, but not inside the Windows app
-      includeAssets: ["icon.svg"],
+      includeAssets: ["arleosa-favicon.png"],
       manifest: {
         name: "Leo-Ahema Ventures",
         short_name: "Leo-Ahema",
@@ -23,9 +23,9 @@ export default defineConfig({
         display: "standalone",
         start_url: "/",
         icons: [
-          { src: "icon-192.png", sizes: "192x192", type: "image/png" },
-          { src: "icon-512.png", sizes: "512x512", type: "image/png" },
-          { src: "icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+          { src: "arleosa-icon-192.png", sizes: "192x192", type: "image/png" },
+          { src: "arleosa-icon-512.png", sizes: "512x512", type: "image/png" },
+          { src: "arleosa-icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
       },
       workbox: { navigateFallback: "/index.html", globPatterns: ["**/*.{js,css,html,svg,png}"], importScripts: ["push-sw.js"] },

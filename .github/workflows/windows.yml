@@ -23,7 +23,7 @@ jobs:
           node-version: 22
       - name: App icon
         shell: pwsh
-        run: Copy-Item ../public/icon-512.png icon.png
+        run: Copy-Item ../public/arleosa-icon-512.png icon.png
       - name: Version from run number
         shell: pwsh
         run: npm version "1.0.${{ github.run_number }}" --no-git-tag-version --allow-same-version
