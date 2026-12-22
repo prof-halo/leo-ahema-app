@@ -1,20 +1,25 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { CreatedBy } from "../components";
+import { GROUP } from "../lib/company";
 
-/** Branded black-and-gold frame shared by the sign-in, signed-out and CEO code screens.
- *  Phones: lion + name on top, card below. Desktop: brand panel on the left, card on the right. */
+/** ARLEOSA Group frame shared by the sign-in, signed-out, CEO code and CEO setup screens. Everyone sees these
+ *  before the app knows which business they belong to, so they carry the group's name, not a business's.
+ *  Phones: logo + name on top, card below. Desktop: brand panel on the left, card on the right. */
 export default function AuthShell({ children, links = true }: { children: ReactNode; links?: boolean }) {
+  // The browser tab shows the group name here too, and goes back to the app's own title after signing in.
+  useEffect(() => { const before = document.title; document.title = GROUP.name; return () => { document.title = before; }; }, []);
   return (
     <div className="auth-shell">
       <aside className="auth-brand">
-        <img className="auth-lion" src="/logo-mark.png" alt="" width={256} height={256} />
-        <div className="auth-name">LEO-AHEMA <span>VENTURES</span></div>
-        <p className="auth-tag">One app for sales, attendance and pay across all three businesses.</p>
+        <img className="auth-logo" src="/arleosa-icon-512.png" alt="" width={512} height={512} />
+        <div className="auth-name">ARLEOSA <span>GROUP LIMITED</span></div>
+        <p className="auth-tag">One app for sales, attendance and pay across all four businesses.</p>
         <ul className="auth-biz" aria-label="Businesses">
           <li>LeoPrints</li>
           <li>LeoNet Wifi</li>
           <li>Ahema Aqua</li>
+          <li>PATH Group Limited</li>
         </ul>
       </aside>
       <main className="auth-main">

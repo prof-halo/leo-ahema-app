@@ -29,7 +29,7 @@ export function MfaGate({ children }: { children: ReactNode }) {
       <form className="auth-card" onSubmit={verify}>
         <div className="auth-out-icon done" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg></div>
         <h1 className="auth-title">Enter your code</h1>
-        <p className="auth-sub">Two-step sign-in is on. Open your authenticator app (for example Google Authenticator) and type the 6-digit code for Leo-Ahema Ventures.</p>
+        <p className="auth-sub">Two-step sign-in is on. Open your authenticator app (for example Google Authenticator) and type the 6-digit code for your CEO account.</p>
         <input className="auth-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="••••••" aria-label="6-digit code" autoFocus required />
         <ErrorBox msg={err} />
         <button className="btn block auth-go" disabled={busy || code.length !== 6}>{busy ? "Checking…" : "Continue"}</button>
