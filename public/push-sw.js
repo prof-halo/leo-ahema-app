@@ -3,7 +3,7 @@ self.addEventListener("push", (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch (e) { d = { title: "Leo-Ahema", body: event.data ? event.data.text() : "" }; }
   event.waitUntil(self.registration.showNotification(d.title || "Leo-Ahema", {
-    body: d.body || "", tag: d.tag, icon: "/icon-192.png", badge: "/icon-192.png", data: { link: d.link || "/" },
+    body: d.body || "", tag: d.tag, icon: "/arleosa-icon-192.png", badge: "/arleosa-icon-192.png", data: { link: d.link || "/" },
   }));
 });
 self.addEventListener("notificationclick", (event) => {
