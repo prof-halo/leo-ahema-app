@@ -464,12 +464,12 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .proj-opt .po-sub { display: block; font-size: 12px; }
 .proj-opt .po-owe { color: #b3261e; white-space: nowrap; }
 
-/* ---------- Sign-in / signed-out / CEO code screens (black + gold brand) ---------- */
+/* ---------- Sign-in / signed-out / CEO code screens (ARLEOSA Group) ---------- */
 .auth-shell { --gold: #e2b24a; --gold-2: #f3cf72; --gold-deep: #a97a1c; --night: #0a0a0a;
   min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; color: #f5efe0;
   background: radial-gradient(120% 70% at 50% -10%, rgba(226,178,74,.22), transparent 60%), radial-gradient(80% 50% at 100% 110%, rgba(226,178,74,.10), transparent 60%), var(--night); }
 .auth-brand { display: flex; flex-direction: column; align-items: center; text-align: center; padding: calc(28px + env(safe-area-inset-top)) 20px 6px; }
-.auth-lion { width: 104px; height: 104px; mix-blend-mode: lighten; animation: auth-rise .6s ease-out both; }
+.auth-logo { width: 104px; height: 104px; border-radius: 22%; animation: auth-rise .6s ease-out both; }
 .auth-name { margin-top: 6px; font-size: 19px; font-weight: 800; letter-spacing: .1em; color: var(--gold); }
 .auth-name span { font-weight: 600; letter-spacing: .2em; color: var(--gold-2); }
 .auth-tag { display: none; }
@@ -512,13 +512,13 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 .auth-shell .created-by { color: #8c836d; margin-top: 14px; }
 .auth-card .alert { font-size: 14px; }
 @keyframes auth-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .auth-lion, .auth-card { animation: none; } }
-@media (max-height: 640px) and (max-width: 899px) { .auth-lion { width: 76px; height: 76px; } .auth-biz { display: none; } .auth-brand { padding-top: calc(16px + env(safe-area-inset-top)); } }
+@media (prefers-reduced-motion: reduce) { .auth-logo, .auth-card { animation: none; } }
+@media (max-height: 640px) and (max-width: 899px) { .auth-logo { width: 76px; height: 76px; } .auth-biz { display: none; } .auth-brand { padding-top: calc(16px + env(safe-area-inset-top)); } }
 @media (min-width: 900px) {
   .auth-shell { flex-direction: row; }
   .auth-brand { flex: 1.1; justify-content: center; padding: 48px; border-right: 1px solid rgba(226,178,74,.18);
     background: radial-gradient(60% 50% at 50% 42%, rgba(226,178,74,.16), transparent 70%); }
-  .auth-lion { width: 230px; height: 230px; }
+  .auth-logo { width: 230px; height: 230px; }
   .auth-name { font-size: 32px; margin-top: 14px; letter-spacing: .14em; }
   .auth-name span { letter-spacing: .3em; }
   .auth-tag { display: block; max-width: 360px; margin: 14px auto 0; color: #cbbf9f; font-size: 16px; line-height: 1.5; }
