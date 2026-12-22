@@ -9,6 +9,8 @@ const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const GOLD: [number, number, number] = [227, 179, 65], BLACK: [number, number, number] = [12, 12, 12];
+// This report covers every business, so it carries the parent group's name and mark (same as GROUP_BRAND in src/lib/company.ts).
+const GROUP = "ARLEOSA GROUP LIMITED", GROUP_LINE = "LeoPrints  |  Ahema Aqua  |  LeoNet Wifi  |  PATH Group Limited";
 const ghs = (n: number) => (n < 0 ? "-" : "") + "GHS " + Math.abs(n).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const accraDate = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: "Africa/Accra" });
 const addDays = (s: string, n: number) => { const d = new Date(s + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -76,9 +78,13 @@ async function build(from: string, to: string) {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
   doc.setFillColor(...BLACK); doc.rect(0, 0, W, 78, "F"); doc.setFillColor(...GOLD); doc.rect(0, 78, W, 3, "F");
-  try { const img = new Uint8Array(await (await fetch("https://leo-ahema-ventures.pages.dev/logo.png")).arrayBuffer()); doc.addImage(img, "PNG", 24, 6, 66, 66); } catch { /* logo optional */ }
-  doc.setTextColor(...GOLD); doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.text("LEO-AHEMA VENTURES", 100, 32);
-  doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(235, 225, 200); doc.text("LeoPrints  |  LeoNet Wifi  |  Ahema Aqua", 100, 48); doc.text("leoventures24@gmail.com  |  0538181363", 100, 61);
+  try { // ARLEOSA mark on a white tile (the logo is navy and gold on white)
+    const res = await fetch("https://leo-ahema-ventures.pages.dev/arleosa-mark.png"); if (!res.ok) throw new Error("no logo");
+    const img = new Uint8Array(await res.arrayBuffer());
+    doc.setFillColor(255, 255, 255); doc.roundedRect(24, 7, 64, 64, 8, 8, "F"); doc.addImage(img, "PNG", 26, 9, 60, 60);
+  } catch { /* logo optional */ }
+  doc.setTextColor(...GOLD); doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.text(GROUP, 100, 32);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(235, 225, 200); doc.text(GROUP_LINE, 100, 48); doc.text("leoventures24@gmail.com  |  0538181363", 100, 61);
   doc.setTextColor(...GOLD); doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.text("WEEKLY SUMMARY", W - 30, 34, { align: "right" });
   doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(235, 225, 200); doc.text(`${nice(from)} - ${nice(to)}`, W - 30, 52, { align: "right" });
   doc.setTextColor(30); doc.setFontSize(12); doc.setFont("helvetica", "bold");
@@ -101,9 +107,7 @@ async function build(from: string, to: string) {
     doc.text(lines, 40, y); y += lines.length * 12 + 2;
   }
   const n = doc.getNumberOfPages();
-  let wm: Uint8Array | null = null; // faint lion-head watermark
-  try { wm = new Uint8Array(await (await fetch("https://leo-ahema-ventures.pages.dev/watermark.png")).arrayBuffer()); } catch { /* optional */ }
-  for (let i = 1; i <= n; i++) { doc.setPage(i); if (wm) { const sz = W * 0.62; try { doc.addImage(wm, "PNG", (W - sz) / 2, (H - sz) / 2 + 20, sz, sz, "lion-watermark", "FAST"); } catch { /* optional */ } } doc.setFontSize(8); doc.setTextColor(110); doc.text(`Leo-Ahema Ventures  |  Generated ${new Date().toLocaleString("en-GB", { timeZone: "Africa/Accra" })}`, 30, H - 18); doc.text(`Page ${i} of ${n}`, W - 30, H - 18, { align: "right" }); }
+  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(110); doc.text(`${GROUP}  |  Generated ${new Date().toLocaleString("en-GB", { timeZone: "Africa/Accra" })}`, 30, H - 18); doc.text(`Page ${i} of ${n}`, W - 30, H - 18, { align: "right" }); }
   const pdf = doc.output("arraybuffer");
   return { pdf: new Uint8Array(pdf), net, pnet, income: cur.all.income, expense: cur.all.expense, flags, staffCount: Object.keys(staff).length };
 }
@@ -130,13 +134,13 @@ Deno.serve(async (req) => {
     const from = addDays(today, -dow - 7), to2 = addDays(from, 6);
     const r = await build(from, to2);
     const html = `<div style="font-family:Arial,sans-serif;color:#111">
-      <h2 style="margin:0 0 4px">Leo-Ahema Ventures: weekly summary</h2><div style="color:#666">${nice(from)} to ${nice(to2)}</div>
+      <h2 style="margin:0 0 4px">${GROUP}: weekly summary</h2><div style="color:#666">${nice(from)} to ${nice(to2)}</div>
       <p style="font-size:18px"><b>Profit ${ghs(r.net)}</b> <span style="color:#666">(previous week ${ghs(r.pnet)})</span><br>Income ${ghs(r.income)} · Expenses ${ghs(r.expense)}</p>
       <h3>Needs your attention</h3><ul>${(r.flags.length ? r.flags : ["Nothing needs your attention. Well done."]).map((f) => `<li>${f.replace(/</g, "&lt;")}</li>`).join("")}</ul>
       <p>The full summary is attached as a PDF. Open the app: <a href="https://leo-ahema-ventures.pages.dev/owner">leo-ahema-ventures.pages.dev</a></p></div>`;
     const res = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: "Leo-Ahema Ventures <onboarding@resend.dev>", to: [to], subject: `Weekly summary ${nice(from)} - ${nice(to2)}: profit ${ghs(r.net)}`, html,
-        attachments: [{ filename: `LeoAhema_Weekly_${from}_to_${to2}.pdf`, content: b64(r.pdf) }] }) });
+      body: JSON.stringify({ from: `${GROUP} <onboarding@resend.dev>`, to: [to], subject: `${GROUP}: weekly summary ${nice(from)} - ${nice(to2)}: profit ${ghs(r.net)}`, html,
+        attachments: [{ filename: `ARLEOSA_Weekly_${from}_to_${to2}.pdf`, content: b64(r.pdf) }] }) });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) return json({ error: "Email service refused the message", detail: body }, 502);
     return json({ ok: true, to, from, to_date: to2, flags: r.flags.length, id: (body as { id?: string }).id });
