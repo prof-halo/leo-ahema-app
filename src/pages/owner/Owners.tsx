@@ -82,7 +82,7 @@ export default function Owners() {
             : <>Ownership follows capital put in, so it always adds up to 100% ({(allocPct * 100).toFixed(2)}%).</>}
         </div>
         <div className="row" style={{ gap: 6, flexWrap: "wrap", margin: "8px 0" }}>
-          {data.biz?.share_register ? <Link className="btn small" to="/owner/share-register">Company &amp; share register</Link> : <button className="btn small" onClick={() => setModal("capital")}>Add capital</button>}
+          {data.biz?.share_register ? <Link className="btn small" to={`/owner/share-register?b=${data.biz.id}`}>Company &amp; share register</Link> : <><button className="btn small" onClick={() => setModal("capital")}>Add capital</button>{data.biz ? <Link className="btn small secondary" to={`/owner/share-register?b=${data.biz.id}`}>Company profile</Link> : null}</>}
           <button className="btn small" onClick={() => setModal("drawing")}>Record profit share / owner loan</button>
           <button className="btn small secondary" onClick={() => setModal("item")}>Add capital item</button>
           {data.biz?.share_register ? null : <button className="btn small secondary" onClick={() => setModal("owner")}>Add shareholder</button>}

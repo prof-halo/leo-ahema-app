@@ -24,7 +24,7 @@ import OwnerLayout from "./pages/owner/OwnerLayout";
 import LocationGate from "./LocationGate";
 import StaffLayout from "./pages/staff/StaffLayout";
 import { MfaGate } from "./lib/mfa";
-import ShareRegisterPage from "./pages/ShareRegister";
+import { RegisterSwitcher } from "./pages/ShareRegister";
 import { useMyRegisters } from "./lib/shareRegister";
 import ShareholderApp from "./pages/shareholder/ShareholderApp";
 
@@ -79,7 +79,7 @@ function AppMain() {
       <Route path="/deliveries" element={<Deliveries />} />
       <Route path="/wifi" element={<StaffWifi />} />
       <Route path="/debtors" element={<StaffDebtors />} />
-      <Route path="/share-register" element={registers === null ? <p className="muted">Loading…</p> : registers.length ? <ShareRegisterPage businessId={registers[0].business_id} /> : <Navigate to="/" replace />} />
+      <Route path="/share-register" element={registers === null ? <p className="muted">Loading…</p> : registers.length ? <RegisterSwitcher list={registers} /> : <Navigate to="/" replace />} />
       <Route path="/leave" element={<StaffLeave />} />
       <Route path="/projects" element={<MyProjects />} />
       <Route path="/app" element={<AppDownload />} />
