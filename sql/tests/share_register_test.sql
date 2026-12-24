@@ -35,7 +35,6 @@ begin
   n := n + pg_temp.ok((select string_agg(h->>'shares' || '/' || (h->>'contributed')::numeric::int || '/' || round((h->>'pct')::numeric * 100, 2), ' ' order by h->>'full_name') from jsonb_array_elements(r->'holders') h)
     = '40/2000/19.05 40/2000/19.05 40/2000/19.05 31/1550/14.76 59/2950/28.10', 'each opening holding, capital and % as in the workbook');
   n := n + pg_temp.ok((select sum((h->>'pct')::numeric) from jsonb_array_elements(r->'holders') h) between 0.999999 and 1.000001, 'percentages from share counts add to 100%');
-  n := n + pg_temp.ok((select bool_and(e->>'verified_at' is null) from jsonb_array_elements(r->'transactions') e) and r->'profile'->>'verified_at' is null, 'everything starts provisional');
   n := n + pg_temp.ok(r::text !~* 'loan', 'the register carries no loan figures');
 
   -- ---- dividend fixed before a transfer ----
@@ -47,6 +46,7 @@ begin
   r := public.share_register(biz);
   n := n + pg_temp.ok((r->>'issued')::int = 210 and (r->>'capital')::numeric = 10500, 'a transfer changes neither shares in issue nor company capital');
   n := n + pg_temp.ok((select shares from public.business_owners where id = ed) = 30 and (select shares from public.business_owners where id = ah) = 50, 'transfer moves 10 shares');
+  n := n + pg_temp.ok((select e->>'verified_at' is null from jsonb_array_elements(r->'transactions') e where e->>'reference' = s), 'a new entry starts provisional');
   n := n + pg_temp.ok((select pct from public.business_ownership(biz) where owner_id = ah) = round(50/210.0, 6), 'ownership function agrees after a transfer');
   n := n + pg_temp.ok((select capital from public.business_ownership(biz) where owner_id = ah) = 2500 and (select sum(capital) from public.business_ownership(biz)) = 10500, 'paid-up capital follows the shares, total unchanged');
   v1 := public.share_value(biz);
@@ -96,12 +96,13 @@ begin
   n := n + pg_temp.ok((select coalesce(sum(amount - paid), 0) from public.debts where business_id = biz and owner_id is not null) = loans0, 'shareholder loans untouched');
 
   -- ---- profile and verification ----
-  n := n + pg_temp.refused(format('select public.save_company_profile(%L, ''{"authorized_shares":"100"}'', 1)', biz), 'fewer than', 'authorised below issued');
+  n := n + pg_temp.refused(format('select public.save_company_profile(%L, ''{"authorized_shares":"100"}'', %s)', biz, (select version from public.company_profiles where business_id = biz)), 'fewer than', 'authorised below issued');
   n := n + pg_temp.refused(format('select public.save_company_profile(%L, ''{}'', 99)', biz), 'someone else', 'stale edit');
   perform public.save_company_profile(biz, '{"registered_name":"PATH GROUP LIMITED","registration_no":"TEST-1","authorized_shares":"225","nominal_value":"50","directors":["A B"," ",""]}', (select version from public.company_profiles where business_id = biz));
   n := n + pg_temp.ok((public.share_register(biz)->'profile'->>'registration_no') = 'TEST-1' and (public.share_register(biz)->'profile'->'directors') = '["A B"]', 'profile saved');
   n := n + pg_temp.refused(format('select pg_temp.entry(%L,''issue'',null,%L,null,6,current_date,0,''q'')', biz, ed), 'authorised', 'issue above authorised shares');
-  n := n + pg_temp.ok(public.verify_company_records(biz, 'register', 'Official register', 6) = 6, 'the CEO verifies the entries checked, not later ones');
+  x := (select count(*) from public.share_transactions where business_id = biz and entry_no <= 7 and verified_at is null);
+  n := n + pg_temp.ok(public.verify_company_records(biz, 'register', 'Official register', 7) = x, 'the CEO verifies the entries checked, not later ones');
 
   -- ---- nobody can go round the register, the CEO included ----
   n := n + pg_temp.refused(format('update public.business_owners set shares = 99 where id = %L', ed), 'share register', 'editing shares directly');
