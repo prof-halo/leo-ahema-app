@@ -1,0 +1,354 @@
+// Live company profile and shareholder register: the same page for the CEO, an authorised administrator and shareholders.
+// What each person may do is decided by the database; buttons here only follow what it answers.
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ErrorBox, Modal } from "../components";
+import { supabase } from "../lib/supabase";
+import { cedi, dateOnly, dateTime, newKey } from "../lib/format";
+import { today } from "../lib/owners";
+import { DocumentList, logEvent } from "../lib/portal";
+import { COMPANY_DOC_KINDS, KIND, current, isProvisional, liveEntries, num, pct2, unverified, useShareRegister, type EntryKind, type Holder, type ShareEntry, type ShareRegister } from "../lib/shareRegister";
+import { NOTICE, shareRegisterExcel, shareRegisterPdf, statusText } from "../lib/shareRegisterReports";
+import { DocForm } from "./owner/ShareholderAdmin";
+
+type Tab = "dashboard" | "profile" | "history" | "capital" | "access";
+type EntryType = "issue" | "allotment" | "transfer";
+type Dialog = { entry: EntryType } | { correct: ShareEntry } | { reverse: { id: string; text: string } } | { verify: "profile" | "register" } | "capital" | "profile" | "doc" | null;
+
+export default function ShareRegisterPage({ businessId, group = false }: { businessId: string; group?: boolean }) {
+  const { data: r, err, live, reload } = useShareRegister(businessId);
+  const [tab, setTab] = useState<Tab>("dashboard");
+  const [dlg, setDlg] = useState<Dialog>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [e2, setE2] = useState<string | null>(null);
+  const [busy, setBusy] = useState("");
+  const close = () => setDlg(null);
+  const done = (m: string) => { setDlg(null); setMsg(m); setE2(null); void reload(); };
+  async function report(kind: "PDF" | "Excel") {
+    setBusy(kind); setE2(null);
+    try { logEvent(businessId, "download", `Share register ${kind}`); await (kind === "PDF" ? shareRegisterPdf : shareRegisterExcel)(businessId); }
+    catch (x) { setE2((x as Error).message); } finally { setBusy(""); }
+  }
+  if (!r) return <div>{err ? <ErrorBox msg={err} /> : <p className="muted">Loading…</p>}</div>;
+  const m = r.can_manage;
+  const tabs: [Tab, string][] = [["dashboard", "Shareholders"], ["profile", "Company profile"], ["history", "Share history"], ["capital", "Capital"], ...(r.is_ceo ? [["access", "Who can manage"] as [Tab, string]] : [])];
+  return (
+    <div className="reg">
+      {group ? <div className="group-title"><img src="/arleosa-mark.png" alt="" />ARLEOSA GROUP LIMITED – Business Management System</div> : null}
+      <div className="sh-head">
+        <div className="reg-title">{r.brand_group === "path" ? <img src="/path-mark.png" alt="" /> : null}<div><h1 style={{ margin: 0 }}>{r.profile.registered_name ?? "Company"}</h1>
+          <p className="muted" style={{ margin: 0 }}>Company profile and shareholder register <span className={"badge " + (live ? "ok" : "")}>{live ? "● live" : "checks every 30 seconds"}</span>{m ? null : <span className="badge">read-only</span>}</p></div></div>
+        <div className="sh-head-r">
+          <button className="btn small secondary" disabled={!!busy} onClick={() => void report("PDF")}>{busy === "PDF" ? "Preparing…" : "⬇ PDF report"}</button>
+          <button className="btn small secondary" disabled={!!busy} onClick={() => void report("Excel")}>{busy === "Excel" ? "Preparing…" : "⬇ Excel report"}</button>
+        </div>
+      </div>
+      <div className={"alert " + (isProvisional(r) ? "warn" : "ok")}><b>{statusText(r)}</b><div style={{ fontSize: 13 }}>{NOTICE}</div>
+        {r.is_ceo && unverified(r) ? <button className="btn small secondary" style={{ marginTop: 8 }} onClick={() => setDlg({ verify: "register" })}>Mark share entries as verified</button> : null}</div>
+      <ErrorBox msg={err ?? e2} />{msg ? <div className="alert ok" role="status">{msg}</div> : null}
+      <div className="period" role="tablist" aria-label="Section" style={{ marginBottom: 12 }}>{tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
+      {m && tab !== "profile" && tab !== "access" ? <div className="reg-actions">
+        <button className="btn small" onClick={() => setDlg({ entry: "issue" })}>Issue new shares</button>
+        <button className="btn small" onClick={() => setDlg({ entry: "transfer" })}>Transfer or sell shares</button>
+        <button className="btn small secondary" onClick={() => setDlg({ entry: "allotment" })}>Record an allotment</button>
+        <button className="btn small secondary" onClick={() => setDlg("capital")}>Add capital without shares</button>
+      </div> : null}
+
+      {tab === "dashboard" ? <Dashboard r={r} onHistory={() => setTab("history")} /> : null}
+      {tab === "profile" ? <Profile r={r} onEdit={() => setDlg("profile")} onVerify={() => setDlg({ verify: "profile" })} onDoc={() => setDlg("doc")} onError={setE2} /> : null}
+      {tab === "history" ? <History r={r} onCorrect={(t) => setDlg({ correct: t })} /> : null}
+      {tab === "capital" ? <Capital r={r} onReverse={(id, text) => setDlg({ reverse: { id, text } })} /> : null}
+      {tab === "access" && r.is_ceo ? <Access businessId={businessId} /> : null}
+
+      {dlg === "profile" ? <ProfileForm r={r} onClose={close} onDone={done} /> : null}
+      {dlg === "capital" ? <CapitalForm r={r} onClose={close} onDone={done} /> : null}
+      {dlg === "doc" ? <DocForm bid={businessId} kinds={COMPANY_DOC_KINDS} onClose={close} onDone={() => done("Document uploaded. Shareholders can open it.")} /> : null}
+      {dlg && typeof dlg === "object" && "entry" in dlg ? <EntryForm r={r} kind={dlg.entry} onClose={close} onDone={done} /> : null}
+      {dlg && typeof dlg === "object" && "correct" in dlg ? <CorrectForm t={dlg.correct} onClose={close} onDone={done} /> : null}
+      {dlg && typeof dlg === "object" && "reverse" in dlg ? <ReverseForm item={dlg.reverse} onClose={close} onDone={done} /> : null}
+      {dlg && typeof dlg === "object" && "verify" in dlg ? <VerifyForm r={r} scope={dlg.verify} onClose={close} onDone={done} /> : null}
+    </div>
+  );
+}
+
+/* ------------------------------- Dashboard ------------------------------- */
+const COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"]; // checked for colour-blind separation in this order
+const OTHER = "#8a94a3";
+
+/** Each shareholder keeps the same colour as long as they are on the register, whatever their rank. */
+function useColors(r: ShareRegister) {
+  return useMemo(() => {
+    const first = new Map<string, number>();
+    for (const t of r.transactions) for (const id of [t.from_owner, t.to_owner]) if (id) first.set(id, Math.min(first.get(id) ?? 1e9, t.entry_no));
+    const order = [...first.entries()].sort((a, b) => a[1] - b[1]).map(([id]) => id);
+    return (id: string) => { const i = order.indexOf(id); return i >= 0 && i < COLORS.length ? COLORS[i] : OTHER; };
+  }, [r]);
+}
+
+function Dashboard({ r, onHistory }: { r: ShareRegister; onHistory: () => void }) {
+  const color = useColors(r); const hs = current(r); const past = r.holders.filter((h) => h.shares === 0);
+  const [sel, setSel] = useState<string | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
+  const at = hs.find((h) => h.owner_id === (hover ?? sel)) ?? null;
+  const moved = hs.some((h) => Math.abs(h.paid_up - h.contributed) > 0.004) || past.length > 0;
+  return (
+    <>
+      <div className="sh-tiles">
+        <div className="sh-tile"><small>Shareholders</small><b>{hs.length}</b></div>
+        <div className="sh-tile"><small>Shares in issue</small><b>{num(r.issued)}</b>{r.profile.authorized_shares ? <span className="muted" style={{ fontSize: 11 }}>of {num(r.profile.authorized_shares)} authorised</span> : null}</div>
+        <div className="sh-tile"><small>Capital contributed</small><b>{cedi(r.capital)}</b><span className="muted" style={{ fontSize: 11 }}>loans not included</span></div>
+        <div className="sh-tile"><small>Share entries</small><b>{r.transactions.length}</b><span className="muted" style={{ fontSize: 11 }}>{unverified(r) ? `${unverified(r)} not verified` : "all verified"}</span></div>
+      </div>
+      <div className="card">
+        <h2 style={{ fontSize: 16, marginTop: 0 }}>Who owns the company</h2>
+        <div className="reg-bar" role="group" aria-label="Ownership by shareholder. Choose a part for details.">
+          {hs.map((h) => <button key={h.owner_id} type="button" aria-pressed={sel === h.owner_id} aria-label={`${h.full_name}: ${num(h.shares)} shares, ${pct2(h.pct)}`} style={{ flexGrow: h.shares, background: color(h.owner_id) }} className={at && at.owner_id !== h.owner_id ? "dim" : ""}
+            onMouseEnter={() => setHover(h.owner_id)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(h.owner_id)} onBlur={() => setHover(null)} onClick={() => setSel((s) => (s === h.owner_id ? null : h.owner_id))} />)}
+        </div>
+        <div className="reg-detail" aria-live="polite">{at ? <><i style={{ background: color(at.owner_id) }} /><b>{at.full_name}</b> owns <b>{pct2(at.pct)}</b>: {num(at.shares)} of {num(r.issued)} shares, with {cedi(at.paid_up)} paid up on them. On the register since {dateOnly(at.since)}.</> : <span className="muted">Point at or tap a colour, or a name below, to see that shareholder.</span>}</div>
+        <div className="table-wrap"><table className="data">
+          <thead><tr><th>Shareholder</th><th className="num">Shares</th><th className="num">Ownership</th><th className="num">Capital contributed</th>{moved ? <th className="num">Paid up on shares held</th> : null}{r.can_manage ? <th>App account</th> : null}</tr></thead>
+          <tbody>{[...hs, ...past].map((h) => <tr key={h.owner_id} className={at?.owner_id === h.owner_id ? "reg-on" : ""} onMouseEnter={() => setHover(h.owner_id)} onMouseLeave={() => setHover(null)} onClick={() => h.shares && setSel((s) => (s === h.owner_id ? null : h.owner_id))}>
+            <td><i className="reg-dot" style={{ background: h.shares ? color(h.owner_id) : "transparent" }} /><b>{h.full_name}</b>{h.is_ceo ? <span className="muted"> · CEO</span> : null}{h.is_me ? <span className="badge teal" style={{ marginLeft: 6 }}>you</span> : null}{!h.shares ? <span className="muted"> · no shares now</span> : null}</td>
+            <td className="num">{num(h.shares)}</td><td className="num"><b>{pct2(h.pct)}</b></td><td className="num">{cedi(h.contributed)}</td>{moved ? <td className="num">{cedi(h.paid_up)}</td> : null}
+            {r.can_manage ? <td>{h.account ? <span className="badge ok">{h.account}</span> : <span className="badge">not linked</span>}</td> : null}</tr>)}
+            <tr><td><b>Total</b></td><td className="num"><b>{num(r.issued)}</b></td><td className="num"><b>{r.issued ? "100%" : "0%"}</b></td><td className="num"><b>{cedi(r.capital)}</b></td>{moved ? <td className="num"><b>{cedi(r.holders.reduce((a, h) => a + h.paid_up, 0))}</b></td> : null}{r.can_manage ? <td /> : null}</tr></tbody>
+        </table></div>
+        <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>Ownership is shares held ÷ shares in issue. Each line is rounded, so the lines can add up to 0.01 more or less than 100%.{moved ? " When shares are sold, the capital paid up on them moves with the shares; “capital contributed” stays with the person who paid the company." : ""}{r.is_ceo ? " Create or link a shareholder's login under Shareholders & capital." : ""}</p>
+      </div>
+      <div className="card">
+        <div className="reg-cardhead"><h2 style={{ fontSize: 16, margin: 0 }}>Recent share transactions</h2><button className="btn small secondary" onClick={onHistory}>Full history</button></div>
+        {r.transactions.slice(0, 5).map((t) => <EntryLine key={t.id} t={t} brief />)}
+      </div>
+    </>
+  );
+}
+
+function what(t: ShareEntry): ReactNode {
+  const s = `${num(t.shares)} share${t.shares === 1 ? "" : "s"}`;
+  if (t.kind === "transfer") return <><b>{t.from_name}</b> to <b>{t.to_name}</b>: {s}</>;
+  if (t.kind === "correction") return <>Reverses {t.reverses}: {s} back from <b>{t.from_name}</b> to <b>{t.to_name ?? "the company (cancelled)"}</b></>;
+  return <><b>{t.to_name}</b>: {s}</>;
+}
+function EntryLine({ t, action, brief }: { t: ShareEntry; action?: ReactNode; brief?: boolean }) {
+  return (
+    <div className="list-item reg-entry" style={t.reversed_by ? { opacity: .65 } : undefined}>
+      <span><span className={"badge " + (t.kind === "transfer" ? "teal" : t.kind === "correction" ? "bad" : "")}>{KIND[t.kind]}</span> {what(t)}
+        <div className="muted" style={{ fontSize: 13 }}>{t.reference} · effective {dateOnly(t.effective_date)} · {t.kind === "transfer" ? (t.amount ? `price between them ${cedi(t.amount)}` : "no price recorded") : t.kind === "correction" ? "" : t.amount ? `${cedi(t.amount)} paid to the company` : "nothing paid"}{t.kind === "correction" ? "" : " · "}document: {[t.document_ref, t.document_title].filter(Boolean).join(" / ") || "none given"}</div>
+        {t.note && !brief ? <div className="muted" style={{ fontSize: 13 }}>{t.note}</div> : null}
+        <div className="muted" style={{ fontSize: 12 }}>Recorded by {t.recorded_by ?? "unknown"}, {dateTime(t.recorded_at)}</div>
+        {t.reversed_by ? <span className="badge bad">corrected by {t.reversed_by}</span> : null}{t.verified_at ? <span className="badge ok" title={`By ${t.verified_by}, ${dateTime(t.verified_at)}`}>verified: {t.verified_ref}</span> : t.kind !== "correction" && !t.reversed_by ? <span className="badge warn">provisional</span> : null}</span>
+      {action ? <span>{action}</span> : null}
+    </div>);
+}
+
+function History({ r, onCorrect }: { r: ShareRegister; onCorrect: (t: ShareEntry) => void }) {
+  const [who, setWho] = useState(""); const [kind, setKind] = useState("");
+  const list = r.transactions.filter((t) => (!who || t.from_owner === who || t.to_owner === who) && (!kind || t.kind === kind));
+  return (
+    <div className="card">
+      <h2 style={{ fontSize: 16, marginTop: 0 }}>Complete share movement history</h2>
+      <p className="muted" style={{ marginTop: 0 }}>Entries are never edited or removed. A mistake is followed by a correction that reverses it, and both stay here.</p>
+      <div className="filters"><select aria-label="Shareholder" value={who} onChange={(e) => setWho(e.target.value)}><option value="">All shareholders</option>{r.holders.map((h) => <option key={h.owner_id} value={h.owner_id}>{h.full_name}</option>)}</select>
+        <select aria-label="Type" value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All types</option>{(Object.keys(KIND) as EntryKind[]).map((k) => <option key={k} value={k}>{KIND[k]}</option>)}</select></div>
+      {list.length ? list.map((t) => <EntryLine key={t.id} t={t} action={r.can_manage && t.kind !== "correction" && !t.reversed_by ? <button className="btn small secondary" onClick={() => onCorrect(t)}>Correct</button> : null} />) : <p className="muted">No entries match.</p>}
+    </div>
+  );
+}
+
+function Capital({ r, onReverse }: { r: ShareRegister; onReverse: (id: string, text: string) => void }) {
+  return (
+    <div className="card">
+      <h2 style={{ fontSize: 16, marginTop: 0 }}>Capital contributions: {cedi(r.capital)}</h2>
+      <p className="muted" style={{ marginTop: 0 }}>Money or items shareholders put in as owners. Shareholder loans are owed back, so they are kept apart and never counted here.</p>
+      {r.contributions.map((c) => <div key={c.id} className="list-item" style={c.status === "reversed" ? { opacity: .6 } : undefined}><span><b>{c.full_name}</b> · {dateOnly(c.date)} · {c.form === "in_kind" ? "in kind" : "cash"} · {c.share_ref ? `for shares (${c.share_ref})` : "no shares issued"}
+        <div className="muted" style={{ fontSize: 13 }}>{[c.reference ? `ref ${c.reference}` : "no reference", c.details].filter(Boolean).join(" · ")}</div>{c.status === "reversed" ? <div className="muted" style={{ fontSize: 12 }}>Reversed: {c.reversed_reason}</div> : null}</span>
+        <span style={{ textAlign: "right" }}><b style={c.status === "reversed" ? { textDecoration: "line-through" } : undefined}>{cedi(c.amount)}</b>{r.can_manage && c.status !== "reversed" && !c.share_ref ? <div><button className="btn small secondary" onClick={() => onReverse(c.id, `${c.full_name}, ${cedi(c.amount)}`)}>Reverse</button></div> : null}</span></div>)}
+    </div>
+  );
+}
+
+/* ------------------------------- Company profile ------------------------------- */
+function Profile({ r, onEdit, onVerify, onDoc, onError }: { r: ShareRegister; onEdit: () => void; onVerify: () => void; onDoc: () => void; onError: (m: string) => void }) {
+  const p = r.profile; const none = <span className="muted">Not provided</span>;
+  const rows: [string, ReactNode][] = [["Registered company name", p.registered_name], ["Registration number", p.registration_no], ["Incorporation date", dateOnly(p.incorporated_on)], ["Registered address", p.registered_address], ["Business activities", p.business_activities],
+    ["Chief Executive Officer", p.ceo_name], ["Directors", p.directors.join(", ")], ["Company secretary", p.company_secretary], ["Authorised shares", p.authorized_shares != null ? num(p.authorized_shares) : ""], ["Shares in issue", `${num(r.issued)} (from the share register)`],
+    ["Nominal value per share", p.nominal_value != null ? cedi(p.nominal_value) : ""], ["Where the official records are kept", p.records_reference]];
+  const company = r.documents.filter((d) => COMPANY_DOC_KINDS.includes(d.kind)), others = r.documents.filter((d) => !COMPANY_DOC_KINDS.includes(d.kind));
+  return (
+    <>
+      <div className="card">
+        <div className="reg-cardhead"><h2 style={{ fontSize: 16, margin: 0 }}>Company details {p.verified_at ? <span className="badge ok">verified</span> : <span className="badge warn">provisional</span>}</h2>
+          <span className="row" style={{ gap: 6 }}>{r.is_ceo && !p.verified_at ? <button className="btn small secondary" onClick={onVerify}>Mark as verified</button> : null}{r.can_manage ? <button className="btn small" onClick={onEdit}>Edit profile</button> : null}</span></div>
+        <dl className="reg-dl">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || none}</dd></div>)}</dl>
+        <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>{p.verified_at ? `Checked against ${p.verified_ref} by ${p.verified_by}, ${dateTime(p.verified_at)}.` : "Not yet checked against official company records."} Last changed by {p.updated_by ?? "unknown"}, {dateTime(p.updated_at)}.</p>
+      </div>
+      <div className="card">
+        <div className="reg-cardhead"><h2 style={{ fontSize: 16, margin: 0 }}>Registration documents and supporting records</h2>{r.can_manage ? <button className="btn small" onClick={onDoc}>Upload document</button> : null}</div>
+        {company.length ? <DocumentList items={company} onError={onError} /> : <p className="muted">No company documents uploaded yet.</p>}
+        {others.length ? <details><summary>Other shareholder documents ({others.length})</summary><DocumentList items={others} onError={onError} /></details> : null}
+      </div>
+    </>
+  );
+}
+
+function ProfileForm({ r, onClose, onDone }: { r: ShareRegister; onClose: () => void; onDone: (m: string) => void }) {
+  const [start] = useState(r.profile); // edits are checked against the version that was open, not one that arrived meanwhile
+  const [f, setF] = useState({ registered_name: start.registered_name ?? "", registration_no: start.registration_no ?? "", incorporated_on: start.incorporated_on ?? "", registered_address: start.registered_address ?? "", business_activities: start.business_activities ?? "", ceo_name: start.ceo_name ?? "",
+    directors: start.directors.join("\n"), company_secretary: start.company_secretary ?? "", authorized_shares: start.authorized_shares?.toString() ?? "", nominal_value: start.nominal_value?.toString() ?? "", records_reference: start.records_reference ?? "" });
+  const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  async function save() {
+    setBusy(true); setErr(null);
+    const { error } = await supabase.rpc("save_company_profile", { p_business: r.business_id, p_data: { ...f, directors: f.directors.split("\n") }, p_version: start.version });
+    setBusy(false); if (error) setErr(error.message); else onDone("Company profile saved.");
+  }
+  return <Modal title="Edit company profile" onClose={onClose}><ErrorBox msg={err} />
+    <p className="muted" style={{ marginTop: 0 }}>Leave anything you cannot confirm empty: it shows as “Not provided”. Saving marks the profile provisional until it is verified again.</p>
+    <L t="Registered company name"><input value={f.registered_name} onChange={set("registered_name")} /></L>
+    <div className="row"><L t="Registration number"><input value={f.registration_no} onChange={set("registration_no")} /></L><L t="Incorporation date"><input type="date" max={today()} value={f.incorporated_on} onChange={set("incorporated_on")} /></L></div>
+    <L t="Registered address"><textarea rows={2} value={f.registered_address} onChange={set("registered_address")} /></L>
+    <L t="Business activities"><textarea rows={2} value={f.business_activities} onChange={set("business_activities")} /></L>
+    <L t="Chief Executive Officer"><input value={f.ceo_name} onChange={set("ceo_name")} /></L>
+    <L t="Directors (one on each line)"><textarea rows={3} value={f.directors} onChange={set("directors")} /></L>
+    <L t="Company secretary"><input value={f.company_secretary} onChange={set("company_secretary")} /></L>
+    <div className="row"><L t="Authorised shares"><input type="number" min="1" step="1" value={f.authorized_shares} onChange={set("authorized_shares")} /></L><L t="Nominal value per share (GH₵)"><input type="number" min="0" step="0.01" value={f.nominal_value} onChange={set("nominal_value")} /></L></div>
+    <L t="Where the official records are kept"><input value={f.records_reference} onChange={set("records_reference")} placeholder="e.g. company file, solicitor's office" /></L>
+    <button className="btn block" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save profile"}</button></Modal>;
+}
+const L = ({ t, children }: { t: string; children: ReactNode }) => <label style={{ minWidth: 0 }}>{t}<div style={{ marginTop: 6, fontWeight: 400 }}>{children}</div></label>;
+
+/* ------------------------------- Recording ------------------------------- */
+const TITLES: Record<EntryType, [string, string]> = {
+  issue: ["Issue new shares", "The company creates new shares and someone pays for them. Shares in issue go up, so everyone else's percentage goes down a little."],
+  allotment: ["Record an allotment", "New shares given to a named person under a company decision, whether paid for or not. Shares in issue go up."],
+  transfer: ["Transfer or sell shares", "Existing shares move from one person to another. Shares in issue stay the same."],
+};
+/** What the holdings will be after the entry (the database works it out again when saving). */
+export function preview(holders: Pick<Holder, "owner_id" | "full_name" | "shares">[], issued: number, kind: EntryType, from: string, to: string, newName: string, n: number) {
+  const total = kind === "transfer" ? issued : issued + n;
+  const rows = holders.map((h) => ({ name: h.full_name, before: h.shares, after: h.shares + (h.owner_id === to ? n : 0) - (kind === "transfer" && h.owner_id === from ? n : 0) }));
+  if (to === "new") rows.push({ name: newName.trim() || "New shareholder", before: 0, after: n });
+  return { total, rows: rows.filter((x) => x.before || x.after).map((x) => ({ ...x, pctBefore: issued ? x.before / issued : 0, pctAfter: total ? x.after / total : 0 })) };
+}
+
+function EntryForm({ r, kind, onClose, onDone }: { r: ShareRegister; kind: EntryType; onClose: () => void; onDone: (m: string) => void }) {
+  const hs = current(r); const par = r.profile.nominal_value;
+  const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [name, setName] = useState(""); const [n, setN] = useState(""); const [amt, setAmt] = useState(""); const [touched, setTouched] = useState(false);
+  const [form, setForm] = useState("cash"); const [eff, setEff] = useState(today()); const [ref, setRef] = useState(""); const [docId, setDocId] = useState(""); const [note, setNote] = useState("");
+  const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  // Same details = same key, so a double tap or a retry after a lost connection is saved once.
+  const key = useMemo(newKey, [from, to, name, n, amt, form, eff, ref, docId, note]);
+  const shares = +n; const okN = /^\d+$/.test(n) && shares > 0; const seller = hs.find((h) => h.owner_id === from);
+  const tooMany = kind === "transfer" && seller && okN && shares > seller.shares;
+  const setShares = (v: string) => { setN(v); if (kind === "issue" && !touched && par) setAmt(/^\d+$/.test(v) ? String(Math.round(+v * par * 100) / 100) : ""); };
+  const pv = okN && to && !tooMany && (kind !== "transfer" || from) ? preview(r.holders, r.issued, kind, from, to, name, shares) : null;
+  async function save() {
+    setErr(null);
+    if (kind === "transfer" && !from) return setErr("Choose who is transferring the shares.");
+    if (!to) return setErr("Choose who receives the shares.");
+    if (to === "new" && name.trim().length < 3) return setErr("Enter the new shareholder's full name.");
+    if (!okN) return setErr("Enter a whole number of shares, 1 or more.");
+    if (tooMany) return setErr(`${seller!.full_name} holds ${num(seller!.shares)} shares.`);
+    if (kind === "issue" && amt.trim() === "") return setErr("Enter the amount paid to the company, or 0.");
+    setBusy(true);
+    const { data, error } = await supabase.rpc("record_share_entry", { p_business: r.business_id, p_kind: kind, p_from: kind === "transfer" ? from : null, p_to: to === "new" ? null : to, p_new_name: to === "new" ? name : null, p_shares: shares, p_effective: eff, p_amount: +amt || 0, p_form: form, p_doc_ref: ref, p_doc_id: docId || null, p_note: note, p_key: key });
+    setBusy(false); if (error) setErr(error.message); else onDone(`Saved as ${data as string}. Everyone's shares and percentages are updated.`);
+  }
+  return <Modal title={TITLES[kind][0]} onClose={onClose}><p className="muted" style={{ marginTop: 0 }}>{TITLES[kind][1]}</p>
+    {kind === "transfer" ? <L t="From (seller)"><select value={from} onChange={(e) => { setFrom(e.target.value); if (e.target.value === to) setTo(""); }}><option value="">Choose…</option>{hs.map((h) => <option key={h.owner_id} value={h.owner_id}>{h.full_name} ({num(h.shares)} shares)</option>)}</select></L> : null}
+    <L t={kind === "transfer" ? "To (buyer)" : "Shares go to"}><select value={to} onChange={(e) => setTo(e.target.value)}><option value="">Choose…</option>{r.holders.filter((h) => kind !== "transfer" || h.owner_id !== from).map((h) => <option key={h.owner_id} value={h.owner_id}>{h.full_name}</option>)}<option value="new">+ New shareholder</option></select></L>
+    {to === "new" ? <L t="New shareholder's full name"><input value={name} onChange={(e) => setName(e.target.value)} /></L> : null}
+    <div className="row"><L t="Number of shares"><input type="number" inputMode="numeric" min="1" step="1" max={seller?.shares} value={n} onChange={(e) => setShares(e.target.value)} /></L><L t="Effective date"><input type="date" max={today()} value={eff} onChange={(e) => setEff(e.target.value)} /></L></div>
+    {tooMany ? <div className="alert error">{seller!.full_name} holds {num(seller!.shares)} shares.</div> : null}
+    <div className="row"><L t={kind === "transfer" ? "Price between them (GH₵, optional)" : "Paid to the company (GH₵)"}><input type="number" min="0" step="0.01" value={amt} onChange={(e) => { setAmt(e.target.value); setTouched(true); }} /></L>
+      {kind !== "transfer" ? <L t="Paid in"><select value={form} onChange={(e) => setForm(e.target.value)}><option value="cash">Cash, bank or MoMo</option><option value="in_kind">In kind (item or work)</option></select></L> : null}</div>
+    <L t="Document reference"><input value={ref} onChange={(e) => setRef(e.target.value)} placeholder={kind === "transfer" ? "e.g. transfer form no. 3" : "e.g. board resolution 2026/04"} /></L>
+    {r.documents.length ? <L t="Uploaded document (optional)"><select value={docId} onChange={(e) => setDocId(e.target.value)}><option value="">None</option>{r.documents.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}</select></L> : null}
+    <L t="Note (shareholders can read it)"><input value={note} onChange={(e) => setNote(e.target.value)} /></L>
+    {pv ? <div className="reg-preview"><b>After this entry: {num(pv.total)} shares in issue{pv.total === r.issued ? " (no change)" : ` (now ${num(r.issued)})`}</b>
+      <table className="data"><tbody>{pv.rows.map((x) => <tr key={x.name}><td>{x.name}</td><td className="num">{num(x.before)}{x.after !== x.before ? ` → ${num(x.after)}` : ""}</td><td className="num">{pct2(x.pctBefore)}{pct2(x.pctAfter) !== pct2(x.pctBefore) ? ` → ${pct2(x.pctAfter)}` : ""}</td></tr>)}</tbody></table></div> : null}
+    <ErrorBox msg={err} />
+    <button className="btn block" disabled={busy || !!tooMany} onClick={() => void save()}>{busy ? "Saving…" : "Save to the register"}</button>
+    <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>{kind === "transfer" ? "The price is between the two people; it is not company income or capital." : "The amount is recorded as share capital. If it was lent, not paid for shares, record it under Debtors & creditors instead."} A saved entry cannot be edited, only corrected.</p></Modal>;
+}
+
+function CapitalForm({ r, onClose, onDone }: { r: ShareRegister; onClose: () => void; onDone: (m: string) => void }) {
+  const [ow, setOw] = useState(""); const [a, setA] = useState(""); const [d, setD] = useState(today()); const [form, setForm] = useState("cash"); const [ref, setRef] = useState(""); const [note, setNote] = useState(""); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const key = useMemo(newKey, [ow, a, d, form, ref, note]);
+  async function save() {
+    setErr(null); if (!ow) return setErr("Choose the shareholder."); if (!(+a > 0)) return setErr("Enter the amount.");
+    setBusy(true);
+    const { error } = await supabase.rpc("record_capital_contribution", { p_business: r.business_id, p_owner: ow, p_amount: +a, p_date: d, p_form: form, p_doc_ref: ref, p_note: note, p_key: key });
+    setBusy(false); if (error) setErr(error.message); else onDone("Capital contribution recorded. Shares and percentages have not changed.");
+  }
+  return <Modal title="Add capital without shares" onClose={onClose}><p className="muted" style={{ marginTop: 0 }}>For money an owner puts in without receiving new shares. If they receive shares, use “Issue new shares”. If it must be paid back, it is a loan: record it under Debtors &amp; creditors.</p>
+    <L t="Shareholder"><select value={ow} onChange={(e) => setOw(e.target.value)}><option value="">Choose…</option>{r.holders.map((h) => <option key={h.owner_id} value={h.owner_id}>{h.full_name}</option>)}</select></L>
+    <div className="row"><L t="Amount (GH₵)"><input type="number" min="0" step="0.01" value={a} onChange={(e) => setA(e.target.value)} /></L><L t="Date"><input type="date" max={today()} value={d} onChange={(e) => setD(e.target.value)} /></L></div>
+    <L t="Paid in"><select value={form} onChange={(e) => setForm(e.target.value)}><option value="cash">Cash, bank or MoMo</option><option value="in_kind">In kind (item or work)</option></select></L>
+    <L t="Document reference"><input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="receipt, MoMo or bank reference" /></L><L t="Note"><input value={note} onChange={(e) => setNote(e.target.value)} /></L>
+    <ErrorBox msg={err} /><button className="btn block" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save contribution"}</button></Modal>;
+}
+
+function CorrectForm({ t, onClose, onDone }: { t: ShareEntry; onClose: () => void; onDone: (m: string) => void }) {
+  const [why, setWhy] = useState(""); const [ref, setRef] = useState(""); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [key] = useState(newKey);
+  async function save() {
+    setErr(null); if (why.trim().length < 5) return setErr("Give the reason for the correction."); setBusy(true);
+    const { data, error } = await supabase.rpc("correct_share_entry", { p_id: t.id, p_reason: why, p_doc_ref: ref, p_key: key });
+    setBusy(false); if (error) setErr(error.message); else onDone(`${t.reference} was corrected by ${data as string}. If it should be replaced, record the right entry now.`);
+  }
+  return <Modal title={`Correct ${t.reference}`} onClose={onClose}><p style={{ marginTop: 0 }}>{what(t)}, effective {dateOnly(t.effective_date)}.</p>
+    <p className="muted">This adds a line that reverses the entry from the same date{t.kind !== "transfer" && t.amount ? `, and reverses the ${cedi(t.amount)} of capital paid for it` : ""}. The original stays in the history. Then record the right entry, if there is one.</p>
+    <L t="Reason (stays on the register)"><textarea rows={2} value={why} onChange={(e) => setWhy(e.target.value)} /></L><L t="Document reference"><input value={ref} onChange={(e) => setRef(e.target.value)} /></L>
+    <ErrorBox msg={err} /><button className="btn block danger" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Record the correction"}</button></Modal>;
+}
+
+function ReverseForm({ item, onClose, onDone }: { item: { id: string; text: string }; onClose: () => void; onDone: (m: string) => void }) {
+  const [why, setWhy] = useState(""); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  async function save() {
+    setErr(null); if (!why.trim()) return setErr("Give the reason."); setBusy(true);
+    const { error } = await supabase.rpc("reverse_owner_entry", { p_table: "owner_capital", p_id: item.id, p_reason: why.trim() });
+    setBusy(false); if (error) setErr(error.message); else onDone("The contribution was reversed. It stays on record.");
+  }
+  return <Modal title="Reverse a capital contribution" onClose={onClose}><p style={{ marginTop: 0 }}>{item.text}</p><L t="Reason (stays on record)"><textarea rows={2} value={why} onChange={(e) => setWhy(e.target.value)} /></L><ErrorBox msg={err} /><button className="btn block danger" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Reverse"}</button></Modal>;
+}
+
+function VerifyForm({ r, scope, onClose, onDone }: { r: ShareRegister; scope: "profile" | "register"; onClose: () => void; onDone: (m: string) => void }) {
+  const [seen] = useState(r); // only what was on screen when the form opened is verified
+  const [ref, setRef] = useState(""); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const list = liveEntries(seen).filter((t) => !t.verified_at);
+  async function save() {
+    setErr(null); if (ref.trim().length < 3) return setErr("Say which official record you checked against."); setBusy(true);
+    const { error } = await supabase.rpc("verify_company_records", { p_business: seen.business_id, p_scope: scope, p_reference: ref, p_upto: scope === "profile" ? seen.profile.version : Math.max(...seen.transactions.map((t) => t.entry_no)) });
+    setBusy(false); if (error) setErr(error.message); else onDone(scope === "profile" ? "Company profile marked as verified." : "Share entries marked as verified.");
+  }
+  return <Modal title={scope === "profile" ? "Verify the company profile" : "Verify the share entries"} onClose={onClose}>
+    <p style={{ marginTop: 0 }}>Only do this after comparing {scope === "profile" ? "every detail" : "each entry, its shares and its date"} with an official company record. It cannot be undone{scope === "profile" ? ", but editing the profile makes it provisional again" : ""}.</p>
+    {scope === "register" ? <ul style={{ paddingLeft: 18 }}>{list.map((t) => <li key={t.id}>{t.reference}: {what(t)}, {dateOnly(t.effective_date)}</li>)}</ul> : null}
+    <L t="Official record you checked"><input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="e.g. certificate of incorporation, register of members" /></L>
+    <ErrorBox msg={err} /><button className="btn block" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "I have checked them: mark as verified"}</button></Modal>;
+}
+
+/* ------------------------------- Who can manage (CEO only) ------------------------------- */
+interface Account { user_id: string; full_name: string; account: string; is_admin: boolean; is_accountant: boolean }
+function Access({ businessId }: { businessId: string }) {
+  const [list, setList] = useState<Account[] | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [pick, setPick] = useState("");
+  const load = async () => { const { data, error } = await supabase.rpc("share_admin_accounts", { p_business: businessId }); if (error) setErr(error.message); else setList((data ?? []) as Account[]); };
+  useEffect(() => { void load(); }, [businessId]);
+  async function set(u: Account, on: boolean) {
+    if (!confirm(on ? `Let ${u.full_name} record issues, transfers, corrections and profile changes for this company? You will be told about each entry.${u.is_accountant ? " This account is currently view-only by your earlier decision." : ""}` : `Remove ${u.full_name}'s management access?`)) return;
+    setBusy(true); setErr(null);
+    const { error } = await supabase.rpc("set_share_admin", { p_business: businessId, p_user: u.user_id, p_on: on });
+    setBusy(false); setPick(""); if (error) setErr(error.message); await load();
+  }
+  const admins = (list ?? []).filter((x) => x.is_admin), rest = (list ?? []).filter((x) => !x.is_admin); const chosen = rest.find((x) => x.user_id === pick);
+  return (
+    <div className="card">
+      <h2 style={{ fontSize: 16, marginTop: 0 }}>Authorised company administrators</h2>
+      <p className="muted" style={{ marginTop: 0 }}>You always have full access. Anyone you add here can keep the profile and register, but only you can mark records as verified or add administrators. Signed-in shareholders can read; other staff see nothing.</p>
+      <ErrorBox msg={err} />
+      {!list ? <p className="muted">Loading…</p> : <>{admins.length ? admins.map((a) => <div key={a.user_id} className="list-item"><span><b>{a.full_name}</b> <span className="muted">· {a.account}</span></span><button className="btn small secondary" disabled={busy} onClick={() => void set(a, false)}>Remove</button></div>) : <p>Nobody else can manage the register.</p>}
+        <div className="row" style={{ marginTop: 10 }}><select aria-label="Account to authorise" value={pick} onChange={(e) => setPick(e.target.value)}><option value="">Choose an account…</option>{rest.map((a) => <option key={a.user_id} value={a.user_id}>{a.full_name} · {a.account}{a.is_accountant ? " · Chief Accountant (view-only)" : ""}</option>)}</select>
+          <button className="btn small" style={{ flex: "0 0 auto" }} disabled={busy || !chosen} onClick={() => chosen && void set(chosen, true)}>Authorise</button></div></>}
+    </div>
+  );
+}

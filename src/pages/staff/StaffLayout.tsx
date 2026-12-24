@@ -15,7 +15,7 @@ function Item({ to, icon, children, end }: { to: string; icon: string; children:
 }
 
 /** Staff app frame: the same left menu as the CEO's (a slide-out drawer on phones). */
-export default function StaffLayout({ children }: { children: ReactNode }) {
+export default function StaffLayout({ children, register }: { children: ReactNode; register?: boolean }) {
   const { profile } = useAuth();
   const [open, setOpen] = useState(false);
   const loc = useLocation();
@@ -48,6 +48,7 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
             <Item to="/debtors" icon="debt">Debtors</Item>
             <Item to="/stock" icon="box">Stock</Item>
             <Item to="/wifi" icon="wifi">Wifi customers</Item>
+            {register ? <Item to="/share-register" icon="audit">PATH company &amp; shares</Item> : null}
             <div className="sec">Me</div>
             <Item to="/attendance" icon="clock">Clock in / out</Item>
             <Item to="/profile" icon="user">My profile</Item>

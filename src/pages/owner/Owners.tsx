@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { ErrorBox, Modal } from "../../components";
 import { supabase } from "../../lib/supabase";
 import { cedi, dateOnly, randomPassword } from "../../lib/format";
@@ -81,10 +82,10 @@ export default function Owners() {
             : <>Ownership follows capital put in, so it always adds up to 100% ({(allocPct * 100).toFixed(2)}%).</>}
         </div>
         <div className="row" style={{ gap: 6, flexWrap: "wrap", margin: "8px 0" }}>
-          <button className="btn small" onClick={() => setModal("capital")}>Add capital</button>
+          {data.biz?.share_register ? <Link className="btn small" to="/owner/share-register">Company &amp; share register</Link> : <button className="btn small" onClick={() => setModal("capital")}>Add capital</button>}
           <button className="btn small" onClick={() => setModal("drawing")}>Record profit share / owner loan</button>
           <button className="btn small secondary" onClick={() => setModal("item")}>Add capital item</button>
-          <button className="btn small secondary" onClick={() => setModal("owner")}>Add shareholder</button>
+          {data.biz?.share_register ? null : <button className="btn small secondary" onClick={() => setModal("owner")}>Add shareholder</button>}
         </div>
 
         <div className="card" style={{ overflowX: "auto" }}>
@@ -92,7 +93,7 @@ export default function Owners() {
           <table className="data">
             <thead><tr><th>Shareholder</th><th>Role</th><th>Status</th>{shares ? <th className="num">Shares</th> : null}<th className="num">Ownership</th><th className="num">Capital</th><th>Can see</th><th></th></tr></thead>
             <tbody>{data.owners.map((ow) => { const g = data.register.find((x) => x.owner_id === ow.id); const perm = (v: boolean | null | undefined, dflt: boolean) => (v ?? dflt);
-              const see = [ow.can_view_transactions !== false ? "transactions" : "", ow.can_view_documents !== false ? "documents" : "", perm(ow.can_view_register, data.biz?.shareholders_see_register ?? true) ? "register" : ""].filter(Boolean).join(", ");
+              const see = [ow.can_view_transactions !== false ? "transactions" : "", ow.can_view_documents !== false ? "documents" : "", perm(ow.can_view_register, data.biz?.share_register || (data.biz?.shareholders_see_register ?? true)) ? "register" : ""].filter(Boolean).join(", ");
               return <tr key={ow.id} style={ow.status === "exited" ? { opacity: .55 } : undefined}><td><b>{ow.full_name}</b>{ow.is_ceo ? <span className="muted"> · CEO</span> : null}</td><td style={{ textTransform: "capitalize" }}>{ow.shareholder_role ?? "ordinary"}</td><td>{ow.status ?? "active"}</td>
                 {shares ? <td className="num">{ow.shares ?? "—"}</td> : null}<td className="num"><b>{g ? pct(g.pct) : "—"}</b></td><td className="num">{cedi(g?.capital ?? 0)}</td><td className="muted" style={{ fontSize: 12 }}>{ow.is_ceo ? "everything" : see || "dashboard only"}</td>
                 <td><button className="btn small secondary" onClick={() => setModal({ edit: ow })}>Edit</button></td></tr>; })}</tbody>
@@ -117,7 +118,7 @@ export default function Owners() {
           {data.capital.slice().reverse().map((c) => (
             <div key={c.id} className="list-item" style={c.status === "reversed" ? { opacity: .5 } : undefined}><span><b>{name(c.owner_id)}</b> · {dateOnly(c.contributed_on)} · {c.kind === "additional_capital" ? "Additional capital" : "Share capital"} · {c.form === "in_kind" ? "In kind" : "Cash"}{c.details && c.details !== "Cash" ? <span className="muted"> · {c.details}</span> : null}{c.reference ? <span className="muted"> · ref {c.reference}</span> : null}
               {c.status === "reversed" ? <div className="muted" style={{ fontSize: 12 }}>Reversed{c.reversed_reason ? `: ${c.reversed_reason}` : ""}</div> : null}</span>
-              <span className="acts"><b>{cedi(c.amount)}</b> {c.status !== "reversed" ? <button className="btn small secondary" onClick={() => reverse("owner_capital", c.id, "capital entry")}>Reverse</button> : null}</span></div>))}
+              <span className="acts"><b>{cedi(c.amount)}</b> {c.status !== "reversed" && !data.biz?.share_register ? <button className="btn small secondary" onClick={() => reverse("owner_capital", c.id, "capital entry")}>Reverse</button> : null}</span></div>))}
         </div>
 
         <div className="card">

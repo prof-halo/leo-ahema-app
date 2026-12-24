@@ -13,6 +13,8 @@ import WifiSubscribers from "./WifiSubscribers";
 import OwnerStock from "./Stock";
 import CashUps from "./CashUps";
 import Owners from "./Owners";
+import ShareRegisterPage from "../ShareRegister";
+import { useMyRegisters } from "../../lib/shareRegister";
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Bell, CreatedBy } from "../../components";
@@ -74,6 +76,7 @@ function Item({ to, icon, children, end }: { to: string; icon: string; children:
 
 export default function OwnerLayout() {
   const { profile } = useAuth();
+  const registers = useMyRegisters(profile?.id);
   const [open, setOpen] = useState(false);
   const loc = useLocation();
   useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [loc.pathname]);
@@ -109,6 +112,7 @@ export default function OwnerLayout() {
           <Item to="/owner/debts" icon="debt">Debtors &amp; creditors</Item>
           <Item to="/owner/projects" icon="proj">Project work</Item>
           <Item to="/owner/owners" icon="users">Shareholders &amp; capital</Item>
+          {registers?.length ? <Item to="/owner/share-register" icon="audit">Company &amp; share register</Item> : null}
           <div className="sec">Staff</div>
           <Item to="/owner/performance" icon="perf">Staff performance</Item>
           <Item to="/owner/clock-in" icon="clock">My clock-in</Item>
@@ -149,6 +153,7 @@ export default function OwnerLayout() {
           <Route path="customers" element={<Customers />} />
           <Route path="deliveries" element={<Deliveries owner />} />
           <Route path="owners" element={<Owners />} />
+          <Route path="share-register" element={registers === null ? <p className="muted">Loading…</p> : registers.length ? <ShareRegisterPage businessId={registers[0].business_id} group /> : <Navigate to="/owner" replace />} />
           <Route path="leave" element={<LeaveRequests />} />
           <Route path="backups" element={<ReportsBackups />} />
           <Route path="prices" element={<PriceList />} />
