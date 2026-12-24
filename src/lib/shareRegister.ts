@@ -15,12 +15,19 @@ export interface ShareEntry { id: string; entry_no: number; reference: string; k
   recorded_by: string | null; recorded_at: string; verified_at: string | null; verified_by: string | null; verified_ref: string | null }
 export interface Contribution { id: string; owner_id: string; full_name: string; date: string; amount: number; form: string; details: string | null; reference: string | null; status: string; reversed_reason: string | null; share_ref: string | null;
   verified_at?: string | null; verified_by?: string | null; verified_ref?: string | null }
-export interface ShareRegister { business_id: string; business_name?: string; basis?: "shares" | "capital" | "stated"; brand_group: string; can_manage: boolean; is_ceo: boolean; generated_at: string; version: number; profile: CompanyProfile; issued: number; capital: number;
+/** A share change the Company Secretary prepared. It is not on the register until the CEO approves it. */
+export interface ShareRequest { id: string; kind: Exclude<EntryKind, "opening">; from_owner: string | null; from_name: string | null; to_owner: string | null; to_name: string | null; shares: number; amount: number; form: string; effective_date: string;
+  document_ref: string | null; document_title: string | null; note: string | null; corrects: string | null; status: "pending" | "approved" | "rejected" | "withdrawn"; prepared_by: string; prepared_at: string; mine: boolean;
+  decided_by: string | null; decided_at: string | null; decision_note: string | null; entry: string | null }
+/** can_manage: records entries directly. can_edit: company profile and documents. can_prepare: the Company Secretary, whose share changes wait for the CEO. */
+export interface ShareRegister { can_edit?: boolean; can_prepare?: boolean; requests?: ShareRequest[]; business_id: string; business_name?: string; basis?: "shares" | "capital" | "stated"; brand_group: string; can_manage: boolean; is_ceo: boolean; generated_at: string; version: number; profile: CompanyProfile; issued: number; capital: number;
   holders: Holder[]; transactions: ShareEntry[]; contributions: Contribution[]; documents: ShDoc[] }
 export interface MyRegister { business_id: string; name: string; can_manage: boolean }
 
 export const KIND: Record<EntryKind, string> = { opening: "Opening holding", issue: "New issue", allotment: "Allotment", transfer: "Transfer", correction: "Correction" };
 export const COMPANY_DOC_KINDS = ["registration", "constitution", "share_document"];
+/** What the Company Secretary may upload (the database allows only these). */
+export const SECRETARY_DOC_KINDS = [...COMPANY_DOC_KINDS, "minutes", "resolution"];
 export const pct2 = (x: number) => (x * 100).toFixed(2) + "%";
 export const num = (n: number) => Number(n).toLocaleString("en-GB");
 

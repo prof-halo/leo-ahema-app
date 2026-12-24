@@ -46,7 +46,8 @@ export default function ShareholderApp() {
   const path = h?.brand_group === "path";
   const biz = path ? "PATH GROUP LIMITED" : (h?.business_name ?? "Business");
   const acct = !!h?.is_accountant;
-  const sub = acct ? "Chief Accountant · Shareholder" : path ? "Shareholder portal" : `${h?.brand_name ?? "Leo-Ahema Ventures"} · Shareholder`;
+  const sec = !!h?.is_secretary;
+  const sub = acct || sec ? `${[acct ? "Chief Accountant" : "", sec ? "Company Secretary" : ""].filter(Boolean).join(" · ")} · Shareholder` : path ? "Shareholder portal" : `${h?.brand_name ?? "Leo-Ahema Ventures"} · Shareholder`;
   const initials = (shareholder?.full_name ?? "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
   const me = data?.register.find((r) => r.is_me)?.owner_id ?? h?.id ?? "";
   const pick = (id: string) => { localStorage.setItem("la_sh_holding", id); setHid(id); };

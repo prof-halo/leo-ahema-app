@@ -25,7 +25,7 @@ export function EditOwner({ owner, d, onClose, onDone }: { owner: Owner; d: Owne
   const [inv, setInv] = useState(owner.invested_on ?? ""); const [notes, setNotes] = useState(owner.notes ?? "");
   const [pt, setPt] = useState<Tri>(owner.can_view_transactions === false ? "no" : "yes"); const [pd, setPd] = useState<Tri>(owner.can_view_documents === false ? "no" : "yes"); const [pr, setPr] = useState<Tri>(toTri(owner.can_view_register));
   const [mail, setMail] = useState(owner.email_statements ?? true);
-  const [acct, setAcct] = useState(!!owner.is_accountant);
+  const [acct, setAcct] = useState(!!owner.is_accountant); const [sec, setSec] = useState(!!owner.is_secretary);
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const num = (s: string) => (s.trim() === "" ? null : +s);
   const ownChanged = num(shares) !== (owner.shares == null ? null : +owner.shares) || num(opct) !== (owner.ownership_pct == null ? null : +owner.ownership_pct) || status !== (owner.status ?? "active");
@@ -40,7 +40,7 @@ export function EditOwner({ owner, d, onClose, onDone }: { owner: Owner; d: Owne
         if (error) throw new Error(error.message);
       }
       const { error } = await supabase.from("business_owners").update({ shareholder_role: role, email: email.trim() || null, phone: phone.trim() || null, invested_on: inv || null, notes: notes.trim() || null,
-        can_view_transactions: pt !== "no", can_view_documents: pd !== "no", can_view_register: fromTri(pr), email_statements: mail, ...(acct !== !!owner.is_accountant ? { is_accountant: acct } : {}) }).eq("id", owner.id);
+        can_view_transactions: pt !== "no", can_view_documents: pd !== "no", can_view_register: fromTri(pr), email_statements: mail, ...(acct !== !!owner.is_accountant ? { is_accountant: acct } : {}), ...(sec !== !!owner.is_secretary ? { is_secretary: sec } : {}) }).eq("id", owner.id);
       if (error) throw new Error(error.message);
       onDone(`${owner.full_name} updated.`);
     } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
@@ -60,9 +60,12 @@ export function EditOwner({ owner, d, onClose, onDone }: { owner: Owner; d: Owne
       <div className="row"><div style={{ flex: 1 }}><label>Email (for monthly statements)</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div><div style={{ flex: 1 }}><label>Phone</label><input value={phone} onChange={(e) => setPhone(e.target.value)} /></div></div>
       <label>Date invested</label><input type="date" value={inv} onChange={(e) => setInv(e.target.value)} />
       <label>Notes (CEO only)</label><input value={notes} onChange={(e) => setNotes(e.target.value)} />
-      <h3 style={{ fontSize: 14, margin: "12px 0 4px" }}>What they can see (always read-only)</h3>
+      <h3 style={{ fontSize: 14, margin: "12px 0 4px" }}>What they can see</h3>
       <div className="row"><div style={{ flex: 1 }}><label>Transactions</label>{triSel(pt, setPt)}</div><div style={{ flex: 1 }}><label>Documents</label>{triSel(pd, setPd)}</div><div style={{ flex: 1 }}><label>Other shareholders</label>{triSel(pr, setPr, d.biz?.share_register ? "share register only" : d.biz?.shareholders_see_register === false ? "no" : "yes")}</div></div>
       <p className="muted" style={{ fontSize: 12 }}>{d.biz?.share_register ? "By default a shareholder reads the company profile and share register but not other shareholders' loans or dividends; \"No\" hides the register too. " : null}"Other shareholders" shows names and % only, never phone, Ghana Card, address or date of birth. Dashboard, statements, dividends and announcements are always visible to an active shareholder.</p>
+      {owner.is_ceo ? null : <><h3 style={{ fontSize: 14, margin: "12px 0 4px" }}>Company office in {d.biz?.name ?? "this business"}</h3>
+        <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontWeight: 400 }}><input type="checkbox" checked={acct} onChange={(e) => setAcct(e.target.checked)} style={{ width: "auto", marginTop: 3 }} /><span><b>Chief Accountant</b>: sees all the books and approves or rejects staff expense requests. Changes nothing else.</span></label>
+        <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontWeight: 400 }}><input type="checkbox" checked={sec} onChange={(e) => setSec(e.target.checked)} style={{ width: "auto", marginTop: 3 }} /><span><b>Company Secretary</b>: edits the company profile, uploads company documents and prepares share changes, which wait for your approval.</span></label></>}
       <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={mail} onChange={(e) => setMail(e.target.checked)} style={{ width: "auto" }} /> Email the monthly profit and loss statement</label>
       <button className="btn block" style={{ marginTop: 10 }} disabled={busy} onClick={save}>{busy ? "Saving…" : "Save"}</button>
     </Modal>
@@ -264,7 +267,7 @@ interface Change { id: string; owner_id: string; old_pct: number | null; new_pct
 interface Access { id: number; user_id: string; action: string; detail: string | null; at: string }
 interface Sent { id: string; month: string; owner_id: string; email: string | null; status: string; error: string | null; sent_at: string }
 interface Audit { id: number; table_name: string; action: string; at: string; old_data: Record<string, unknown> | null; new_data: Record<string, unknown> | null }
-const TABLE_LABEL: Record<string, string> = { business_owners: "Shareholder", owner_capital: "Capital", owner_drawings: "Profit share / owner loan", capital_items: "Capital item", dividend_declarations: "Dividend", dividend_allocations: "Dividend split", business_cash_balances: "Cash balance", shareholder_announcements: "Announcement", shareholder_documents: "Document", ownership_changes: "Ownership change", share_transactions: "Share entry", company_profiles: "Company profile", share_register_admins: "Company administrator" };
+const TABLE_LABEL: Record<string, string> = { business_owners: "Shareholder", owner_capital: "Capital", owner_drawings: "Profit share / owner loan", capital_items: "Capital item", dividend_declarations: "Dividend", dividend_allocations: "Dividend split", business_cash_balances: "Cash balance", shareholder_announcements: "Announcement", shareholder_documents: "Document", ownership_changes: "Ownership change", share_transactions: "Share entry", company_profiles: "Company profile", share_register_admins: "Company administrator", share_change_requests: "Prepared share change" };
 const at = (s: string) => new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Accra" });
 
 export function HistoryAdmin({ d }: { d: OwnersData }) {
