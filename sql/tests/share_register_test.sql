@@ -123,14 +123,14 @@ begin
   r := public.share_register(biz);
   n := n + pg_temp.ok(jsonb_array_length(r->'holders') = 6 and not (r->>'can_manage')::boolean, 'a shareholder reads the whole register');
   n := n + pg_temp.ok((select bool_and(h->>'account' is null) from jsonb_array_elements(r->'holders') h), 'account links are hidden from shareholders');
-  n := n + pg_temp.ok((select count(*) from public.share_transactions) = 12 and (select count(*) from public.share_register_state) = 1, 'a shareholder gets the live signal');
+  n := n + pg_temp.ok((select count(*) from public.share_transactions where business_id = biz) = 12 and (select count(*) from public.share_register_state where business_id = biz) = 1, 'a shareholder gets the live signal');
   n := n + pg_temp.ok((select count(*) from public.business_owners where business_id = biz) = 1 and (select count(*) from public.business_ownership(biz)) = 1, 'other shareholders'' private rows and loans stay hidden');
   n := n + pg_temp.refused(format('select pg_temp.entry(%L,''transfer'',%L,%L,null,1,current_date,0,''h'')', biz, ah, ed), 'only the CEO', 'shareholder recording');
   n := n + pg_temp.refused(format('select public.save_company_profile(%L,''{}'',1)', biz), 'only the CEO', 'shareholder editing the profile');
   n := n + pg_temp.refused(format('select public.set_share_admin(%L,%L,true)', biz, u_edm), 'CEO only', 'shareholder granting themselves access');
-  n := n + pg_temp.refused(format('select public.share_register(%L)', other), 'do not have access', 'register of another business');
   reset role; perform pg_temp.become(u_ben); set local role authenticated;
   n := n + pg_temp.ok(not (public.share_register(biz)->>'can_manage')::boolean, 'the Chief Accountant can read');
+  n := n + pg_temp.refused(format('select public.share_register(%L)', other), 'do not have access', 'register of another business');
   n := n + pg_temp.refused(format('select pg_temp.entry(%L,''issue'',null,%L,null,1,current_date,0,''h'')', biz, be), 'only the CEO', 'the Chief Accountant recording');
 
   -- ---- staff: nothing, until the CEO authorises an account ----

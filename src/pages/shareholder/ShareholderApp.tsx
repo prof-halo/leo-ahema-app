@@ -70,7 +70,7 @@ export default function ShareholderApp() {
             <Item to="/statement" icon="sheet">Statements &amp; PDFs</Item>
             {data?.txnsAllowed !== false ? <Item to="/transactions" icon="list">Transactions</Item> : null}
             <Item to="/ownership" icon="users">Ownership &amp; capital</Item>
-            {register ? <Item to="/share-register" icon="audit">Company &amp; share register</Item> : null}
+            {register ? <Item to="/share-register" icon="audit">Company &amp; ownership</Item> : null}
             <Item to="/dividends" icon="cash">Dividends</Item>
             <Item to="/announcements" icon="bell">Announcements &amp; meetings</Item>
             <Item to="/documents" icon="cloud">Documents</Item>

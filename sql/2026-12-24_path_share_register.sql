@@ -9,7 +9,8 @@
 -- Shareholder loans stay in public.debts and never touch this file's tables.
 -- Dividends already declared keep the % and amounts fixed when they were declared (dividend_allocations).
 --
--- Additive: deletes nothing and changes no existing figure. Safe to run more than once.
+-- Additive: deletes nothing and changes no existing figure. Safe to run more than once;
+-- if you run it again, run 2026-12-24_ownership_registers.sql again after it.
 begin;
 
 -- =========================================================================================
