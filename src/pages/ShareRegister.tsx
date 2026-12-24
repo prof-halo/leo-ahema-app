@@ -1,4 +1,4 @@
-// Live company profile and shareholder register: the same page for the CEO, an authorised administrator and shareholders.
+// Live company profile and shareholder register: the same page for the CEO, an authorised administrator, the Company Secretary and shareholders.
 // What each person may do is decided by the database; buttons here only follow what it answers.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -7,13 +7,13 @@ import { supabase } from "../lib/supabase";
 import { cedi, dateOnly, dateTime, newKey } from "../lib/format";
 import { today } from "../lib/owners";
 import { DocumentList, logEvent } from "../lib/portal";
-import { COMPANY_DOC_KINDS, KIND, current, hasShares, isProvisional, liveCapital, liveEntries, num, pct2, titleOf, unverified, useShareRegister, type Contribution, type EntryKind, type Holder, type MyRegister, type ShareEntry, type ShareRegister } from "../lib/shareRegister";
+import { COMPANY_DOC_KINDS, KIND, SECRETARY_DOC_KINDS, current, hasShares, isProvisional, liveCapital, liveEntries, num, pct2, titleOf, unverified, useShareRegister, type Contribution, type EntryKind, type Holder, type MyRegister, type ShareEntry, type ShareRegister, type ShareRequest } from "../lib/shareRegister";
 import { NOTICE, shareRegisterExcel, shareRegisterPdf, statusText } from "../lib/shareRegisterReports";
 import { DocForm } from "./owner/ShareholderAdmin";
 
 type Tab = "dashboard" | "profile" | "history" | "capital" | "access";
 type EntryType = "issue" | "allotment" | "transfer";
-type Dialog = { entry: EntryType } | { correct: ShareEntry } | { reverse: { id: string; text: string } } | { verify: "profile" | "register" } | "capital" | "profile" | "doc" | "setup" | null;
+type Dialog = { entry: EntryType } | { correct: ShareEntry } | { reverse: { id: string; text: string } } | { verify: "profile" | "register" } | { decide: ShareRequest; approve: boolean } | { withdraw: ShareRequest } | "capital" | "profile" | "doc" | "setup" | null;
 
 /** The register page for someone who can open several (the CEO, or an administrator): pick the business at the top. */
 export function RegisterSwitcher({ list, group = false }: { list: MyRegister[]; group?: boolean }) {
@@ -37,7 +37,7 @@ export default function ShareRegisterPage({ businessId, group = false, picker }:
     catch (x) { setE2((x as Error).message); } finally { setBusy(""); }
   }
   if (!r) return <div className="reg">{picker}{err ? <ErrorBox msg={err} /> : <p className="muted">Loading…</p>}</div>;
-  const m = r.can_manage; const sh = hasShares(r);
+  const m = r.can_manage; const edit = r.can_edit ?? m; const prep = !!r.can_prepare; const sh = hasShares(r);
   const tabs: [Tab, string][] = [["dashboard", sh ? "Shareholders" : "Owners"], ["profile", "Company profile"], ...(sh ? [["history", "Share history"] as [Tab, string]] : []), ["capital", sh ? "Capital" : "Capital history"], ...(r.is_ceo ? [["access", "Who can manage"] as [Tab, string]] : [])];
   return (
     <div className="reg">
@@ -45,7 +45,7 @@ export default function ShareRegisterPage({ businessId, group = false, picker }:
       {picker}
       <div className="sh-head">
         <div className="reg-title"><img src={r.brand_group === "path" ? "/path-mark.png" : "/logo.png"} alt="" /><div><h1 style={{ margin: 0 }}>{titleOf(r)}</h1>
-          <p className="muted" style={{ margin: 0 }}>Company profile and {sh ? "shareholder" : "ownership"} register <span className={"badge " + (live ? "ok" : "")}>{live ? "● live" : "checks every 30 seconds"}</span>{m ? null : <span className="badge">read-only</span>}</p></div></div>
+          <p className="muted" style={{ margin: 0 }}>Company profile and {sh ? "shareholder" : "ownership"} register <span className={"badge " + (live ? "ok" : "")}>{live ? "● live" : "checks every 30 seconds"}</span>{m ? null : <span className={"badge " + (prep ? "teal" : "")}>{prep ? "Company Secretary" : "read-only"}</span>}</p></div></div>
         <div className="sh-head-r">
           <button className="btn small secondary" disabled={!!busy} onClick={() => void report("PDF")}>{busy === "PDF" ? "Preparing…" : "⬇ PDF report"}</button>
           <button className="btn small secondary" disabled={!!busy} onClick={() => void report("Excel")}>{busy === "Excel" ? "Preparing…" : "⬇ Excel report"}</button>
@@ -67,6 +67,13 @@ export default function ShareRegisterPage({ businessId, group = false, picker }:
         <button className="btn small secondary" onClick={() => setDlg("capital")}>Add capital without shares</button>
       </div> : null}
 
+      {prep && sh && tab !== "profile" ? <><div className="reg-actions">
+        <button className="btn small" onClick={() => setDlg({ entry: "issue" })}>Prepare a share issue</button>
+        <button className="btn small" onClick={() => setDlg({ entry: "transfer" })}>Prepare a transfer</button>
+        <button className="btn small secondary" onClick={() => setDlg({ entry: "allotment" })}>Prepare an allotment</button>
+      </div><p className="muted" style={{ fontSize: 13, marginTop: 0 }}>What you prepare goes to the CEO. The register changes only when the CEO approves it.</p></> : null}
+      {tab !== "profile" && tab !== "access" ? <Requests r={r} onDecide={(q, approve) => setDlg({ decide: q, approve })} onWithdraw={(q) => setDlg({ withdraw: q })} /> : null}
+
       {tab === "dashboard" ? <Dashboard r={r} onHistory={() => setTab(sh ? "history" : "capital")} /> : null}
       {tab === "profile" ? <Profile r={r} onEdit={() => setDlg("profile")} onVerify={() => setDlg({ verify: "profile" })} onDoc={() => setDlg("doc")} onError={setE2} /> : null}
       {tab === "history" ? <History r={r} onCorrect={(t) => setDlg({ correct: t })} /> : null}
@@ -76,9 +83,11 @@ export default function ShareRegisterPage({ businessId, group = false, picker }:
       {dlg === "setup" ? <SetupForm r={r} onClose={close} onDone={done} /> : null}
       {dlg === "profile" ? <ProfileForm r={r} onClose={close} onDone={done} /> : null}
       {dlg === "capital" ? <CapitalForm r={r} onClose={close} onDone={done} /> : null}
-      {dlg === "doc" ? <DocForm bid={businessId} kinds={COMPANY_DOC_KINDS} onClose={close} onDone={() => done("Document uploaded. The owners of this business can open it.")} /> : null}
+      {dlg === "doc" ? <DocForm bid={businessId} kinds={m ? COMPANY_DOC_KINDS : SECRETARY_DOC_KINDS} onClose={close} onDone={() => done("Document uploaded. The owners of this business can open it.")} /> : null}
       {dlg && typeof dlg === "object" && "entry" in dlg ? <EntryForm r={r} kind={dlg.entry} onClose={close} onDone={done} /> : null}
-      {dlg && typeof dlg === "object" && "correct" in dlg ? <CorrectForm t={dlg.correct} onClose={close} onDone={done} /> : null}
+      {dlg && typeof dlg === "object" && "correct" in dlg ? <CorrectForm r={r} t={dlg.correct} onClose={close} onDone={done} /> : null}
+      {dlg && typeof dlg === "object" && "decide" in dlg ? <DecideForm r={r} q={dlg.decide} approve={dlg.approve} onClose={close} onDone={done} /> : null}
+      {dlg && typeof dlg === "object" && "withdraw" in dlg ? <WithdrawForm q={dlg.withdraw} onClose={close} onDone={done} /> : null}
       {dlg && typeof dlg === "object" && "reverse" in dlg ? <ReverseForm item={dlg.reverse} onClose={close} onDone={done} /> : null}
       {dlg && typeof dlg === "object" && "verify" in dlg ? <VerifyForm r={r} scope={dlg.verify} onClose={close} onDone={done} /> : null}
     </div>
@@ -169,7 +178,7 @@ function History({ r, onCorrect }: { r: ShareRegister; onCorrect: (t: ShareEntry
       <p className="muted" style={{ marginTop: 0 }}>Entries are never edited or removed. A mistake is followed by a correction that reverses it, and both stay here.</p>
       <div className="filters"><select aria-label="Shareholder" value={who} onChange={(e) => setWho(e.target.value)}><option value="">All shareholders</option>{r.holders.map((h) => <option key={h.owner_id} value={h.owner_id}>{h.full_name}</option>)}</select>
         <select aria-label="Type" value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All types</option>{(Object.keys(KIND) as EntryKind[]).map((k) => <option key={k} value={k}>{KIND[k]}</option>)}</select></div>
-      {list.length ? list.map((t) => <EntryLine key={t.id} t={t} action={r.can_manage && t.kind !== "correction" && !t.reversed_by ? <button className="btn small secondary" onClick={() => onCorrect(t)}>Correct</button> : null} />) : <p className="muted">No entries match.</p>}
+      {list.length ? list.map((t) => <EntryLine key={t.id} t={t} action={(r.can_manage || r.can_prepare) && t.kind !== "correction" && !t.reversed_by ? <button className="btn small secondary" onClick={() => onCorrect(t)}>{r.can_manage ? "Correct" : "Prepare correction"}</button> : null} />) : <p className="muted">No entries match.</p>}
     </div>
   );
 }
@@ -201,12 +210,12 @@ function Profile({ r, onEdit, onVerify, onDoc, onError }: { r: ShareRegister; on
     <>
       <div className="card">
         <div className="reg-cardhead"><h2 style={{ fontSize: 16, margin: 0 }}>Company details {p.verified_at ? <span className="badge ok">verified</span> : <span className="badge warn">provisional</span>}</h2>
-          <span className="row" style={{ gap: 6 }}>{r.is_ceo && !p.verified_at ? <button className="btn small secondary" onClick={onVerify}>Mark as verified</button> : null}{r.can_manage ? <button className="btn small" onClick={onEdit}>Edit profile</button> : null}</span></div>
+          <span className="row" style={{ gap: 6 }}>{r.is_ceo && !p.verified_at ? <button className="btn small secondary" onClick={onVerify}>Mark as verified</button> : null}{r.can_edit ?? r.can_manage ? <button className="btn small" onClick={onEdit}>Edit profile</button> : null}</span></div>
         <dl className="reg-dl">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || none}</dd></div>)}</dl>
         <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>{p.verified_at ? `Checked against ${p.verified_ref} by ${p.verified_by}, ${dateTime(p.verified_at)}.` : "Not yet checked against official company records."} Last changed by {p.updated_by ?? "unknown"}, {dateTime(p.updated_at)}.</p>
       </div>
       <div className="card">
-        <div className="reg-cardhead"><h2 style={{ fontSize: 16, margin: 0 }}>Registration documents and supporting records</h2>{r.can_manage ? <button className="btn small" onClick={onDoc}>Upload document</button> : null}</div>
+        <div className="reg-cardhead"><h2 style={{ fontSize: 16, margin: 0 }}>Registration documents and supporting records</h2>{r.can_edit ?? r.can_manage ? <button className="btn small" onClick={onDoc}>Upload document</button> : null}</div>
         {company.length ? <DocumentList items={company} onError={onError} /> : <p className="muted">No company documents uploaded yet.</p>}
         {others.length ? <details><summary>Other shareholder documents ({others.length})</summary><DocumentList items={others} onError={onError} /></details> : null}
       </div>
@@ -254,8 +263,13 @@ export function preview(holders: Pick<Holder, "owner_id" | "full_name" | "shares
   return { total, rows: rows.filter((x) => x.before || x.after).map((x) => ({ ...x, pctBefore: issued ? x.before / issued : 0, pctAfter: total ? x.after / total : 0 })) };
 }
 
+function PreviewTable({ pv, issued, lead }: { pv: ReturnType<typeof preview>; issued: number; lead: string }) {
+  return <div className="reg-preview"><b>{lead}: {num(pv.total)} shares in issue{pv.total === issued ? " (no change)" : ` (now ${num(issued)})`}</b>
+    <table className="data"><tbody>{pv.rows.map((x) => <tr key={x.name}><td>{x.name}</td><td className="num">{num(x.before)}{x.after !== x.before ? ` → ${num(x.after)}` : ""}</td><td className="num">{pct2(x.pctBefore)}{pct2(x.pctAfter) !== pct2(x.pctBefore) ? ` → ${pct2(x.pctAfter)}` : ""}</td></tr>)}</tbody></table></div>;
+}
+
 function EntryForm({ r, kind, onClose, onDone }: { r: ShareRegister; kind: EntryType; onClose: () => void; onDone: (m: string) => void }) {
-  const hs = current(r); const par = r.profile.nominal_value;
+  const hs = current(r); const par = r.profile.nominal_value; const prep = !!r.can_prepare;
   const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [name, setName] = useState(""); const [n, setN] = useState(""); const [amt, setAmt] = useState(""); const [touched, setTouched] = useState(false);
   const [form, setForm] = useState("cash"); const [eff, setEff] = useState(today()); const [ref, setRef] = useState(""); const [docId, setDocId] = useState(""); const [note, setNote] = useState("");
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
@@ -274,8 +288,9 @@ function EntryForm({ r, kind, onClose, onDone }: { r: ShareRegister; kind: Entry
     if (tooMany) return setErr(`${seller!.full_name} holds ${num(seller!.shares)} shares.`);
     if (kind === "issue" && amt.trim() === "") return setErr("Enter the amount paid to the company, or 0.");
     setBusy(true);
-    const { data, error } = await supabase.rpc("record_share_entry", { p_business: r.business_id, p_kind: kind, p_from: kind === "transfer" ? from : null, p_to: to === "new" ? null : to, p_new_name: to === "new" ? name : null, p_shares: shares, p_effective: eff, p_amount: +amt || 0, p_form: form, p_doc_ref: ref, p_doc_id: docId || null, p_note: note, p_key: key });
-    setBusy(false); if (error) setErr(error.message); else onDone(`Saved as ${data as string}. Everyone's shares and percentages are updated.`);
+    const entry = { p_business: r.business_id, p_kind: kind, p_from: kind === "transfer" ? from : null, p_to: to === "new" ? null : to, p_new_name: to === "new" ? name : null, p_shares: shares, p_effective: eff, p_amount: +amt || 0, p_form: form, p_doc_ref: ref, p_doc_id: docId || null, p_note: note, p_key: key };
+    const { data, error } = prep ? await supabase.rpc("prepare_share_change", { ...entry, p_corrects: null }) : await supabase.rpc("record_share_entry", entry);
+    setBusy(false); if (error) setErr(error.message); else if (prep) onDone("Sent to the CEO for approval. The register has not changed yet."); else onDone(`Saved as ${data as string}. Everyone's shares and percentages are updated.`);
   }
   return <Modal title={TITLES[kind][0]} onClose={onClose}><p className="muted" style={{ marginTop: 0 }}>{TITLES[kind][1]}</p>
     {kind === "transfer" ? <L t="From (seller)"><select value={from} onChange={(e) => { setFrom(e.target.value); if (e.target.value === to) setTo(""); }}><option value="">Choose…</option>{hs.map((h) => <option key={h.owner_id} value={h.owner_id}>{h.full_name} ({num(h.shares)} shares)</option>)}</select></L> : null}
@@ -288,11 +303,10 @@ function EntryForm({ r, kind, onClose, onDone }: { r: ShareRegister; kind: Entry
     <L t="Document reference"><input value={ref} onChange={(e) => setRef(e.target.value)} placeholder={kind === "transfer" ? "e.g. transfer form no. 3" : "e.g. board resolution 2026/04"} /></L>
     {r.documents.length ? <L t="Uploaded document (optional)"><select value={docId} onChange={(e) => setDocId(e.target.value)}><option value="">None</option>{r.documents.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}</select></L> : null}
     <L t="Note (shareholders can read it)"><input value={note} onChange={(e) => setNote(e.target.value)} /></L>
-    {pv ? <div className="reg-preview"><b>After this entry: {num(pv.total)} shares in issue{pv.total === r.issued ? " (no change)" : ` (now ${num(r.issued)})`}</b>
-      <table className="data"><tbody>{pv.rows.map((x) => <tr key={x.name}><td>{x.name}</td><td className="num">{num(x.before)}{x.after !== x.before ? ` → ${num(x.after)}` : ""}</td><td className="num">{pct2(x.pctBefore)}{pct2(x.pctAfter) !== pct2(x.pctBefore) ? ` → ${pct2(x.pctAfter)}` : ""}</td></tr>)}</tbody></table></div> : null}
+    {pv ? <PreviewTable pv={pv} issued={r.issued} lead={prep ? "If the CEO approves" : "After this entry"} /> : null}
     <ErrorBox msg={err} />
-    <button className="btn block" disabled={busy || !!tooMany} onClick={() => void save()}>{busy ? "Saving…" : "Save to the register"}</button>
-    <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>{kind === "transfer" ? "The price is between the two people; it is not company income or capital." : "The amount is recorded as share capital. If it was lent, not paid for shares, record it under Debtors & creditors instead."} A saved entry cannot be edited, only corrected.</p></Modal>;
+    <button className="btn block" disabled={busy || !!tooMany} onClick={() => void save()}>{prep ? (busy ? "Sending…" : "Send to the CEO for approval") : busy ? "Saving…" : "Save to the register"}</button>
+    <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>{kind === "transfer" ? "The price is between the two people; it is not company income or capital." : "The amount is recorded as share capital. If it was lent, not paid for shares, record it under Debtors & creditors instead."} {prep ? "You can withdraw it until the CEO decides." : "A saved entry cannot be edited, only corrected."}</p></Modal>;
 }
 
 function CapitalForm({ r, onClose, onDone }: { r: ShareRegister; onClose: () => void; onDone: (m: string) => void }) {
@@ -313,17 +327,68 @@ function CapitalForm({ r, onClose, onDone }: { r: ShareRegister; onClose: () => 
     <ErrorBox msg={err} /><button className="btn block" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save contribution"}</button></Modal>;
 }
 
-function CorrectForm({ t, onClose, onDone }: { t: ShareEntry; onClose: () => void; onDone: (m: string) => void }) {
-  const [why, setWhy] = useState(""); const [ref, setRef] = useState(""); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [key] = useState(newKey);
+function CorrectForm({ r, t, onClose, onDone }: { r: ShareRegister; t: ShareEntry; onClose: () => void; onDone: (m: string) => void }) {
+  const [why, setWhy] = useState(""); const [ref, setRef] = useState(""); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [key] = useState(newKey); const prep = !!r.can_prepare;
   async function save() {
     setErr(null); if (why.trim().length < 5) return setErr("Give the reason for the correction."); setBusy(true);
-    const { data, error } = await supabase.rpc("correct_share_entry", { p_id: t.id, p_reason: why, p_doc_ref: ref, p_key: key });
-    setBusy(false); if (error) setErr(error.message); else onDone(`${t.reference} was corrected by ${data as string}. If it should be replaced, record the right entry now.`);
+    const { data, error } = prep ? await supabase.rpc("prepare_share_change", { p_business: r.business_id, p_kind: "correction", p_from: null, p_to: null, p_new_name: null, p_shares: null, p_effective: null, p_amount: null, p_form: null, p_doc_ref: ref, p_doc_id: null, p_note: why, p_corrects: t.id, p_key: key })
+      : await supabase.rpc("correct_share_entry", { p_id: t.id, p_reason: why, p_doc_ref: ref, p_key: key });
+    setBusy(false); if (error) setErr(error.message); else if (prep) onDone(`The correction of ${t.reference} was sent to the CEO for approval.`); else onDone(`${t.reference} was corrected by ${data as string}. If it should be replaced, record the right entry now.`);
   }
   return <Modal title={`Correct ${t.reference}`} onClose={onClose}><p style={{ marginTop: 0 }}>{what(t)}, effective {dateOnly(t.effective_date)}.</p>
-    <p className="muted">This adds a line that reverses the entry from the same date{t.kind !== "transfer" && t.amount ? `, and reverses the ${cedi(t.amount)} of capital paid for it` : ""}. The original stays in the history. Then record the right entry, if there is one.</p>
+    <p className="muted">{prep ? "If the CEO approves, this" : "This"} adds a line that reverses the entry from the same date{t.kind !== "transfer" && t.amount ? `, and reverses the ${cedi(t.amount)} of capital paid for it` : ""}. The original stays in the history. Then record the right entry, if there is one.</p>
     <L t="Reason (stays on the register)"><textarea rows={2} value={why} onChange={(e) => setWhy(e.target.value)} /></L><L t="Document reference"><input value={ref} onChange={(e) => setRef(e.target.value)} /></L>
-    <ErrorBox msg={err} /><button className="btn block danger" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Record the correction"}</button></Modal>;
+    <ErrorBox msg={err} /><button className="btn block danger" disabled={busy} onClick={() => void save()}>{prep ? (busy ? "Sending…" : "Send to the CEO for approval") : busy ? "Saving…" : "Record the correction"}</button></Modal>;
+}
+
+/* ------------------------------- Prepared by the Company Secretary, decided by the CEO ------------------------------- */
+const R_STATUS: Record<ShareRequest["status"], [string, string]> = { pending: ["warn", "waiting for the CEO"], approved: ["ok", "approved"], rejected: ["bad", "rejected"], withdrawn: ["", "withdrawn"] };
+function asked(q: ShareRequest): ReactNode {
+  const s = `${num(q.shares)} share${q.shares === 1 ? "" : "s"}`;
+  if (q.kind === "correction") return <>Reverse {q.corrects}: {s} back from <b>{q.from_name}</b> to <b>{q.to_name ?? "the company (cancelled)"}</b></>;
+  if (q.kind === "transfer") return <><b>{q.from_name}</b> to <b>{q.to_name}</b>: {s}</>;
+  return <><b>{q.to_name}</b>{q.to_owner ? "" : " (new shareholder)"}: {s}</>;
+}
+const askedDetail = (q: ShareRequest) => [`effective ${dateOnly(q.effective_date)}`, q.kind === "correction" ? "" : q.kind === "transfer" ? (q.amount ? `price between them ${cedi(q.amount)}` : "no price given") : q.amount ? `${cedi(q.amount)} paid to the company${q.form === "in_kind" ? " in kind" : ""}` : "nothing paid",
+  `document: ${[q.document_ref, q.document_title].filter(Boolean).join(" / ") || "none given"}`].filter(Boolean).join(" · ");
+
+function Requests({ r, onDecide, onWithdraw }: { r: ShareRegister; onDecide: (q: ShareRequest, approve: boolean) => void; onWithdraw: (q: ShareRequest) => void }) {
+  const all = r.requests ?? []; const wait = all.filter((q) => q.status === "pending"), past = all.filter((q) => q.status !== "pending");
+  if (!all.length) return null;
+  const line = (q: ShareRequest) => <div key={q.id} className="list-item reg-entry"><span><span className={"badge " + (q.kind === "transfer" ? "teal" : q.kind === "correction" ? "bad" : "")}>{KIND[q.kind]}</span> {asked(q)}
+    <div className="muted" style={{ fontSize: 13 }}>{askedDetail(q)}</div>{q.note ? <div className="muted" style={{ fontSize: 13 }}>{q.note}</div> : null}
+    <div className="muted" style={{ fontSize: 12 }}>Prepared by {q.prepared_by}, {dateTime(q.prepared_at)}</div>
+    {q.status === "pending" ? null : <><span className={"badge " + R_STATUS[q.status][0]}>{R_STATUS[q.status][1]}{q.entry ? ` as ${q.entry}` : ""}</span>{q.decision_note ? <span className="muted" style={{ fontSize: 13 }}> {q.decision_note}</span> : null}</>}</span>
+    {q.status !== "pending" ? null : r.is_ceo ? <span className="row" style={{ gap: 6, flex: "0 0 auto" }}><button className="btn small" onClick={() => onDecide(q, true)}>Approve</button><button className="btn small secondary" onClick={() => onDecide(q, false)}>Reject</button></span>
+      : q.mine && r.can_prepare ? <button className="btn small secondary" onClick={() => onWithdraw(q)}>Withdraw</button> : null}</div>;
+  return <div className="card"><h2 style={{ fontSize: 16, marginTop: 0 }}>{r.is_ceo ? "Share changes waiting for your approval" : "Share changes waiting for the CEO"} ({wait.length})</h2>
+    {wait.length ? <><p className="muted" style={{ marginTop: 0 }}>Not on the register yet. Other shareholders cannot see these.</p>{wait.map(line)}</> : <p className="muted">Nothing waiting.</p>}
+    {past.length ? <details><summary>Earlier decisions ({past.length})</summary>{past.map(line)}</details> : null}</div>;
+}
+
+function DecideForm({ r, q, approve, onClose, onDone }: { r: ShareRegister; q: ShareRequest; approve: boolean; onClose: () => void; onDone: (m: string) => void }) {
+  const [note, setNote] = useState(""); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const pv = q.kind === "correction" ? null : preview(r.holders, r.issued, q.kind, q.from_owner ?? "", q.to_owner ?? "new", q.to_name ?? "", q.shares);
+  async function save() {
+    setErr(null); if (!approve && !note.trim()) return setErr("Tell the secretary why it is rejected."); setBusy(true);
+    const { data, error } = await supabase.rpc("review_share_change", { p_id: q.id, p_approve: approve, p_note: note });
+    setBusy(false); if (error) setErr(error.message); else onDone(approve ? `Approved and saved as ${data as string}. Everyone's shares and percentages are updated.` : `Rejected. ${q.prepared_by} can see your reason.`);
+  }
+  return <Modal title={approve ? "Approve this share change" : "Reject this share change"} onClose={onClose}><p style={{ marginTop: 0 }}><b>{KIND[q.kind]}.</b> {asked(q)}</p>
+    <p className="muted">{askedDetail(q)}. Prepared by {q.prepared_by}.{q.note ? ` “${q.note}”` : ""}</p>
+    {approve && pv ? <PreviewTable pv={pv} issued={r.issued} lead="After you approve" /> : null}
+    <L t={approve ? "Note to the secretary (optional)" : "Reason (the secretary sees it)"}><input value={note} onChange={(e) => setNote(e.target.value)} /></L>
+    <ErrorBox msg={err} /><button className={"btn block" + (approve ? "" : " danger")} disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : approve ? "Approve and save to the register" : "Reject"}</button>
+    {approve ? <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>A saved entry cannot be edited, only corrected.</p> : null}</Modal>;
+}
+
+function WithdrawForm({ q, onClose, onDone }: { q: ShareRequest; onClose: () => void; onDone: (m: string) => void }) {
+  const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  async function save() {
+    setBusy(true); const { error } = await supabase.rpc("withdraw_share_change", { p_id: q.id });
+    setBusy(false); if (error) setErr(error.message); else onDone("Withdrawn. The CEO will not be asked to approve it.");
+  }
+  return <Modal title="Withdraw this share change" onClose={onClose}><p style={{ marginTop: 0 }}>{asked(q)}</p><p className="muted">The register has not changed. You can prepare a new one afterwards.</p><ErrorBox msg={err} /><button className="btn block danger" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Withdraw"}</button></Modal>;
 }
 
 function ReverseForm({ item, onClose, onDone }: { item: { id: string; text: string }; onClose: () => void; onDone: (m: string) => void }) {
@@ -391,7 +456,7 @@ function Access({ businessId }: { businessId: string }) {
   return (
     <div className="card">
       <h2 style={{ fontSize: 16, marginTop: 0 }}>Authorised company administrators</h2>
-      <p className="muted" style={{ marginTop: 0 }}>You always have full access. Anyone you add here can keep the profile and register, but only you can mark records as verified or add administrators. Signed-in shareholders can read; other staff see nothing.</p>
+      <p className="muted" style={{ marginTop: 0 }}>You always have full access. Anyone you add here can keep the profile and register, but only you can mark records as verified or add administrators. The Company Secretary is different: they prepare share changes for your approval, and you switch that on under Shareholders &amp; capital, Edit. Signed-in shareholders can read; other staff see nothing.</p>
       <ErrorBox msg={err} />
       {!list ? <p className="muted">Loading…</p> : <>{admins.length ? admins.map((a) => <div key={a.user_id} className="list-item"><span><b>{a.full_name}</b> <span className="muted">· {a.account}</span></span><button className="btn small secondary" disabled={busy} onClick={() => void set(a, false)}>Remove</button></div>) : <p>Nobody else can manage the register.</p>}
         <div className="row" style={{ marginTop: 10 }}><select aria-label="Account to authorise" value={pick} onChange={(e) => setPick(e.target.value)}><option value="">Choose an account…</option>{rest.map((a) => <option key={a.user_id} value={a.user_id}>{a.full_name} · {a.account}{a.is_accountant ? " · Chief Accountant (view-only)" : ""}</option>)}</select>
