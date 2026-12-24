@@ -53,7 +53,7 @@ export function EditOwner({ owner, d, onClose, onDone }: { owner: Owner; d: Owne
         <div style={{ flex: 1 }}><label>Role</label><select value={role} onChange={(e) => setRole(e.target.value as typeof role)}><option value="ordinary">Ordinary shareholder</option><option value="major">Major shareholder</option><option value="director">Director</option></select></div>
         <div style={{ flex: 1 }}><label>Status</label><select value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="active">Active</option><option value="inactive">Inactive (no access)</option><option value="exited">Exited</option></select></div>
       </div>
-      {basis === "shares" ? <><label>Shares held (of {d.biz?.shares_in_issue ?? "?"} in issue)</label><input type="number" min="0" step="1" value={shares} onChange={(e) => setShares(e.target.value)} /></> : null}
+      {basis === "shares" && d.biz?.share_register ? <p className="muted" style={{ fontSize: 13 }}>Holds {owner.shares ?? 0} of {d.biz.shares_in_issue} shares. Shares change only through Company &amp; share register, where each issue, transfer or correction is kept on record.</p> : basis === "shares" ? <><label>Shares held (of {d.biz?.shares_in_issue ?? "?"} in issue)</label><input type="number" min="0" step="1" value={shares} onChange={(e) => setShares(e.target.value)} /></> : null}
       {basis === "stated" ? <><label>Ownership %</label><input type="number" min="0" max="100" step="0.0001" value={opct} onChange={(e) => setOpct(e.target.value)} /></> : null}
       {basis === "capital" ? <p className="muted" style={{ fontSize: 13 }}>In this business ownership follows the capital each shareholder put in, so the % changes when capital is added or reversed.</p> : null}
       {ownChanged ? <div className="row"><div style={{ flex: 1 }}><label>Effective date</label><input type="date" value={eff} onChange={(e) => setEff(e.target.value)} /></div><div style={{ flex: 2 }}><label>Reason for the change</label><input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. share transfer agreed at AGM" /></div></div> : null}
@@ -61,8 +61,8 @@ export function EditOwner({ owner, d, onClose, onDone }: { owner: Owner; d: Owne
       <label>Date invested</label><input type="date" value={inv} onChange={(e) => setInv(e.target.value)} />
       <label>Notes (CEO only)</label><input value={notes} onChange={(e) => setNotes(e.target.value)} />
       <h3 style={{ fontSize: 14, margin: "12px 0 4px" }}>What they can see (always read-only)</h3>
-      <div className="row"><div style={{ flex: 1 }}><label>Transactions</label>{triSel(pt, setPt)}</div><div style={{ flex: 1 }}><label>Documents</label>{triSel(pd, setPd)}</div><div style={{ flex: 1 }}><label>Other shareholders</label>{triSel(pr, setPr, d.biz?.shareholders_see_register === false ? "no" : "yes")}</div></div>
-      <p className="muted" style={{ fontSize: 12 }}>"Other shareholders" shows names and % only, never phone, Ghana Card, address or date of birth. Dashboard, statements, dividends and announcements are always visible to an active shareholder.</p>
+      <div className="row"><div style={{ flex: 1 }}><label>Transactions</label>{triSel(pt, setPt)}</div><div style={{ flex: 1 }}><label>Documents</label>{triSel(pd, setPd)}</div><div style={{ flex: 1 }}><label>Other shareholders</label>{triSel(pr, setPr, d.biz?.share_register ? "share register only" : d.biz?.shareholders_see_register === false ? "no" : "yes")}</div></div>
+      <p className="muted" style={{ fontSize: 12 }}>{d.biz?.share_register ? "By default a shareholder reads the company profile and share register but not other shareholders' loans or dividends; \"No\" hides the register too. " : null}"Other shareholders" shows names and % only, never phone, Ghana Card, address or date of birth. Dashboard, statements, dividends and announcements are always visible to an active shareholder.</p>
       <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={mail} onChange={(e) => setMail(e.target.checked)} style={{ width: "auto" }} /> Email the monthly profit and loss statement</label>
       <button className="btn block" style={{ marginTop: 10 }} disabled={busy} onClick={save}>{busy ? "Saving…" : "Save"}</button>
     </Modal>
@@ -238,8 +238,8 @@ function AnnForm({ bid, onClose, onDone }: { bid: string; onClose: () => void; o
     <button className="btn block" style={{ marginTop: 10 }} onClick={save}>Post to shareholders</button></Modal>;
 }
 
-function DocForm({ bid, onClose, onDone }: { bid: string; onClose: () => void; onDone: () => void }) {
-  const [kind, setKind] = useState("financial_statement"); const [title, setTitle] = useState(""); const [period, setPeriod] = useState(""); const [file, setFile] = useState<File | null>(null);
+export function DocForm({ bid, kinds, onClose, onDone }: { bid: string; kinds?: string[]; onClose: () => void; onDone: () => void }) {
+  const [kind, setKind] = useState(kinds?.[0] ?? "financial_statement"); const [title, setTitle] = useState(""); const [period, setPeriod] = useState(""); const [file, setFile] = useState<File | null>(null);
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   async function save() {
     if (!file) return setErr("Choose a file."); if (title.trim().length < 3) return setErr("Give it a title.");
@@ -252,7 +252,7 @@ function DocForm({ bid, onClose, onDone }: { bid: string; onClose: () => void; o
     setBusy(false); if (error) setErr(error.message); else onDone();
   }
   return <Modal title="Upload a document for shareholders" onClose={onClose}><ErrorBox msg={err} />
-    <label>Type</label><select value={kind} onChange={(e) => setKind(e.target.value)}>{Object.entries(DOC_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+    <label>Type</label><select value={kind} onChange={(e) => setKind(e.target.value)}>{Object.entries(DOC_KIND).filter(([k]) => !kinds || kinds.includes(k)).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
     <label>Title</label><input value={title} onChange={(e) => setTitle(e.target.value)} />
     <label>Period (optional)</label><input value={period} onChange={(e) => setPeriod(e.target.value)} placeholder="e.g. 2026" />
     <label>File (PDF, Excel, Word or image, up to 20 MB)</label><input type="file" accept=".pdf,.xlsx,.xls,.xlsm,.docx,.doc,.csv,.png,.jpg,.jpeg" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
@@ -264,7 +264,7 @@ interface Change { id: string; owner_id: string; old_pct: number | null; new_pct
 interface Access { id: number; user_id: string; action: string; detail: string | null; at: string }
 interface Sent { id: string; month: string; owner_id: string; email: string | null; status: string; error: string | null; sent_at: string }
 interface Audit { id: number; table_name: string; action: string; at: string; old_data: Record<string, unknown> | null; new_data: Record<string, unknown> | null }
-const TABLE_LABEL: Record<string, string> = { business_owners: "Shareholder", owner_capital: "Capital", owner_drawings: "Profit share / owner loan", capital_items: "Capital item", dividend_declarations: "Dividend", dividend_allocations: "Dividend split", business_cash_balances: "Cash balance", shareholder_announcements: "Announcement", shareholder_documents: "Document", ownership_changes: "Ownership change" };
+const TABLE_LABEL: Record<string, string> = { business_owners: "Shareholder", owner_capital: "Capital", owner_drawings: "Profit share / owner loan", capital_items: "Capital item", dividend_declarations: "Dividend", dividend_allocations: "Dividend split", business_cash_balances: "Cash balance", shareholder_announcements: "Announcement", shareholder_documents: "Document", ownership_changes: "Ownership change", share_transactions: "Share entry", company_profiles: "Company profile", share_register_admins: "Company administrator" };
 const at = (s: string) => new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Accra" });
 
 export function HistoryAdmin({ d }: { d: OwnersData }) {

@@ -10,6 +10,8 @@ import { supabase } from "../../lib/supabase";
 import { ShareValueCard, useShareValue } from "../../lib/shareValue";
 import { AnnouncementList, DocumentList, logEvent, usePortal } from "../../lib/portal";
 import Privacy from "../Privacy";
+import ShareRegisterPage from "../ShareRegister";
+import { useMyRegisters } from "../../lib/shareRegister";
 import MyProfile from "../MyProfile";
 import { AcctBooks, AcctDebts, AcctDividends, AcctExpenses } from "./Accountant";
 import { shareholderPnlPdf, shareholderStatementPdf, type ShPeriod } from "../../lib/shareholderPdf";
@@ -30,13 +32,14 @@ function Mark({ path, cls }: { path: boolean; cls: string }) {
 
 /** Read-only app for a business shareholder: only the businesses they hold shares in (enforced by the database). */
 export default function ShareholderApp() {
-  const { shareholder } = useAuth();
+  const { shareholder, session } = useAuth();
   const holdings = shareholder?.holdings ?? [];
   const [hid, setHid] = useState<string>(() => localStorage.getItem("la_sh_holding") ?? "");
   const h = holdings.find((x) => x.id === hid) ?? holdings[0];
   const { data, err, reload } = useOwnersData(h?.business_id);
   const [ov, setOv] = useState<Overview | null>(null);
   useEffect(() => { setOv(null); if (h) void supabase.rpc("shareholder_overview", { p_business: h.business_id }).then(({ data }) => setOv((data ?? null) as Overview | null)); }, [h?.business_id]);
+  const register = useMyRegisters(session?.user.id)?.some((x) => x.business_id === h?.business_id) ?? null;
   const [open, setOpen] = useState(false);
   const loc = useLocation();
   useEffect(() => { setOpen(false); window.scrollTo(0, 0); if (h) logEvent(h.business_id, "view", loc.pathname); }, [loc.pathname, h?.business_id]);
@@ -67,6 +70,7 @@ export default function ShareholderApp() {
             <Item to="/statement" icon="sheet">Statements &amp; PDFs</Item>
             {data?.txnsAllowed !== false ? <Item to="/transactions" icon="list">Transactions</Item> : null}
             <Item to="/ownership" icon="users">Ownership &amp; capital</Item>
+            {register ? <Item to="/share-register" icon="audit">Company &amp; share register</Item> : null}
             <Item to="/dividends" icon="cash">Dividends</Item>
             <Item to="/announcements" icon="bell">Announcements &amp; meetings</Item>
             <Item to="/documents" icon="cloud">Documents</Item>
@@ -96,6 +100,7 @@ export default function ShareholderApp() {
               <Route path="transactions" element={data.txnsAllowed ? <TxnPage d={data} biz={biz} /> : <Navigate to="/" replace />} />
               <Route path="statement" element={<Statement d={data} biz={biz} me={me} />} />
               <Route path="ownership" element={<><h1>Ownership &amp; capital</h1><ShareValueBlock businessId={h.business_id} /><OwnershipTable d={data} /><DrawingsList d={data} /><AssetRegister d={data} /></>} />
+              <Route path="share-register" element={register === null ? <p className="muted">Loading…</p> : register ? <ShareRegisterPage businessId={h.business_id} /> : <Navigate to="/" replace />} />
               <Route path="dividends" element={<Dividends ov={ov} biz={biz} />} />
               <Route path="announcements" element={<PortalPage kind="ann" businessId={h.business_id} biz={biz} />} />
               <Route path="documents" element={<PortalPage kind="docs" businessId={h.business_id} biz={biz} />} />

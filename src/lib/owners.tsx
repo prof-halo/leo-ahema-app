@@ -13,7 +13,7 @@ export interface Txn { id: string; reference: string; txn_date: string; type: "I
 export interface RegRow { owner_id: string; full_name: string; is_ceo: boolean; shareholder_role: string; status: string; pct: number; shares: number | null; capital: number; profit_shares: number; loans_to_business: number; is_me: boolean }
 /** One month of the profit and loss, from the database (pnl_monthly): the same figures as the CEO's statement. */
 export interface MonthRow { month: string; income: number; expense: number; depreciation: number; net: number; entries: number }
-export interface BizInfo { id: string; name: string; brand_group?: string | null; brand_name?: string | null; ownership_basis?: string | null; shares_in_issue?: number | null; shareholders_see_register?: boolean | null; contact_email?: string | null; contact_phone?: string | null }
+export interface BizInfo { id: string; name: string; brand_group?: string | null; brand_name?: string | null; ownership_basis?: string | null; shares_in_issue?: number | null; share_register?: boolean; shareholders_see_register?: boolean | null; contact_email?: string | null; contact_phone?: string | null }
 
 export const DRAW_LABEL: Record<Drawing["kind"], string> = { profit_share: "Profit share", loan: "Loan to owner", loan_repayment: "Loan repaid" };
 export const KIND_LABEL: Record<string, string> = { equipment: "Equipment", fit_out: "Shop fit-out", registration: "Registration & permits", other: "Other capital" };
@@ -32,7 +32,7 @@ export function useOwnersData(businessId: string | null | undefined, opts: { txn
     setErr(null);
     const t = accraToday();
     const [bz, o, items, reg, months] = await Promise.all([
-      supabase.from("businesses").select("id, name, brand_group, brand_name, ownership_basis, shares_in_issue, shareholders_see_register, contact_email, contact_phone").eq("id", businessId).maybeSingle(),
+      supabase.from("businesses").select("*").eq("id", businessId).maybeSingle(),
       supabase.from("business_owners").select("*").eq("business_id", businessId).order("is_ceo", { ascending: false }).order("created_at"),
       supabase.from("capital_items").select("*").eq("business_id", businessId).order("acquired_on"),
       supabase.rpc("business_ownership", { p_business: businessId }),

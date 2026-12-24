@@ -8,7 +8,7 @@ export interface Announcement { id: string; business_id: string; kind: string; t
 export interface ShDoc { id: string; business_id: string; kind: string; title: string; period_label: string | null; file_path: string; file_name: string | null; mime: string | null; size_bytes: number | null; uploaded_at: string; withdrawn_at: string | null; withdrawn_reason: string | null }
 
 export const ANN_KIND: Record<string, string> = { update: "Business update", expansion: "Expansion plan", investment: "Investment opportunity", financial: "Financial update", meeting_notice: "Meeting notice", agenda: "Meeting agenda", minutes: "Minutes", resolution: "Resolution" };
-export const DOC_KIND: Record<string, string> = { annual_report: "Annual report", financial_statement: "Financial statement", business_plan: "Business plan", investment_proposal: "Investment proposal", shareholder_agreement: "Shareholder agreement", minutes: "Minutes", resolution: "Resolution", other: "Other" };
+export const DOC_KIND: Record<string, string> = { annual_report: "Annual report", financial_statement: "Financial statement", business_plan: "Business plan", investment_proposal: "Investment proposal", shareholder_agreement: "Shareholder agreement", minutes: "Minutes", resolution: "Resolution", registration: "Company registration", constitution: "Constitution or regulations", share_document: "Share certificate, transfer or allotment", other: "Other" };
 
 /** Records a shareholder's view or download (does nothing for the CEO). */
 export const logEvent = (businessId: string | null | undefined, action: "view" | "download", detail: string) =>

@@ -566,3 +566,22 @@ details.tbl summary { cursor: pointer; color: var(--teal); font-size: 14px; marg
 @media (max-width: 560px) { .share-facts { grid-template-columns: 1fr 1fr; } .share-big { font-size: 26px; } }
 .growth-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .growth-cell { border: 1px solid var(--line, #e5e7eb); border-radius: 10px; padding: 10px 12px 6px; }
+
+/* ---- Company profile and share register ---- */
+.reg .group-title { margin-bottom: 12px; }
+.reg-title { display: flex; gap: 12px; align-items: center; }
+.reg-title img { width: 46px; height: 46px; border-radius: 10px; object-fit: contain; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.reg-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.reg-cardhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.reg-bar { display: flex; gap: 2px; height: 44px; }
+.reg-bar button { border: 0; padding: 0; min-width: 4px; flex-basis: 0; cursor: pointer; transition: opacity .15s; }
+.reg-bar button:first-child { border-radius: 4px 0 0 4px; } .reg-bar button:last-child { border-radius: 0 4px 4px 0; } .reg-bar button:only-child { border-radius: 4px; }
+.reg-bar button.dim { opacity: .35; }
+.reg-bar button:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+.reg-detail { min-height: 44px; padding: 10px 0; font-size: 14px; }
+.reg-detail i, .reg-dot { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 7px; }
+.reg tr.reg-on td { background: #f3f7fc; }
+.reg-entry .badge { margin-top: 2px; }
+.reg-dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px 24px; }
+.reg-dl dt { font-size: 13px; color: var(--muted); } .reg-dl dd { margin: 2px 0 0; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+.reg-preview { background: #f0f3f8; border-radius: 10px; padding: 10px; margin-top: 12px; font-size: 14px; } .reg-preview table.data { margin-top: 6px; }

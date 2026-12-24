@@ -24,6 +24,8 @@ import OwnerLayout from "./pages/owner/OwnerLayout";
 import LocationGate from "./LocationGate";
 import StaffLayout from "./pages/staff/StaffLayout";
 import { MfaGate } from "./lib/mfa";
+import ShareRegisterPage from "./pages/ShareRegister";
+import { useMyRegisters } from "./lib/shareRegister";
 import ShareholderApp from "./pages/shareholder/ShareholderApp";
 
 export default function App() {
@@ -32,6 +34,7 @@ export default function App() {
 
 function AppMain() {
   const { session, profile, shareholder, loading, error } = useAuth();
+  const registers = useMyRegisters(profile?.role === "employee" ? profile.id : null);
   if (loading) return <div className="page center muted" style={{ paddingTop: 80 }}>Loading…</div>;
 
   if (session && !profile && shareholder) return <ShareholderApp />;
@@ -62,7 +65,7 @@ function AppMain() {
   }
 
   return (
-    <StaffLayout>
+    <StaffLayout register={!!registers?.length}>
     <DesktopNotifier fallback="/notifications" />
     <LocationGate />
     <Routes>
@@ -76,6 +79,7 @@ function AppMain() {
       <Route path="/deliveries" element={<Deliveries />} />
       <Route path="/wifi" element={<StaffWifi />} />
       <Route path="/debtors" element={<StaffDebtors />} />
+      <Route path="/share-register" element={registers === null ? <p className="muted">Loading…</p> : registers.length ? <ShareRegisterPage businessId={registers[0].business_id} /> : <Navigate to="/" replace />} />
       <Route path="/leave" element={<StaffLeave />} />
       <Route path="/projects" element={<MyProjects />} />
       <Route path="/app" element={<AppDownload />} />
